@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGM Quote</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AGM Quote">
+<meta name="theme-color" content="#0f6fa6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a field estimating tool, exact and calm
+   IDEA the Trulite Print View and the AGM shop ticket: glass drawn to scale, sizes on the glass
+   PICTURE live elevation of the shower's glass pieces, block sizes on each, price beside it
+   COLOUR white ground, ink #10202f, AGM blue #1592d3, glass tint, amber and red for checks
+   TYPE Inter Tight 700 + Inter
+   LAYOUT laptop: inputs left, drawing + price sticky right; phone: drawing, price, inputs, sticky total bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1622);--ink:light-dark(#10202f,#e7eef5);--mute:light-dark(#5b6b7a,#9fb0c0);--line:light-dark(#d9e2ea,#22384b);--panel:light-dark(#f4f8fb,#102233);--blue:light-dark(#1384c4,#4fb5ec);--glass:light-dark(#dff1fa,#163a52);--glass2:light-dark(#bfe3f4,#1f5576);--amber:light-dark(#9a5b00,#ffc266);--amberbg:light-dark(#fff4e0,#3a2a0e);--red:light-dark(#b3261e,#ff8a80);--redbg:light-dark(#fde8e6,#3d1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+input,select,button{font:inherit;font-size:16px;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between;padding:16px max(4vw,16px);background:#0f6fa6;color:#fff}
+.top h1{font-size:clamp(24px,4vw,32px)}
+.top small{display:block;opacity:.85;font-size:13px}
+.hrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.hbtn{min-height:44px;padding:8px 14px;border:1px solid #fff;border-radius:8px;background:transparent;color:#fff;cursor:pointer;font-weight:600}
+.hbtn[data-arm]{background:#fff;color:#0f6fa6}
+.tgl{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;min-height:44px}
+.tgl input{width:20px;height:20px;accent-color:#fff}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 110px;max-width:1240px;margin:0 auto}
+@media(min-width:960px){.wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:16px;order:2}.ins{order:1}}
+.card{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+label.f input,label.f select{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+label.f input:focus,label.f select:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+label.f input.bad{border-color:var(--red)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--blue)}
+h2{font-size:20px;margin:0 0 12px}
+h3{font-size:16px;margin:16px 0 8px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.tabs button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.tabs button.on{border-color:var(--blue);box-shadow:inset 0 -3px 0 var(--blue);font-weight:600}
+.tabs .add{border-style:dashed;color:var(--blue)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.btn{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+details{margin-top:12px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+</style>
+
+<header class="top">
+  <div><h1>AGM Shower Quote</h1><small id="ratesLine"></small></div>
+  <div class="hrow"><label class="tgl"><input type="checkbox" id="custView"> Customer view</label><button class="hbtn" id="newJob" type="button">New job</button></div>
+</header>
+
+<main class="wrap">
+
+<style>
+.fig{position:relative;height:300px;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;fill:var(--ink)}
+.price{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin:14px 0 4px}
+.price b{font-family:"Inter Tight",Inter,sans-serif;font-size:clamp(40px,8vw,56px);line-height:1;letter-spacing:-.02em;white-space:nowrap}
+.price span{color:var(--mute);white-space:nowrap}
+.flags{display:grid;gap:6px;margin:10px 0}
+.flag{padding:8px 12px;border-radius:8px;font-size:14px}
+.flag.red{background:var(--redbg);color:var(--red)}
+.flag.yellow{background:var(--amberbg);color:var(--amber)}
+.flag.ok{background:var(--panel);color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.sum td{font-weight:600;border-bottom:0}
+.tot{display:grid;gap:4px;margin-top:12px;padding-top:12px;border-top:2px solid var(--ink)}
+.tot div{display:flex;justify-content:space-between;gap:12px}
+.tot b{white-space:nowrap}
+.cost{display:block}
+body.cv .cost{display:none}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);font-size:15px;z-index:5}
+.bar b{font-family:"Inter Tight",Inter,sans-serif;font-size:20px;white-space:nowrap}
+@media(min-width:960px){.bar{display:none}}
+</style>
+<section class="res" aria-live="polite">
+  <div class="card">
+    <div class="row"><h2 id="resTitle">Shower</h2><span class="note" id="resConfig"></span></div>
+    <div class="fig" id="fig"><svg id="drawing" role="img" aria-label="Glass pieces drawn to scale"></svg></div>
+    <div class="price"><b id="price">$0</b><span id="endu"></span></div>
+    <div class="flags" id="flags"></div>
+    <div class="cost">
+      <details open><summary>Cost and markup</summary><table id="breakdown"></table></details>
+      <details><summary>Glass and fab (Trulite)</summary><table id="fab"></table></details>
+      <details><summary>Hardware (FHC + variance)</summary><table id="hw"></table></details>
+    </div>
+    <div class="tot" id="totals"></div>
+    <div class="row" style="margin-top:12px;justify-content:flex-start">
+      <button class="btn primary" id="saveBtn" type="button">Save to job folder</button>
+      <button class="btn" id="draftBtn" type="button">Gmail draft</button>
+      <button class="btn" id="copyBtn" type="button">Copy summary</button>
+    </div>
+    <p class="note" id="actMsg" role="status"></p>
+    <div id="folderPick" class="seg" style="flex-direction:column;align-items:stretch"></div>
+    <textarea id="copyBox" aria-label="Quote summary" readonly style="display:none;width:100%;min-height:160px;margin-top:8px;font-size:14px"></textarea>
+    <details id="ratesBox"><summary id="ratesSum">Rates</summary><div id="ratesDiff" class="note"></div></details>
+  </div>
+</section>
+
+<section class="ins">
+  <div class="card">
+    <h2>Job</h2>
+    <p class="note" id="exampleNote"></p>
+    <div class="grid">
+      <label class="f">Customer<input id="j_name" data-j="name" autocomplete="off"></label>
+      <label class="f">Job name (homeowner / project)<input id="j_job" data-j="job" autocomplete="off"></label>
+      <label class="f">Address<input id="j_address" data-j="address" autocomplete="off"></label>
+      <label class="f">Quote #<input id="j_quote" data-j="quoteNumber" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">Customer email<input id="j_email" data-j="email" type="email" inputmode="email" autocomplete="off"></label>
+    </div>
+    <h3>Customer type</h3>
+    <div class="seg" data-seg="customerType"><button type="button" data-v="contractor">Contractor</button><button type="button" data-v="homeowner">Homeowner</button></div>
+    <div class="grid" style="margin-top:12px">
+      <label class="f">Finish<select id="j_finish" data-j="finish"></select></label>
+      <label class="f">Glass<select id="j_glass" data-j="glass"></select></label>
+      <label class="f">Hinges<select id="j_hinge" data-j="hinge"><option value="CLNF1">Standard wall mount (CLNF1)</option><option value="CLN02">Offset (CLN02)</option><option value="PASF1">Heavy duty (PASF1)</option></select></label>
+      <label class="f">Clamps<select id="j_clamp" data-j="clamp"><option value="CBU4">Standard (CBU4)</option><option value="CBU6">Offset leg (CBU6)</option></select></label>
+    </div>
+    <div class="grid" style="margin-top:12px"><label class="f">Measure photos<input id="photos" type="file" accept="image/*" multiple></label></div>
+    <p class="note" id="photoMsg"></p>
+    <p class="note" id="folderLine"></p>
+    <p class="note">Saved on this phone as you type. Save to job folder puts it in Drive.</p>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Showers</h2>
+    <div class="tabs" id="tabs"></div>
+    <div id="showerForm"></div>
+  </div>
+</section>
+</main>
+
+<div class="bar" id="bar"><span id="barShower"></span><b id="barTotal"></b></div>
+
+<script>
+/**
+ * AGM Estimating — shared core.
+ *
+ * Plain JavaScript with no imports, so the same file runs in Google Apps Script
+ * (where every file shares one global scope) and in Node tests (loaded the same
+ * way by tests/load.js). No prices live here: every number comes from a rates table.
+ */
+
+/** A rates table: key -> value, built from rows of {key, value, status}. */
+function makeRates(rows) {
+  var map = {};
+  var status = {};
+  rows.forEach(function (r) {
+    if (!r.key) return;
+    var v = r.value;
+    var n = typeof v === 'number' ? v : Number(String(v).replace(/[$,]/g, ''));
+    map[r.key] = (v === '' || v === null || isNaN(n)) ? v : n;
+    status[r.key] = r.status || 'Confirmed';
+  });
+  return {
+    get: function (key) {
+      if (!(key in map)) throw new Error('Rate not found: ' + key);
+      return map[key];
+    },
+    has: function (key) { return key in map; },
+    status: function (key) { return status[key]; },
+    merge: function (other) { Object.keys(other.all()).forEach(function (k) { map[k] = other.get(k); status[k] = other.status(k); }); return this; },
+    all: function () { return map; }
+  };
+}
+
+/** Parse a field dimension: 57, "57", "57-13/16", "57 13/16", "13/16", 57.8125. */
+function parseInches(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  if (typeof v === 'number') return v;
+  var s = String(v).trim().replace(/["”]/g, '');
+  var f = s.match(/^(-?)(\d+)\/(\d+)$/);
+  if (f) return (f[1] ? -1 : 1) * Number(f[2]) / Number(f[3]);
+  var m = s.match(/^(-?\d+(?:\.\d+)?)?(?:[\s-]+)?(?:(\d+)\/(\d+))?$/);
+  if (!m || (m[1] === undefined && m[2] === undefined)) throw new Error('Cannot read dimension: ' + v);
+  var whole = m[1] !== undefined ? Number(m[1]) : 0;
+  var frac = m[2] !== undefined ? Number(m[2]) / Number(m[3]) : 0;
+  return whole < 0 ? whole - frac : whole + frac;
+}
+
+/** Show inches the way a measure sheet does: 57.8125 -> "57-13/16". */
+function formatInches(x) {
+  var sixteenths = Math.round(x * 16);
+  var whole = Math.floor(sixteenths / 16);
+  var rem = sixteenths - whole * 16;
+  if (rem === 0) return String(whole);
+  var num = rem, den = 16;
+  while (num % 2 === 0) { num /= 2; den /= 2; }
+  return (whole ? whole + '-' : '') + num + '/' + den;
+}
+
+/** Round UP to the next multiple of step, ignoring float noise (82.0000001 stays 82). */
+function roundUpTo(x, step) {
+  return Math.ceil(x / step - 1e-9) * step;
+}
+
+function money(x) { return Math.round(x * 100) / 100; }
+function dollarsUp(x) { return Math.ceil(x - 1e-9); }
+
+/** Markups for a customer type from the common rates. */
+function markupsFor(rates, customerType) {
+  if (customerType !== 'contractor' && customerType !== 'homeowner') {
+    throw new Error('Customer type must be contractor or homeowner');
+  }
+  return {
+    glassFab: rates.get('markup.' + customerType + '.glass_fab'),
+    hardware: rates.get('markup.' + customerType + '.hardware'),
+    enduroshield: rates.get('markup.' + customerType + '.enduroshield')
+  };
+}
+
+/**
+ * Per-shower fees and add-ons (not taxed). opts:
+ *   doorOnly, supplyOnly, stairsFlights, elevator, extraManHours,
+ *   travelFar, gatePass, removeDispose, overrides {key: amount}
+ * Returns lines [{key, label, amount}] so every figure is traceable.
+ */
+function showerFees(rates, opts) {
+  opts = opts || {};
+  var o = opts.overrides || {};
+  var lines = [];
+  function add(key, label, amount) {
+    var amt = key in o ? o[key] : amount;
+    if (amt) lines.push({ key: key, label: label, amount: amt, overridden: key in o });
+  }
+  add('fee.service', 'Service fee', rates.get('fee.service'));
+  if (opts.supplyOnly) {
+    add('fee.supply_only_prep', 'Supply-only shop prep', rates.get('fee.supply_only_prep'));
+    return lines;
+  }
+  if (!opts.doorOnly) add('fee.sealant', 'Sealant', rates.get('fee.sealant'));
+  add('fee.bits_tips', 'Bits & tips', rates.get('fee.bits_tips'));
+  if (opts.elevator) {
+    add('fee.elevator', 'Elevator', rates.get('fee.elevator'));
+  } else if (opts.stairsFlights) {
+    add('fee.stairs', 'Stairs (' + opts.stairsFlights + ' flight' + (opts.stairsFlights > 1 ? 's' : '') + ')',
+      opts.stairsFlights > 2 ? rates.get('fee.stairs_3_plus') : rates.get('fee.stairs_1_2'));
+  }
+  if (opts.extraManHours) add('fee.extra_man_hour', 'Extra men/hours (' + opts.extraManHours + ' man-hr)', opts.extraManHours * rates.get('fee.extra_man_hour'));
+  if (opts.travelFar) add('fee.travel_far', 'Travel', rates.get('fee.travel_far'));
+  if (opts.gatePass) add('fee.gate_pass', 'Gate pass', rates.get('fee.gate_pass'));
+  if (opts.removeDispose) add('fee.remove_dispose', 'Remove & dispose (ADD line)', rates.get('fee.remove_dispose'));
+  return lines;
+}
+
+/** Spelled-out price for proposals, Title Case, no "Dollars": 2616 -> "Two Thousand Six Hundred Sixteen". */
+function spellDollars(n) {
+  n = Math.round(n);
+  var ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
+    'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  var tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  function under1000(x) {
+    var out = [];
+    if (x >= 100) { out.push(ones[Math.floor(x / 100)] + ' Hundred'); x %= 100; }
+    if (x >= 20) { out.push(tens[Math.floor(x / 10)] + (x % 10 ? '-' + ones[x % 10] : '')); }
+    else if (x > 0) { out.push(ones[x]); }
+    return out.join(' ');
+  }
+  if (n === 0) return 'Zero';
+  var parts = [];
+  if (n >= 1000000) { parts.push(under1000(Math.floor(n / 1000000)) + ' Million'); n %= 1000000; }
+  if (n >= 1000) { parts.push(under1000(Math.floor(n / 1000)) + ' Thousand'); n %= 1000; }
+  if (n > 0) parts.push(under1000(n));
+  return parts.join(' ');
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { makeRates: makeRates, parseInches: parseInches, formatInches: formatInches, roundUpTo: roundUpTo,
+    money: money, dollarsUp: dollarsUp, markupsFor: markupsFor, showerFees: showerFees, spellDollars: spellDollars };
+}
+
+/**
+ * AGM Estimating — frameless shower engine (Trulite glass, FHC hardware).
+ *
+ * Scope of this version: a door beside one inline fixed panel, with an optional
+ * 90° return panel (no knee wall, no notch, no header). Every number comes from
+ * the rates tables; this file only holds the steps.
+ *
+ * Needs core.js loaded first (same global scope, as in Apps Script).
+ *
+ * Job record (all dimensions in inches; strings like "57-13/16" are fine):
+ * {
+ *   customerType: 'contractor' | 'homeowner',
+ *   finish: 'BN', glass: { thickness: '3/8', type: 'clear' },
+ *   hinge: 'CLNF1', clamp: 'CBU4', handle: 'PHR8X8',          // defaults from rates
+ *   opening: { width: 57.8125, height: 82 },                  // width at the curb
+ *   door:  { width: 28, wallLean: 0, curbOOL: 0 },            // wallLean: + = hinge wall leans out at top
+ *   panel: { wallLean: 0, curbOOL: 0, clamps: 3 },
+ *   returnPanel: { width: 45.75, wallLean: 0.125, curbOOL: 0, clamps: 4 } | null,
+ *   enduroshield: true,
+ *   fees: { stairsFlights, elevator, extraManHours, travelFar, gatePass, removeDispose, supplyOnly, overrides },
+ *   laborOverride: null,                                      // Colby's figure, used as-is
+ *   actuals: { glass: 749, package: 976 } | null              // Trulite prices when known
+ * }
+ */
+
+var SHOWER_ENGINE_VERSION = '0.1.0';
+
+/** Hardware variance groups from the job rows, same math as the Hardware Variance tab. */
+function buildVarianceTable(jobRows, legacyRows, floor) {
+  var g = {};
+  function key(s, f, st) { return [s, f, st].join('|'); }
+  jobRows.forEach(function (j) {
+    if (String(j.include).toLowerCase() !== 'yes') return;
+    var k = key(j.supplier, j.finish, j.setup);
+    g[k] = g[k] || { list: 0, actual: 0, jobs: 0, legacy: null, legacyJobs: 0 };
+    g[k].list += Number(j.fhc_list); g[k].actual += Number(j.actual); g[k].jobs += 1;
+  });
+  (legacyRows || []).forEach(function (l) {
+    var k = key(l.supplier, l.finish, l.setup);
+    g[k] = g[k] || { list: 0, actual: 0, jobs: 0, legacy: null, legacyJobs: 0 };
+    g[k].legacy = Number(l.pct); g[k].legacyJobs = Number(l.jobs);
+  });
+  Object.keys(g).forEach(function (k) {
+    var x = g[k];
+    x.average = x.list ? x.actual / x.list - 1 : null;
+    x.use = Math.max(floor, x.average || 0, x.legacy || 0);
+  });
+  return {
+    floor: floor,
+    groups: g,
+    lookup: function (supplier, finish, setup) {
+      var k = key(supplier, finish, setup);
+      if (g[k]) return { pct: g[k].use, group: k, jobs: g[k].jobs + g[k].legacyJobs, fallback: false };
+      var k2 = key(supplier, finish, 'standard');
+      if (g[k2]) return { pct: g[k2].use, group: k2, jobs: g[k2].jobs + g[k2].legacyJobs, fallback: true };
+      return { pct: floor, group: 'floor', jobs: 0, fallback: true };
+    }
+  };
+}
+
+/** FHC price list: part + finish -> cost. Handles combined finishes (BN/BS, CH/PS), ALL and clear. */
+function buildPriceList(rows) {
+  var byPart = {};
+  rows.forEach(function (r) {
+    byPart[r.part] = byPart[r.part] || [];
+    byPart[r.part].push({ finish: r.finish, cost: r.cost === 'N/A' || r.cost === '' ? null : Number(String(r.cost).replace(/[$,]/g, '')), description: r.description });
+  });
+  return {
+    price: function (part, finish) {
+      var list = byPart[part];
+      if (!list) return { ok: false, reason: part + ' is not on the price list' };
+      var want = finish === 'BS' ? 'BN' : finish; // no BS rows on FHC: price BS at BN (Core Rules)
+      var hit = list.filter(function (x) { return x.finish === want; })[0] ||
+        list.filter(function (x) { return x.finish.split('/').indexOf(finish) >= 0 || x.finish.split('/').indexOf(want) >= 0; })[0] ||
+        list.filter(function (x) { return x.finish === 'ALL' || x.finish === 'clear'; })[0];
+      if (!hit) return { ok: false, reason: part + ' has no ' + finish + ' price' };
+      if (hit.cost === null) return { ok: false, reason: part + ' is not available in ' + finish };
+      return { ok: true, cost: hit.cost, finishUsed: hit.finish, description: hit.description };
+    }
+  };
+}
+
+function priceShower(job, rates, priceList, variance) {
+  var R = function (k) { return rates.get(k); };
+  var checks = [];
+  function red(msg) { checks.push({ level: 'red', msg: msg }); }
+  function yellow(msg) { checks.push({ level: 'yellow', msg: msg }); }
+
+  // ---------- inputs and defaults
+  var t = (job.glass && job.glass.thickness) || '3/8';
+  var gtype = (job.glass && job.glass.type) || 'clear';
+  var finish = job.finish;
+  if (!finish) red('No finish picked');
+  if (job.customerType !== 'contractor' && job.customerType !== 'homeowner') red('Homeowner or contractor not chosen');
+  var hinge = job.hinge || R('default.hinge');
+  var clamp = job.clamp || R('default.clamp');
+  var handle = job.handle || R('default.handle');
+  var round = function (x) { return roundUpTo(x, R('size.round_to')); };
+  var inch = parseInches;
+
+  var H = inch(job.opening.height);
+  var W = inch(job.opening.width);
+  var door = job.door || {};
+  var panel = job.panel || {};
+  var ret = job.returnPanel || null;
+  var doorW = door.width !== undefined && door.width !== '' ? inch(door.width) : R('default.door_width');
+  var doorLean = inch(door.wallLean), doorOOL = inch(door.curbOOL);
+  var panelLean = inch(panel.wallLean), panelOOL = inch(panel.curbOOL);
+  var hasPanel = job.panel !== null && job.panel !== undefined;
+  // Height of a piece: the opening height, or the taller of the heights given at each end
+  // (Trulite Print View style). curbSlope / wallSlope: out of square without changing the
+  // block size (the Δ marks on a Print View) — they only add the Shape charge.
+  function pieceHeight(p) {
+    if (p && p.heights && p.heights.length) return Math.max.apply(null, p.heights.map(inch));
+    return H;
+  }
+  function slopes(p) {
+    if (!p) return 0;
+    var hs = (p.heights || []).map(inch);
+    var uneven = hs.length > 1 && Math.max.apply(null, hs) !== Math.min.apply(null, hs);
+    return (inch(p.curbSlope) !== 0) + (inch(p.wallSlope) !== 0) + uneven;
+  }
+
+  // ---------- block sizes (Core Rules: Door; Standard Fixed Panel; Return Panel)
+  var pieces = [];
+  // Door only, wall to wall: the opening is the door; it takes the hinge + strike gaps (Core Rules)
+  var doorRawW = hasPanel ? doorW + Math.max(0, doorLean)
+    : W - R('size.hinge_gap') - R('size.strike_gap') + Math.max(0, doorLean);
+  var doorEdges = (doorLean !== 0) + (doorOOL !== 0) + slopes(door);
+  pieces.push({
+    name: 'Door', kind: 'door',
+    raw: { w: doorRawW, h: pieceHeight(door) + doorOOL - R('size.sweep') },
+    shaped: doorEdges > 0,
+    leanEdges: doorEdges
+  });
+  if (hasPanel) {
+    var pw = W - doorW - R('size.hinge_gap') - R('size.strike_gap') - R('size.clamp_gap') + Math.max(0, panelLean);
+    var panelEdges = (panelLean !== 0) + (panelOOL !== 0) + slopes(panel);
+    pieces.push({
+      name: 'Fixed panel', kind: 'panel', raw: { w: pw, h: pieceHeight(panel) + panelOOL },
+      shaped: panelEdges > 0, leanEdges: panelEdges,
+      clamps: panel.clamps !== undefined ? Number(panel.clamps) : R('default.min_clamps'),
+      joints: ret ? 1 : 0
+    });
+  }
+  if (ret) {
+    var rLean = inch(ret.wallLean), rOOL = inch(ret.curbOOL);
+    var rEdges = (rLean !== 0) + (rOOL !== 0) + slopes(ret);
+    pieces.push({
+      name: 'Return panel', kind: 'return',
+      raw: { w: inch(ret.width) + Math.max(0, rLean), h: (ret.height ? inch(ret.height) : pieceHeight(ret)) + rOOL },
+      shaped: rEdges > 0, leanEdges: rEdges,
+      clamps: ret.clamps !== undefined ? Number(ret.clamps) : 4, joints: 1
+    });
+  }
+  var minSq = R('supplier.trulite.min_sqft');
+  pieces.forEach(function (p) {
+    p.w = round(p.raw.w); p.h = round(p.raw.h);
+    p.sqft = Math.max(Math.round(p.w * p.h / 144 * 100) / 100, minSq); // Trulite bills each piece to 2 decimals
+    if (p.leanEdges > 1) yellow(p.name + ' has more than one out-of-square edge: check the Trulite cut sheet');
+    if (p.kind !== 'door' && p.clamps + (p.joints || 0) < R('default.min_clamps')) red(p.name + ' has fewer than ' + R('default.min_clamps') + ' anchors');
+  });
+
+  // ---------- glass + fabrication (Trulite rates for this thickness)
+  var F = function (k) { return R('fab.' + t + '.' + k); };
+  var fab = [];
+  function fabLine(piece, item, qty, rate) { if (qty) fab.push({ piece: piece, item: item, qty: qty, rate: rate, amount: money(qty * rate) }); }
+  var glassRate = R('glass.' + t + '.' + gtype);
+  var sqft = pieces.reduce(function (a, p) { return a + p.sqft; }, 0);
+  var glass = money(sqft * glassRate);
+  pieces.forEach(function (p) {
+    fabLine(p.name, 'Polish (in)', 2 * (p.w + p.h), F('polish'));
+    if (p.kind === 'door') {
+      fabLine(p.name, 'Hinge notch', 2, F('hinge_notch'));
+      fabLine(p.name, 'Hole < 1" (handle)', 2, F('hole_lt1'));
+    } else {
+      fabLine(p.name, 'Clamp notch', p.clamps, F('clamp_notch'));
+    }
+    if (p.shaped) fabLine(p.name, 'Shape', 1, F('shape'));
+  });
+  var fabTotal = money(fab.reduce(function (a, l) { return a + l.amount; }, 0));
+  var surcharge = R('supplier.trulite.surcharge');
+  var glassFabCalc = money((glass + fabTotal) * (1 + surcharge));
+
+  // ---------- hardware (FHC list x variance), gaskets always priced, never on proposal
+  var clampsTotal = pieces.reduce(function (a, p) { return a + (p.clamps || 0); }, 0);
+  var bom = [
+    { part: hinge, qty: 2, label: 'Hinge' },
+    { part: handle, qty: 1, label: 'Handle' },
+    { part: clamp, qty: clampsTotal, label: 'Clamp' },
+    { part: 'SFC90', qty: ret ? 1 : 0, label: '90° slip-fit clamp' },
+    { part: 'CJSH38', qty: 1, label: 'Gasket (installer note)' },
+    { part: 'CBW38', qty: 1, label: 'Gasket (installer note)' }
+  ].filter(function (b) { return b.qty > 0; });
+  var hwList = 0;
+  bom.forEach(function (b) {
+    var p = priceList.price(b.part, finish);
+    if (!p.ok) { red(p.reason); b.cost = 0; } else { b.cost = p.cost; }
+    b.amount = money(b.qty * b.cost);
+    hwList += b.amount;
+  });
+  hwList = money(hwList);
+  var setup = hinge === 'PASF1' ? 'pasf1' : (hinge === 'CLN02' || clamp === 'CBU6') ? 'offset' : 'standard';
+  var v = variance.lookup('FHC', finish, setup);
+  if (v.fallback && v.pct > variance.floor) yellow('No hardware history for ' + finish + ' ' + setup + ': used ' + v.group);
+  var hardwareCalc = money(hwList * (1 + v.pct));
+
+  // ---------- costs: Trulite actuals win when known (Colby rounds each up to the dollar)
+  var A = job.actuals || {};
+  var glassFabCost = A.glass ? dollarsUp(A.glass) : glassFabCalc;
+  var hardwareCost = A.package && A.glass ? dollarsUp(A.package) - dollarsUp(A.glass) : hardwareCalc;
+
+  // ---------- sell
+  var m = markupsFor(rates, job.customerType === 'homeowner' ? 'homeowner' : 'contractor');
+  var glassSell = money(glassFabCost * m.glassFab);
+  var hwSell = money(hardwareCost * m.hardware);
+  var tax = money((glassSell + hwSell) * R('tax.sales'));
+  var doorOnly = !hasPanel;
+  var labor = [];
+  if (job.laborOverride !== undefined && job.laborOverride !== null && job.laborOverride !== '') {
+    labor.push({ label: 'Labor (entered)', amount: Number(job.laborOverride) });
+    yellow('Labor entered by hand: $' + job.laborOverride);
+  } else if (!(job.fees && job.fees.supplyOnly)) {
+    labor.push({ label: doorOnly ? 'Base labor, door only' : 'Base labor, door + panel', amount: doorOnly ? R('labor.door_only') : R('labor.door_panel') });
+    if (ret) labor.push({ label: 'Added panel (return)', amount: R('labor.added_panel') });
+  }
+  var fees = showerFees(rates, Object.assign({ doorOnly: doorOnly }, job.fees || {}));
+  fees.forEach(function (f) { if (f.overridden) yellow(f.label + ' changed from standard: $' + f.amount); });
+  var adds = fees.filter(function (f) { return f.key === 'fee.remove_dispose'; });
+  fees = fees.filter(function (f) { return f.key !== 'fee.remove_dispose'; });
+  var laborTotal = labor.reduce(function (a, l) { return a + l.amount; }, 0);
+  var feeTotal = fees.reduce(function (a, l) { return a + l.amount; }, 0);
+  var sell = money(glassSell + hwSell + tax + laborTotal + feeTotal);
+
+  // ---------- Enduroshield: always its own ADD line, never in the total
+  var endu = null;
+  if (job.enduroshield !== false) {
+    if (/bronze/i.test(gtype)) red('Enduroshield is not available on bronze glass');
+    var eSq = Math.ceil(sqft - 1e-9);
+    var raw = eSq * F('enduroshield');
+    var base = raw * (1 + surcharge) + raw * R('tax.enduroshield');
+    endu = { sqft: eSq, raw: money(raw), base: money(base), sell: dollarsUp(base * m.enduroshield) };
+  }
+
+  return {
+    version: SHOWER_ENGINE_VERSION,
+    config: ret ? 'door + panel + 90° return' : (doorOnly ? 'door only' : 'door + panel'),
+    pieces: pieces.map(function (p) { return { name: p.name, raw: { w: money(p.raw.w), h: money(p.raw.h) }, block: p.w + ' x ' + p.h, w: p.w, h: p.h, sqft: p.sqft, shaped: p.shaped, clamps: p.clamps }; }),
+    glass: { thickness: t, type: gtype, sqft: money(sqft), rate: glassRate, amount: glass },
+    fab: fab, fabTotal: fabTotal,
+    glassFabCalc: glassFabCalc,
+    supplierCheck: money(glassFabCalc + R('supplier.trulite.service_charge')), // compare to a Trulite confirmation total
+    hardware: { bom: bom, list: hwList, variance: v, calc: hardwareCalc },
+    cost: { glassFab: glassFabCost, hardware: hardwareCost, fromActuals: !!(A.glass) },
+    markups: m,
+    sell: { glass: glassSell, hardware: hwSell, tax: tax, labor: labor, fees: fees, total: sell, totalRounded: dollarsUp(sell) },
+    adds: adds,
+    enduroshield: endu,
+    checks: checks,
+    ok: checks.filter(function (c) { return c.level === 'red'; }).length === 0
+  };
+}
+
+/**
+ * A job with several showers. Each shower is priced on its own, with its own fees and
+ * its own line (Core Rules: every shower gets its own estimate sheet and proposal line).
+ * Anything set on the job (customerType, finish, glass, hinge, clamp, handle, fees,
+ * enduroshield) is the default for every shower; a shower can override it.
+ *
+ * job = {
+ *   customer: { name, address, phone, email }, quoteNumber,
+ *   customerType: 'contractor', finish: 'BN', ...defaults,
+ *   showers: [
+ *     { label: 'Bath #1', ...shower fields },
+ *     { label: 'Bath #9', option: 'option #1', ... },   // options of one bath
+ *     { label: 'Bath #9', option: 'option #2', ... }
+ *   ]
+ * }
+ * Totals follow Colby's rule: one total without Enduroshield and one with; when a bath
+ * has options, a without/with pair for each option (all other showers + that option).
+ */
+function priceJob(job, rates, priceList, variance) {
+  var inherit = ['customerType', 'finish', 'glass', 'hinge', 'clamp', 'handle', 'enduroshield'];
+  var lines = job.showers.map(function (s) {
+    var merged = {};
+    inherit.forEach(function (k) { if (job[k] !== undefined) merged[k] = job[k]; });
+    Object.keys(s).forEach(function (k) { merged[k] = s[k]; });
+    merged.fees = Object.assign({}, job.fees || {}, s.fees || {});
+    var r = priceShower(merged, rates, priceList, variance);
+    return {
+      label: s.label + (s.option ? ', ' + s.option : ''), bath: s.label, option: s.option || null,
+      result: r, total: r.sell.totalRounded, enduroshield: r.enduroshield ? r.enduroshield.sell : 0,
+      adds: r.adds
+    };
+  });
+
+  // Totals: fixed showers + one option per bath that has options
+  var fixed = lines.filter(function (l) { return !l.option; });
+  var optionBaths = {};
+  lines.filter(function (l) { return l.option; }).forEach(function (l) { (optionBaths[l.bath] = optionBaths[l.bath] || []).push(l); });
+  function sum(list, key) { return list.reduce(function (a, l) { return a + l[key]; }, 0); }
+  var totals = [];
+  var baths = Object.keys(optionBaths);
+  if (!baths.length) {
+    totals.push({ label: 'Total', without: sum(fixed, 'total'), with: sum(fixed, 'total') + sum(fixed, 'enduroshield') });
+  } else {
+    // each option of each bath, with the other option baths at their first option
+    baths.forEach(function (b) {
+      optionBaths[b].forEach(function (opt) {
+        var set = fixed.slice();
+        baths.forEach(function (b2) { set.push(b2 === b ? opt : optionBaths[b2][0]); });
+        totals.push({ label: 'Total with ' + opt.label, without: sum(set, 'total'), with: sum(set, 'total') + sum(set, 'enduroshield') });
+      });
+    });
+  }
+
+  var checks = [];
+  lines.forEach(function (l) { l.result.checks.forEach(function (c) { checks.push({ level: c.level, msg: l.label + ': ' + c.msg }); }); });
+  if (!job.customer || !job.customer.name) checks.push({ level: 'yellow', msg: 'No customer name' });
+  return {
+    customer: job.customer || {}, quoteNumber: job.quoteNumber || '',
+    showers: lines, totals: totals, checks: checks,
+    ok: checks.filter(function (c) { return c.level === 'red'; }).length === 0
+  };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { buildVarianceTable: buildVarianceTable, buildPriceList: buildPriceList, priceShower: priceShower, priceJob: priceJob };
+}
+
+</script>
+<script>
+// Reads the rates from the Google Sheets tabs (as the Sheets connector returns them:
+// formatted text like "$33.21" and "52.0%") into the same rows the repo CSVs give.
+// Plain JS, no imports: embedded in the phone page and loaded by Node tests.
+
+var AGM_SHEETS = {
+  showers: '1GJej2pcAlyXwZe8VGznQYXGooM-NmES2R-euL6-uMF4',
+  common: '1U4hptAc2VXME3xpsPF8TlnORrfl0BFxddomlSoxI0dM',
+  log: '171cWskyujwA0Zf8v9k7MAulko5V2-LvZ7G5Rpsjm1eE',
+  logRange: 'Quotes!A1',
+  reads: {
+    common: ['common', 'Rates!A1:H'],
+    shower: ['showers', 'Rates!A1:H'],
+    fhc: ['showers', "'FHC Hardware'!A1:F"],
+    jobs: ['showers', "'Hardware Jobs'!A1:J"],
+    variance: ['showers', "'Hardware Variance'!A1:H"]
+  }
+};
+
+/** "$1,393.98" -> "1393.98"; "52.0%" -> "0.52"; anything else unchanged. */
+function sheetNum(v) {
+  var s = String(v == null ? '' : v).trim();
+  if (/^-?\$?[\d,]*\.?\d+%$/.test(s)) return String(Number(s.replace(/[$,%]/g, '')) / 100);
+  if (/^-?\$[\d,]*\.?\d+$/.test(s)) return s.replace(/[$,]/g, '');
+  return s;
+}
+
+/** Turn the five tabs' values (arrays of rows) into rate rows like the CSVs. */
+function ratesFromSheets(t) {
+  function body(rows, skip) { return (rows || []).slice(skip || 1).filter(function (r) { return r && r[0]; }); }
+  function rateRows(rows) {
+    return body(rows).map(function (r) { return { key: r[0], value: sheetNum(r[3]), status: r[5] || 'Confirmed' }; });
+  }
+  var varianceHead = (t.variance || []).findIndex(function (r) { return r && r[0] === 'Supplier'; });
+  return {
+    common: rateRows(t.common),
+    shower: rateRows(t.shower),
+    fhc: body(t.fhc).map(function (r) { return { part: r[0], finish: r[1], cost: sheetNum(r[2]), description: r[3] || '' }; }),
+    jobs: body(t.jobs).map(function (r) {
+      return { supplier: r[0], finish: r[1], setup: r[2], job: r[3], date: r[4], fhc_list: sheetNum(r[5]), actual: sheetNum(r[6]), include: r[7], note: r[9] || '' };
+    }),
+    legacy: varianceHead < 0 ? [] : body(t.variance, varianceHead + 1)
+      .filter(function (r) { return r[7] !== undefined && r[7] !== ''; })
+      .map(function (r) { return { supplier: r[0], finish: r[1], setup: r[2], pct: sheetNum(r[7]), jobs: '' }; })
+  };
+}
+
+/** What differs between two rate sets (built-in snapshot vs live sheets). */
+function diffRates(a, b) {
+  var out = [];
+  function num(v) { var n = Number(String(v).replace(/[$,]/g, '')); return isNaN(n) ? String(v) : n; }
+  function same(x, y, tol) { x = num(x); y = num(y); return typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) <= tol : x === y; }
+  function byKey(rows, keyOf) { var m = {}; rows.forEach(function (r) { m[keyOf(r)] = r; }); return m; }
+  function cmp(label, ra, rb, keyOf, field, tol) {
+    var ma = byKey(ra, keyOf), mb = byKey(rb, keyOf);
+    Object.keys(mb).forEach(function (k) {
+      if (!(k in ma)) out.push({ what: label + ' ' + k, was: '(none)', now: mb[k][field] });
+      else if (!same(ma[k][field], mb[k][field], tol)) out.push({ what: label + ' ' + k, was: ma[k][field], now: mb[k][field] });
+    });
+    Object.keys(ma).forEach(function (k) { if (!(k in mb)) out.push({ what: label + ' ' + k, was: ma[k][field], now: '(removed)' }); });
+  }
+  cmp('Rate', a.common.concat(a.shower), b.common.concat(b.shower), function (r) { return r.key; }, 'value', 1e-9);
+  cmp('FHC', a.fhc, b.fhc, function (r) { return r.part + ' ' + r.finish; }, 'cost', 0.005);
+  cmp('Hardware job', a.jobs.filter(function (j) { return j.include === 'yes'; }), b.jobs.filter(function (j) { return j.include === 'yes'; }),
+    function (r) { return r.supplier + ' ' + r.finish + ' ' + r.job; }, 'actual', 0.005);
+  cmp('Older variance', a.legacy, b.legacy, function (r) { return [r.supplier, r.finish, r.setup].join(' '); }, 'pct', 0.0006);
+  return out;
+}
+
+if (typeof module !== 'undefined') module.exports = { AGM_SHEETS: AGM_SHEETS, sheetNum: sheetNum, ratesFromSheets: ratesFromSheets, diffRates: diffRates };
+
+</script>
+<script>
+var AGM_RATES = null; var AGM_PUBLIC = true;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+<script>
+{
+let R = null, PL, VT, rateSource = AGM_RATES ? { kind: 'built-in', asOf: AGM_RATES.asOf, diffs: [] } : { kind: 'none', asOf: '', diffs: [] };
+function applyRates(d) {
+  const r = makeRates(d.common).merge(makeRates(d.shower));
+  const pl = buildPriceList(d.fhc), vt = buildVarianceTable(d.jobs, d.legacy, r.get('hardware.variance_floor'));
+  R = r; PL = pl; VT = vt;
+}
+const KEY = 'agm-shower-quote-v1', LIVEKEY = 'agm-live-rates-v1';
+// Built-in rates (private Claude page) or none (public app: rates come only from the private sheets, then live on the phone).
+let savedRates = null, savedAt = '';
+try { const c = JSON.parse(localStorage.getItem(LIVEKEY)); if (c && c.data) { savedRates = c.data; savedAt = c.at; } } catch (e) { /* none saved */ }
+if (AGM_RATES) applyRates(AGM_RATES);
+if (savedRates) { try { applyRates(savedRates); rateSource = { kind: 'saved', asOf: savedAt, diffs: AGM_RATES ? diffRates(AGM_RATES, savedRates) : [] }; } catch (e) { savedRates = null; } }
+const baseLabel = () => AGM_RATES ? 'the built-in ' + AGM_RATES.asOf + ' rates' : 'the last rates this phone loaded';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const usd = n => '$' + Math.round(n).toLocaleString('en-US');
+const usd2 = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const FINISHES = [['CH', 'Polished chrome'], ['BN', 'Brushed nickel'], ['MBL', 'Matte black'], ['SB', 'Satin brass'], ['BBRZ', 'Brushed bronze'], ['ORB', 'Oil rubbed bronze'], ['PN', 'Polished nickel'], ['BS', 'Brushed stainless']];
+const GLASS = R ? Object.keys(R.all()).filter(k => k.startsWith('glass.3/8.')).map(k => k.split('.')[2]) : ['clear', 'showerguard', 'starphire', 'rain', 'velour', 'grey'];
+
+function showRates() {
+  const s = rateSource, when = s.kind === 'none' ? 'no rates yet' : s.kind === 'built-in' ? 'built-in rates of ' + s.asOf : (s.kind === 'live' ? 'live rates from Google Sheets' : 'Google Sheets rates saved ' + s.asOf);
+  $('ratesLine').textContent = 'Using ' + when + ' · engine ' + SHOWER_ENGINE_VERSION;
+  $('ratesSum').textContent = s.diffs.length ? `Rates: ${s.diffs.length} change${s.diffs.length > 1 ? 's' : ''} in Sheets since ${baseLabel()}` : 'Rates: ' + when + (s.kind === 'live' ? ', no changes since ' + baseLabel() : '');
+  $('ratesDiff').innerHTML = (s.note ? `<p>${esc(s.note)}</p>` : '') + s.diffs.slice(0, 40).map(d => `<div>${esc(d.what)}: ${esc(d.was)} → <b>${esc(d.now)}</b></div>`).join('');
+  $('ratesBox').open = s.diffs.length > 0;
+}
+$('j_finish').innerHTML = FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+$('j_glass').innerHTML = GLASS.map(g => `<option value="${g}">3/8" ${g}</option>`).join('');
+
+const blank = n => ({ label: 'Shower ' + n, option: '', config: 'doorpanel', hingeSide: 'right', width: '', height: '', doorWidth: '28',
+  doorLean: '', doorLeanDir: 'out', doorOOL: '', panelLean: '', panelLeanDir: 'out', panelOOL: '', clamps: '3',
+  retWidth: '', retLean: '', retLeanDir: 'out', retClamps: '4', stairs: '0', elevator: false, travel: false, manHours: '',
+  removeDispose: false, endu: true, actGlass: '', actPkg: '', labor: '' });
+const example = () => null;
+let S;
+let photos = [];
+const jobTitle = () => [S.job, S.address].map(x => String(x || '').trim()).filter(Boolean).join(', ');
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+if (!S || !S.showers || !S.showers.length) S = window.AGM_PUBLIC ? { name: '', job: '', address: '', email: '', folder: null, quoteNumber: '', customerType: '', finish: '', glass: 'clear', hinge: 'CLNF1', clamp: 'CBU4', active: 0, showers: [blank(1)] } : example();
+let customerView = false;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* no storage: still works */ } };
+
+function signed(v, dir) { const n = parseInches(v || 0); return dir === 'in' ? -n : n; }
+function okDim(v) { try { parseInches(v); return true; } catch (e) { return false; } }
+function toEngine(s) {
+  const o = { label: s.label, option: s.option || undefined, opening: { width: s.width || 0, height: s.height || 0 },
+    door: { wallLean: signed(s.doorLean, s.doorLeanDir), curbOOL: s.doorOOL || 0 },
+    fees: { stairsFlights: +s.stairs || 0, elevator: s.elevator, travelFar: s.travel, extraManHours: +s.manHours || 0, removeDispose: s.removeDispose },
+    enduroshield: s.endu, laborOverride: s.labor === '' ? null : +s.labor };
+  if (s.config === 'door') o.panel = null;
+  else {
+    o.door.width = s.doorWidth || 28;
+    o.panel = { wallLean: signed(s.panelLean, s.panelLeanDir), curbOOL: s.panelOOL || 0, clamps: +s.clamps || 0 };
+    o.returnPanel = s.config === 'return' ? { width: s.retWidth || 0, wallLean: signed(s.retLean, s.retLeanDir), clamps: +s.retClamps || 0 } : null;
+  }
+  if (+s.actGlass && +s.actPkg) o.actuals = { glass: +s.actGlass, package: +s.actPkg };
+  return o;
+}
+function priceAll() {
+  if (!R) return { error: 'Rates not loaded yet. Open the app once with signal.' };
+  const job = { customer: { name: S.name, job: jobTitle() }, quoteNumber: S.quoteNumber, customerType: S.customerType, finish: S.finish,
+    glass: { thickness: '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp, showers: S.showers.map(toEngine) };
+  try { return priceJob(job, R, PL, VT); } catch (e) { return { error: e.message }; }
+}
+
+// ---------- shower form
+const field = (k, label, extra = '') => `<label class="f">${label}<input id="s_${k}" data-s="${k}" autocomplete="off" ${extra}></label>`;
+const dir = k => `<label class="f">Top of wall<select id="s_${k}" data-s="${k}"><option value="out">leans out</option><option value="in">leans in</option></select></label>`;
+function renderTabs() {
+  $('tabs').innerHTML = S.showers.map((s, i) => `<button type="button" data-tab="${i}" class="${i === S.active ? 'on' : ''}">${esc(s.label)}${s.option ? ' · ' + esc(s.option) : ''}</button>`).join('') +
+    '<button type="button" class="add" data-tab="add">+ Add shower</button>';
+}
+function renderShower() {
+  const s = S.showers[S.active];
+  const panel = s.config !== 'door', ret = s.config === 'return';
+  $('showerForm').innerHTML = `
+    <div class="grid">${field('label', 'Name (as on paperwork)')}${field('option', 'Option (blank if none)', 'placeholder="option #1"')}</div>
+    <h3>Layout</h3>
+    <div class="seg" data-sseg="config"><button type="button" data-v="door">Door only</button><button type="button" data-v="doorpanel">Door + panel</button><button type="button" data-v="return">Door + panel + 90° return</button></div>
+    <div class="seg" data-sseg="hingeSide" style="margin-top:8px"><button type="button" data-v="left">Hinged left</button><button type="button" data-v="right">Hinged right</button></div>
+    <h3>Opening (inches, fractions OK)</h3>
+    <div class="grid">
+      ${field('width', panel ? 'Opening width at curb' : 'Opening width, wall to wall', 'inputmode="text" placeholder="57-13/16"')}
+      ${field('height', 'Height', 'placeholder="80"')}
+      ${panel ? field('doorWidth', 'Door width', 'placeholder="28"') : ''}
+      ${panel ? field('clamps', 'Panel clamps', 'inputmode="numeric"') : ''}
+      ${ret ? field('retWidth', 'Return width', 'placeholder="45-3/4"') + field('retClamps', 'Return clamps', 'inputmode="numeric"') : ''}
+    </div>
+    <details ${s.doorLean || s.panelLean || s.retLean || s.doorOOL || s.panelOOL ? 'open' : ''}><summary>Out of plumb / level</summary>
+      <div class="grid">
+        ${field('doorLean', panel ? 'Hinge wall lean' : 'Wall lean', 'placeholder="0"')}${dir('doorLeanDir')}
+        ${field('doorOOL', 'Curb out of level under door', 'placeholder="0"')}
+        ${panel ? field('panelLean', 'Panel wall lean', 'placeholder="0"') + dir('panelLeanDir') + field('panelOOL', 'Curb out of level under panel', 'placeholder="0"') : ''}
+        ${ret ? field('retLean', 'Return wall lean', 'placeholder="0"') + dir('retLeanDir') : ''}
+      </div></details>
+    <h3>Site and extras</h3>
+    <div class="grid">
+      <label class="f">Stairs<select id="s_stairs" data-s="stairs"><option value="0">None</option><option value="1">1 flight</option><option value="2">2 flights</option><option value="3">3+ flights</option></select></label>
+      ${field('manHours', 'Extra man-hours', 'inputmode="numeric" placeholder="0"')}
+      ${field('labor', 'Labor (only to change it)', 'inputmode="numeric" placeholder="standard"')}
+    </div>
+    <label class="chk"><input type="checkbox" id="s_endu" data-s="endu"> Enduroshield ADD</label>
+    <label class="chk"><input type="checkbox" id="s_elevator" data-s="elevator"> Elevator</label>
+    <label class="chk"><input type="checkbox" id="s_travel" data-s="travel"> Travel (far Conway, Aynor, Loris, NC)</label>
+    <label class="chk"><input type="checkbox" id="s_removeDispose" data-s="removeDispose"> Remove &amp; dispose existing shower</label>
+    <details ${s.actGlass ? 'open' : ''}><summary>Trulite prices (when you have them)</summary>
+      <div class="grid">${field('actGlass', 'Glass only $', 'inputmode="decimal"')}${field('actPkg', 'Package $', 'inputmode="decimal"')}</div>
+      <p class="note">When both are in, they replace the calculated glass and hardware cost.</p></details>
+    <div class="row" style="margin-top:12px"><button class="btn" type="button" id="dupShower">Copy as an option</button><button class="btn" type="button" id="delShower">Remove shower</button></div>`;
+  for (const el of $('showerForm').querySelectorAll('[data-s]')) {
+    const k = el.dataset.s;
+    if (el.type === 'checkbox') el.checked = !!s[k]; else el.value = s[k] == null ? '' : s[k];
+  }
+  markSegs();
+  checkDims();
+}
+function markSegs() {
+  for (const g of document.querySelectorAll('[data-seg]')) for (const b of g.children) b.setAttribute('aria-pressed', S[g.dataset.seg] === b.dataset.v);
+  const s = S.showers[S.active];
+  for (const g of document.querySelectorAll('[data-sseg]')) for (const b of g.children) b.setAttribute('aria-pressed', s[g.dataset.sseg] === b.dataset.v);
+}
+function checkDims() {
+  for (const k of ['width', 'height', 'doorWidth', 'retWidth', 'doorLean', 'panelLean', 'retLean', 'doorOOL', 'panelOOL']) {
+    const el = $('s_' + k); if (el) el.classList.toggle('bad', !!el.value && !okDim(el.value));
+  }
+}
+
+// ---------- drawing: the glass to scale, like a Trulite Print View
+function draw(sh, s) {
+  const svg = $('drawing'), W = svg.clientWidth, H = svg.clientHeight;
+  if (!sh || !W) { svg.innerHTML = ''; return; }
+  const P = sh.result.pieces.map(p => Object.assign({}, p));
+  const door = P.find(p => p.name === 'Door'), pan = P.find(p => p.name === 'Fixed panel'), ret = P.find(p => p.name === 'Return panel');
+  let order = pan ? (s.hingeSide === 'right' ? [pan, door] : [door, pan]) : [door];
+  const gap = 1.5, retW = ret ? ret.w * 0.45 : 0;
+  const totalW = order.reduce((a, p) => a + p.w, 0) + gap * (order.length - 1) + (ret ? retW + gap : 0);
+  const maxH = Math.max(...P.map(p => p.h));
+  const m = { l: 16, r: 16, t: 30, b: 36 };
+  const k = Math.min((W - m.l - m.r) / totalW, (H - m.t - m.b) / maxH);
+  let x = m.l + ((W - m.l - m.r) - totalW * k) / 2;
+  const base = m.t + maxH * k;
+  let out = '<defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--glass)"/><stop offset="1" stop-color="var(--glass2)"/></linearGradient></defs>';
+  const label = (cx, y, t, size = 14, w = 600) => `<text x="${cx}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="${w}">${esc(t)}</text>`;
+  const pieceAt = (p, x0) => {
+    const w = p.w * k, h = p.h * k, y0 = base - h;
+    let g = `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="url(#gl)" stroke="var(--blue)" stroke-width="1.5"/>`;
+    g += `<line x1="${x0 + w * 0.15}" y1="${y0 + h * 0.08}" x2="${x0 + w * 0.35}" y2="${y0 + h * 0.03}" stroke="#fff" stroke-opacity=".7" stroke-width="2"/>`;
+    if (p.name === 'Door') {
+      const hingeX = s.hingeSide === 'left' ? x0 : x0 + w - 6, handleX = s.hingeSide === 'left' ? x0 + w - 14 : x0 + 9;
+      g += `<rect x="${hingeX}" y="${y0 + h * 0.12}" width="6" height="${Math.max(8, h * 0.06)}" fill="var(--ink)"/><rect x="${hingeX}" y="${y0 + h * 0.82}" width="6" height="${Math.max(8, h * 0.06)}" fill="var(--ink)"/>`;
+      g += `<rect x="${handleX}" y="${y0 + h * 0.42}" width="5" height="${Math.max(18, h * 0.16)}" rx="2.5" fill="var(--mute)"/>`;
+    } else if (p.clamps) {
+      const wallX = (p === pan && s.hingeSide === 'right') || p === ret ? x0 : x0 + w - 6;
+      const onWall = Math.min(2, p.clamps), onCurb = p.clamps - onWall;
+      for (let i = 0; i < onWall; i++) g += `<rect x="${wallX}" y="${y0 + h * (i ? 0.85 : 0.12)}" width="6" height="8" fill="var(--ink)"/>`;
+      for (let i = 0; i < onCurb; i++) g += `<rect x="${x0 + w * (0.2 + 0.6 * (onCurb > 1 ? i / (onCurb - 1) : 0.5)) - 5}" y="${base - 6}" width="10" height="6" fill="var(--ink)"/>`;
+    }
+    g += label(x0 + w / 2, base - h / 2, p.w + ' × ' + p.h, w < 70 ? 12 : 15);
+    g += label(x0 + w / 2, y0 - 10, p.name === 'Fixed panel' ? 'Panel' : p.name, 13, 500);
+    if (p.shaped) g += label(x0 + w / 2, base - h / 2 + 20, 'shape', 12, 400);
+    return g;
+  };
+  for (const p of order) { out += pieceAt(p, x); x += p.w * k + gap * k; }
+  if (ret) {
+    const w = retW * k, h = ret.h * k, y0 = base - h, sk = Math.min(18, w * 0.3);
+    out += `<polygon points="${x},${base} ${x + w},${base - sk} ${x + w},${y0 - sk} ${x},${y0}" fill="url(#gl)" stroke="var(--blue)" stroke-width="1.5"/>`;
+    out += label(x + w / 2, base - h / 2, ret.w + ' × ' + ret.h, 13) + label(x + w / 2, y0 - sk - 8, 'Return', 13, 500);
+  }
+  out += `<line x1="${m.l}" y1="${base + 1}" x2="${W - m.r}" y2="${base + 1}" stroke="var(--mute)" stroke-width="2"/>`;
+  out += label(W / 2, base + 26, 'Block sizes in inches · ' + sh.result.glass.sqft + ' sqft', 13, 400);
+  svg.innerHTML = out;
+}
+
+// ---------- results
+let last = null;
+function render() {
+  const res = priceAll(); last = res;
+  if (res.error) { $('flags').innerHTML = `<div class="flag red">${esc(res.error)}</div>`; return; }
+  const sh = res.showers[S.active], s = S.showers[S.active], r = sh.result;
+  $('resTitle').textContent = sh.label;
+  $('resConfig').textContent = r.config + (r.cost.fromActuals ? ' · Trulite prices' : ' · calculated');
+  $('price').textContent = usd(sh.total);
+  $('endu').textContent = r.enduroshield ? 'ADD FOR ENDURO SHIELD ' + usd(sh.enduroshield) : 'No Enduroshield';
+  const jobLevel = res.checks.filter(c => !res.showers.some(l => c.msg.startsWith(l.label + ': ')));
+  const fl = r.checks.concat(jobLevel);
+  if (rateSource.diffs.length) fl.push({ level: 'yellow', msg: `Priced with ${rateSource.diffs.length} rate change(s) from Google Sheets; see Rates below` });
+  $('flags').innerHTML = fl.length ? fl.map(c => `<div class="flag ${c.level}">${c.level === 'red' ? 'Stop: ' : 'Check: '}${esc(c.msg)}</div>`).join('')
+    : '<div class="flag ok">No flags on this shower.</div>';
+  const m = r.markups, rows = [
+    ['Glass + fab cost', usd2(r.cost.glassFab), '× ' + m.glassFab, usd2(r.sell.glass)],
+    ['Hardware cost', usd2(r.cost.hardware), '× ' + m.hardware, usd2(r.sell.hardware)],
+    ['Sales tax 8%', '', '', usd2(r.sell.tax)],
+    ...r.sell.labor.map(l => [l.label, '', '', usd2(l.amount)]),
+    ...r.sell.fees.map(f => [f.label, '', '', usd2(f.amount)])];
+  $('breakdown').innerHTML = rows.map(x => `<tr><td>${esc(x[0])}</td><td class="n">${x[1]}</td><td class="n">${x[2]}</td><td class="n">${x[3]}</td></tr>`).join('') +
+    `<tr class="sum"><td>Shower total (rounded up)</td><td></td><td></td><td class="n">${usd(sh.total)}</td></tr>` +
+    (r.enduroshield ? `<tr><td>Enduroshield ${r.enduroshield.sqft} sqft (separate ADD)</td><td class="n">${usd2(r.enduroshield.base)}</td><td class="n">× ${m.enduroshield}</td><td class="n">${usd(r.enduroshield.sell)}</td></tr>` : '') +
+    r.adds.map(a => `<tr><td>${esc(a.label)}</td><td></td><td></td><td class="n">${usd(a.amount)}</td></tr>`).join('');
+  $('fab').innerHTML = r.pieces.map(p => `<tr><td>${esc(p.name)}</td><td class="n">${p.w} × ${p.h}</td><td class="n">${p.sqft} sqft</td></tr>`).join('') +
+    `<tr><td>Glass ${esc(r.glass.thickness)}" ${esc(r.glass.type)} @ ${usd2(r.glass.rate)}</td><td></td><td class="n">${usd2(r.glass.amount)}</td></tr>` +
+    r.fab.map(f => `<tr><td>${esc(f.piece)}: ${esc(f.item)}</td><td class="n">${f.qty} @ ${usd2(f.rate)}</td><td class="n">${usd2(f.amount)}</td></tr>`).join('') +
+    `<tr class="sum"><td>Glass + fab + ${R.get('supplier.trulite.surcharge') * 100}% surcharge</td><td></td><td class="n">${usd2(r.glassFabCalc)}</td></tr>`;
+  $('hw').innerHTML = r.hardware.bom.map(b => `<tr><td>${esc(b.label)} ${esc(b.part)}</td><td class="n">${b.qty} @ ${usd2(b.cost)}</td><td class="n">${usd2(b.amount)}</td></tr>`).join('') +
+    `<tr class="sum"><td>FHC list + ${(r.hardware.variance.pct * 100).toFixed(1)}% (${esc(r.hardware.variance.group)})</td><td class="n">${usd2(r.hardware.list)}</td><td class="n">${usd2(r.hardware.calc)}</td></tr>`;
+  $('totals').innerHTML = res.showers.length > 1 || res.totals.length > 1 ? res.totals.map(t =>
+    `<div><span>${esc(t.label)}</span><b>${usd(t.without)}</b></div><div><span>with Enduroshield</span><b>${usd(t.with)}</b></div>`).join('') : '';
+  $('barShower').textContent = sh.label + ' ' + usd(sh.total);
+  $('barTotal').textContent = res.totals[0] ? 'Job ' + usd(res.totals[0].without) : '';
+  draw(sh, s);
+  $('exampleNote').textContent = S.example ? 'Example job loaded with its Trulite prices. Tap New job to start your own.' : '';
+}
+function summary(forCustomer = customerView) {
+  const res = last; if (!res || res.error) return '';
+  const lines = [`${S.name || 'Customer'}${jobTitle() ? ' — ' + jobTitle() : ''}${S.quoteNumber ? ' (quote ' + S.quoteNumber + ')' : ''}`, ''];
+  res.showers.forEach((sh, i) => {
+    const r = sh.result, s = S.showers[i];
+    const fin = (FINISHES.find(f => f[0] === S.finish) || [, S.finish])[1];
+    lines.push(forCustomer ? `${sh.label}${s.option ? ' (' + s.option + ')' : ''}: frameless ${r.config}, 3/8" ${S.glass} glass, ${fin} hardware`
+      : `${sh.label}: ${r.config}, hinged ${s.hingeSide}, ${r.pieces.map(p => p.name + ' ' + p.w + 'x' + p.h).join(', ')}`);
+    lines.push(`  Shower ${usd(sh.total)}` + (r.enduroshield ? `   ADD FOR ENDURO SHIELD ${usd(sh.enduroshield)}` : ''));
+    if (!forCustomer) lines.push(`  Cost: glass+fab ${usd2(r.cost.glassFab)}, hardware ${usd2(r.cost.hardware)}${r.cost.fromActuals ? ' (Trulite)' : ' (calculated)'}`);
+  });
+  if (res.showers.length > 1) res.totals.forEach(t => lines.push('', `${t.label}: ${usd(t.without)}  /  with Enduroshield ${usd(t.with)}`));
+  const flags = res.checks.filter(c => c.level === 'red' || !forCustomer);
+  if (flags.length) { lines.push('', 'Flags:'); flags.forEach(c => lines.push('  ' + (c.level === 'red' ? 'STOP ' : 'check ') + c.msg)); }
+  return lines.join('\n');
+}
+
+// ---------- events
+function showPhotos() { $('photoMsg').textContent = photos.length ? photos.length + ' photo' + (photos.length > 1 ? 's' : '') + ' ready to save with the job' : ''; }
+function setJob() {
+  for (const el of document.querySelectorAll('[data-j]')) el.value = S[el.dataset.j] == null ? '' : S[el.dataset.j];
+  const fl = $('folderLine'); fl.textContent = '';
+  if (S.folder) { fl.append('Job folder: ' + S.folder.title + ' '); const c = document.createElement('button'); c.type = 'button'; c.className = 'btn'; c.textContent = 'Change folder'; c.addEventListener('click', () => { S.folder = null; save(); setJob(); }); fl.append(c); }
+  markSegs();
+}
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.j) { S[t.dataset.j] = t.value; S.example = false; }
+  else if (t.dataset.s) {
+    const s = S.showers[S.active];
+    s[t.dataset.s] = t.type === 'checkbox' ? t.checked : t.value; S.example = false;
+    if (t.dataset.s === 'label' || t.dataset.s === 'option') renderTabs();
+    checkDims();
+  } else return;
+  save(); render();
+});
+document.addEventListener('change', e => { if (e.target.dataset.j || e.target.dataset.s) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (!b.parentElement) return;
+  const seg = b.parentElement.dataset.seg, sseg = b.parentElement.dataset.sseg;
+  if (seg) { S[seg] = b.dataset.v; }
+  else if (sseg) { S.showers[S.active][sseg] = b.dataset.v; if (sseg === 'config') renderShower(); }
+  else if (b.dataset.tab) {
+    if (b.dataset.tab === 'add') { S.showers.push(blank(S.showers.length + 1)); S.active = S.showers.length - 1; }
+    else S.active = +b.dataset.tab;
+    renderTabs(); renderShower();
+  } else if (b.id === 'dupShower') {
+    const s = S.showers[S.active], c = JSON.parse(JSON.stringify(s));
+    if (!s.option) s.option = 'option #1';
+    c.option = 'option #' + (S.showers.filter(x => x.label === s.label).length + 1);
+    S.showers.splice(S.active + 1, 0, c); S.active++; renderTabs(); renderShower();
+  } else if (b.id === 'delShower') {
+    if (S.showers.length > 1) { S.showers.splice(S.active, 1); S.active = Math.max(0, S.active - 1); renderTabs(); renderShower(); }
+  } else if (b.id === 'newJob') {
+    if (b.dataset.arm) { S = { name: '', job: '', address: '', email: '', folder: null, quoteNumber: '', customerType: '', finish: '', glass: 'clear', hinge: 'CLNF1', clamp: 'CBU4', active: 0, showers: [blank(1)] }; photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
+    else { b.dataset.arm = 1; b.textContent = 'Tap again to clear'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'New job'; }, 4000); return; }
+  } else if (b.id === 'copyBtn') {
+    const txt = summary(), box = $('copyBox');
+    box.value = txt; box.style.display = 'block';
+    Promise.resolve().then(() => navigator.clipboard.writeText(txt)).then(() => { $('copyMsg').textContent = 'Copied.'; }, () => { box.select(); $('copyMsg').textContent = 'Select the text below to copy.'; });
+    return;
+  } else return;
+  S.example = S.example && !seg && !sseg ? S.example : false;
+  markSegs(); save(); render();
+});
+// ---------- connectors: live rates, quotes log, Gmail draft (through claude.ai, no setup)
+let mcp = null, savedSig = null;
+const SHEETS = 'Google Sheets', GMAIL = 'Gmail';
+const msg = (t, ok) => { const m = $('actMsg'); m.textContent = t; m.style.color = ok === false ? 'var(--red)' : ''; };
+function why(e, server) {
+  switch (e && e.code) {
+    case 'not_allowed': return 'This link\'s key is not accepted. Open the link Colby set up.';
+    case 'needs_reauth': return `Reconnect ${server} in claude.ai Settings → Connectors.`;
+    case 'server_not_connected': case 'selection_required': return `Add ${server} in claude.ai Settings → Connectors.`;
+    case 'approval_required': return `${server} needs your OK for this page. Tap the button again and allow it.`;
+    case 'not_in_manifest': return `${server} is turned off for this page.`;
+    case 'blocked_by_policy': return `Your organization blocks this ${server} action.`;
+    case 'server_unavailable': return `${server}: ${(e && e.message) || 'no answer'}. Check signal and try again.`;
+    default: return `${server}: ${(e && e.message) || 'something went wrong'}`;
+  }
+}
+const values = p => (p && (p.values || (p.content && p.content.values))) || [];
+async function loadLiveRates() {
+  try {
+    const keys = Object.keys(AGM_SHEETS.reads), tabs = {};
+    const got = await Promise.all(keys.map(k => { const [book, range] = AGM_SHEETS.reads[k]; return mcp.callTool(SHEETS, 'get_values', { spreadsheetId: AGM_SHEETS[book], range }); }));
+    keys.forEach((k, i) => { tabs[k] = values(got[i].payload); });
+    const live = ratesFromSheets(tabs);
+    if (!live.shower.length || !live.common.length || !live.fhc.length) throw { code: 'tool_error', message: 'a rates tab came back empty' };
+    applyRates(live);
+    rateSource = { kind: 'live', asOf: new Date().toLocaleDateString(), diffs: AGM_RATES ? diffRates(AGM_RATES, live) : savedRates ? diffRates(savedRates, live) : [] };
+    savedRates = live;
+    try { localStorage.setItem(LIVEKEY, JSON.stringify({ at: rateSource.asOf, data: live })); } catch (e) { /* ok */ }
+  } catch (e) {
+    rateSource.note = 'Could not load live rates: ' + why(e, SHEETS) + ' Using ' + (rateSource.kind === 'built-in' ? 'built-in' : rateSource.kind === 'none' ? 'no' : 'saved') + ' rates.';
+    if (rateSource.kind === 'none' || e.code === 'not_allowed') msg(rateSource.note, false);
+  }
+  showRates(); render();
+}
+function logRows() {
+  const res = last, stamp = new Date().toLocaleString('en-US');
+  return res.showers.map((sh, i) => {
+    const r = sh.result, s = S.showers[i];
+    return [stamp, S.quoteNumber || '', S.name || '', jobTitle(), sh.label, s.option || '', r.config, S.customerType || '', S.finish || '', S.glass || '',
+      okDim(s.width) ? parseInches(s.width) : s.width, okDim(s.height) ? parseInches(s.height) : s.height, r.pieces.map(p => p.name + ' ' + p.block).join('; '), r.cost.glassFab, r.cost.hardware, r.cost.fromActuals ? 'Trulite' : 'calculated',
+      sh.total, sh.enduroshield || 0, r.checks.map(c => c.level + ': ' + c.msg).join('; '), SHOWER_ENGINE_VERSION,
+      rateSource.kind === 'built-in' ? 'built-in ' + rateSource.asOf : 'Sheets ' + rateSource.asOf + (rateSource.diffs.length ? ' (' + rateSource.diffs.length + ' changes)' : ''),
+      s.actGlass || '', s.actPkg || '', JSON.stringify({ job: { name: S.name, job: S.job, address: S.address, quoteNumber: S.quoteNumber, customerType: S.customerType, finish: S.finish, glass: S.glass, hinge: S.hinge, clamp: S.clamp }, shower: s }), S.folder ? S.folder.url : ''];
+  });
+}
+const SHOWERS_FOLDER = '12XSm4S60GTycEu9GmNNGDXvI2x3HmAgX', DRIVE = 'Google Drive', FOLDER = 'application/vnd.google-apps.folder';
+const folderName = () => [S.quoteNumber, S.name, S.job, S.address].map(x => String(x || '').trim()).filter(Boolean).join(' - ').replace(/[\/\\]/g, '-');
+const q = v => "'" + String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+const link = (url, text) => { if (typeof url !== 'string' || !url.startsWith('https://')) return null; const a = document.createElement('a'); a.href = url; a.textContent = text; a.target = '_blank'; a.rel = 'noopener'; return a; };
+async function findFolders() {
+  const terms = [S.quoteNumber, S.job, S.name].map(x => String(x || '').trim()).filter(x => x.length > 1);
+  const query = `parentId = ${q(SHOWERS_FOLDER)} and mimeType = ${q(FOLDER)} and trashed = false and (${terms.map(t => 'title contains ' + q(t)).join(' or ')})`;
+  const r = await mcp.callTool(DRIVE, 'search_files', { query, pageSize: 20, excludeContentSnippets: true });
+  const seen = {};
+  return ((r.payload && r.payload.files) || []).filter(f => f.id && !seen[f.id] && (seen[f.id] = 1)).map(f => ({ id: f.id, title: String(f.title || ''), url: f.viewUrl }));
+}
+function pickFolder(list) {
+  const box = $('folderPick'); box.innerHTML = '';
+  const p = document.createElement('p'); p.className = 'note';
+  p.textContent = list.length ? 'Which job folder in 01 ESTIMATES › Showers?' : 'No folder found for this job in 01 ESTIMATES › Showers.';
+  box.append(p);
+  const add = (text, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.textAlign = 'left'; b.textContent = text; b.addEventListener('click', fn); box.append(b); };
+  list.slice(0, 8).forEach(f => add(f.title, () => { S.folder = f; save(); setJob(); box.innerHTML = ''; saveInto(f); }));
+  add('Create new folder: ' + folderName(), () => { box.innerHTML = ''; createFolderAndSave(); });
+}
+async function createFolderAndSave() {
+  msg('Creating the job folder…');
+  try {
+    const r = await mcp.callTool(DRIVE, 'create_file', { title: folderName(), contentMimeType: FOLDER, parentId: SHOWERS_FOLDER });
+    const f = r.payload || {};
+    if (!f.id) throw { code: 'tool_error', message: 'Drive did not return the new folder' };
+    S.folder = { id: f.id, title: String(f.title || folderName()), url: f.viewUrl }; save(); setJob();
+    await saveInto(S.folder);
+  } catch (e) { msg(why(e, DRIVE) + ' Check Drive before trying again, the folder may exist.', false); }
+}
+async function saveJob(b) {
+  if (!last || last.error) return;
+  if (!String(S.name || S.job || '').trim()) { msg('Enter the customer or job name first.', false); return; }
+  if (S.folder) return saveInto(S.folder, b);
+  b.disabled = true; msg('Looking for the job folder…');
+  try {
+    const found = await findFolders();
+    const exact = S.quoteNumber ? found.filter(f => f.title.startsWith(String(S.quoteNumber).trim() + ' ')) : [];
+    if (exact.length === 1) { S.folder = exact[0]; save(); setJob(); b.disabled = false; return saveInto(S.folder, b); }
+    msg(''); pickFolder(found);
+  } catch (e) { msg(why(e, DRIVE), false); }
+  b.disabled = false;
+}
+async function photoFolder(parent) {
+  const r = await mcp.callTool(DRIVE, 'search_files', { query: `parentId = ${q(parent.id)} and mimeType = ${q(FOLDER)} and title = 'MEASURE PHOTOS' and trashed = false`, pageSize: 5, excludeContentSnippets: true });
+  const hit = ((r.payload && r.payload.files) || [])[0];
+  if (hit && hit.id) return hit.id;
+  const c = await mcp.callTool(DRIVE, 'create_file', { title: 'MEASURE PHOTOS', contentMimeType: FOLDER, parentId: parent.id });
+  return c.payload.id;
+}
+function shrink(file) {
+  return new Promise((ok, bad) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.8).split(',')[1]); };
+    img.onerror = () => { URL.revokeObjectURL(u); bad({ code: 'bad_request', message: file.name + ' is not a photo the page can read' }); };
+    img.src = u;
+  });
+}
+async function uploadPhotos(parent) {
+  if (!photos.length) return 0;
+  let files = false;
+  try { files = !!(await mcp.listTools()).fileArgs; } catch (e) { files = false; }
+  const dir = await photoFolder(parent); let n = 0;
+  for (const f of photos.slice()) {
+    msg(`Uploading photo ${n + 1} of ${photos.length + n}…`);
+    const name = f.name || ('photo-' + (n + 1) + '.jpg');
+    const input = files ? { title: name, parentId: dir, contentMimeType: f.type || 'image/jpeg', disableConversionToGoogleType: true, base64Content: { $file: { data: f, name, type: f.type || 'image/jpeg' } } }
+      : { title: name.replace(/\.\w+$/, '') + '.jpg', parentId: dir, contentMimeType: 'image/jpeg', disableConversionToGoogleType: true, base64Content: await shrink(f) };
+    await mcp.callTool(DRIVE, 'create_file', input);
+    photos.splice(photos.indexOf(f), 1); n++; showPhotos();
+  }
+  return n;
+}
+async function saveInto(folder, b) {
+  const btn = b || $('saveBtn'); btn.disabled = true;
+  const done = [];
+  try {
+    msg('Saving the estimate…');
+    const stamp = new Date().toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit' });
+    const doc = await mcp.callTool(DRIVE, 'create_file', { title: `Field estimate ${stamp.replace(/[\/,:]/g, m => m === '/' ? '-' : m === ':' ? '.' : '')}`, parentId: folder.id, contentMimeType: 'text/html', textContent: estimateHtml(stamp) });
+    done.push('estimate');
+    const n = await uploadPhotos(folder); if (n) done.push(n + ' photo' + (n > 1 ? 's' : ''));
+    msg('Adding to the quotes log…');
+    await mcp.callTool(SHEETS, 'append_values', { spreadsheetId: AGM_SHEETS.log, range: AGM_SHEETS.logRange, values: logRows() });
+    done.push('log row');
+    savedSig = JSON.stringify(S);
+    msg(`Saved ${done.join(', ')} to ${folder.title}. `);
+    const a = link(folder.url, 'Open folder'); if (a) $('actMsg').append(a);
+    const d = link(doc.payload && doc.payload.viewUrl, ' · Open estimate'); if (d) $('actMsg').append(d);
+  } catch (e) {
+    msg((done.length ? 'Saved ' + done.join(', ') + ', then stopped: ' : '') + why(e, e.server || DRIVE) + ' Check the folder before saving again.', false);
+  }
+  btn.disabled = false;
+}
+function estimateHtml(stamp) {
+  const res = last, e = esc, td = (x, r) => `<td${r ? ' style="text-align:right"' : ''}>${x}</td>`;
+  const row = (...c) => `<tr>${c.map((x, i) => td(x, i > 0 && /^[\d$×x.,\s-]+$/.test(String(x).replace(/<[^>]+>/g, '')))).join('')}</tr>`;
+  const fin = (FINISHES.find(f => f[0] === S.finish) || [, S.finish])[1];
+  let h = `<h1>AGM Glass field estimate</h1><p><b>${e(S.name || '')}</b>${jobTitle() ? ' — ' + e(jobTitle()) : ''}<br>Quote # ${e(S.quoteNumber || '(not assigned)')} · ${e(S.customerType || 'customer type not set')} · ${e(stamp)}${S.email ? '<br>' + e(S.email) : ''}</p>
+  <p><b>Finish:</b> ${e(fin || '')} · <b>Glass:</b> 3/8" ${e(S.glass)} · <b>Hinges:</b> ${e(S.hinge)} · <b>Clamps:</b> ${e(S.clamp)}<br>Engine ${e(SHOWER_ENGINE_VERSION)} · ${e(rateSource.kind === 'built-in' ? 'built-in rates ' + rateSource.asOf : 'Google Sheets rates ' + rateSource.asOf)}${rateSource.diffs.length ? ' (' + rateSource.diffs.length + ' changes since ' + e(baseLabel()) + ')' : ''}</p>`;
+  res.showers.forEach((sh, i) => {
+    const r = sh.result, s = S.showers[i], m = r.markups;
+    const lean = (v, d) => v ? `${e(v)}" ${d === 'in' ? 'in' : 'out'}` : '0';
+    h += `<h2>${e(sh.label)}${s.option ? ' (' + e(s.option) + ')' : ''}: ${usd(sh.total)}${r.enduroshield ? ' + Enduroshield ' + usd(sh.enduroshield) : ''}</h2>
+    <p>${e(r.config)}, hinged ${e(s.hingeSide)}. Opening ${e(s.width)}" × ${e(s.height)}"${s.config !== 'door' ? ', door ' + e(s.doorWidth) + '", ' + e(s.clamps) + ' panel clamps' : ''}${s.config === 'return' ? ', return ' + e(s.retWidth) + '", ' + e(s.retClamps) + ' clamps' : ''}.<br>
+    Leans: door wall ${lean(s.doorLean, s.doorLeanDir)}${s.config !== 'door' ? ', panel wall ' + lean(s.panelLean, s.panelLeanDir) : ''}${s.config === 'return' ? ', return wall ' + lean(s.retLean, s.retLeanDir) : ''}. Curb out of level: ${e(s.doorOOL || '0')}${s.config !== 'door' ? ' / ' + e(s.panelOOL || '0') : ''}.<br>
+    Site: stairs ${e(s.stairs === '0' ? 'none' : s.stairs === '3' ? '3+ flights' : s.stairs + ' flight(s)')}${s.elevator ? ', elevator' : ''}${s.travel ? ', travel' : ''}${s.removeDispose ? ', remove & dispose' : ''}${+s.manHours ? ', ' + e(s.manHours) + ' extra man-hours' : ''}${s.labor !== '' ? ', labor entered by hand' : ''}.</p>
+    <table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Glass piece</th><th>Block</th><th>Sqft</th></tr>${r.pieces.map(p => row(e(p.name), e(p.block), p.sqft)).join('')}</table>
+    <p><b>Glass + fab (${r.cost.fromActuals ? 'Trulite price' : 'calculated'}):</b></p>
+    <table border="1" cellpadding="4" style="border-collapse:collapse">${row('Glass ' + e(r.glass.sqft) + ' sqft @ ' + usd2(r.glass.rate), usd2(r.glass.amount))}${r.fab.map(f => row(e(f.piece + ': ' + f.item + ' ' + f.qty + ' @ ' + usd2(f.rate)), usd2(f.amount))).join('')}${row('<b>Glass + fab + surcharge (calculated)</b>', usd2(r.glassFabCalc))}${r.cost.fromActuals ? row('<b>Trulite glass price used</b>', usd2(r.cost.glassFab)) : ''}</table>
+    <p><b>Hardware (FHC list + ${(r.hardware.variance.pct * 100).toFixed(1)}% ${e(r.hardware.variance.group)}${r.cost.fromActuals ? '; Trulite package price used' : ''}):</b></p>
+    <table border="1" cellpadding="4" style="border-collapse:collapse">${r.hardware.bom.map(x => row(e(x.label + ' ' + x.part + ' × ' + x.qty), usd2(x.amount))).join('')}${row('<b>Hardware cost</b>', usd2(r.cost.hardware))}</table>
+    <p><b>Price:</b></p>
+    <table border="1" cellpadding="4" style="border-collapse:collapse">${row('Glass + fab ' + usd2(r.cost.glassFab) + ' × ' + m.glassFab, usd2(r.sell.glass))}${row('Hardware ' + usd2(r.cost.hardware) + ' × ' + m.hardware, usd2(r.sell.hardware))}${row('Sales tax', usd2(r.sell.tax))}${r.sell.labor.map(l => row(e(l.label), usd2(l.amount))).join('')}${r.sell.fees.map(f => row(e(f.label), usd2(f.amount))).join('')}${row('<b>Shower total</b>', '<b>' + usd(sh.total) + '</b>')}${r.enduroshield ? row('Enduroshield ADD ' + r.enduroshield.sqft + ' sqft', usd(sh.enduroshield)) : ''}${r.adds.map(a => row(e(a.label), usd(a.amount))).join('')}</table>
+    ${r.checks.length ? '<p><b>Flags:</b><br>' + r.checks.map(c => (c.level === 'red' ? 'STOP ' : 'Check ') + e(c.msg)).join('<br>') + '</p>' : ''}`;
+  });
+  if (res.showers.length > 1) h += '<h2>Totals</h2><p>' + res.totals.map(t => `${e(t.label)}: ${usd(t.without)} · with Enduroshield ${usd(t.with)}`).join('<br>') + '</p>';
+  return '<html><body style="font-family:Arial,sans-serif">' + h + '</body></html>';
+}
+async function makeDraft(b) {
+  if (!last || last.error) return;
+  const red = last.checks.filter(c => c.level === 'red');
+  if (red.length) { msg('Fix the Stop flags before drafting an email.', false); return; }
+  b.disabled = true; msg('Creating Gmail draft…');
+  const to = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(S.email || '') ? [S.email.trim()] : undefined;
+  try {
+    const res = await mcp.callTool(GMAIL, 'create_draft', { to, subject: `Shower glass quote${jobTitle() ? ' – ' + jobTitle() : ''}${S.quoteNumber ? ' (#' + S.quoteNumber + ')' : ''}`, body: summary(true) + '\n\nThank you,\nAGM Glass (Active Glass & Mirror)', includeSignature: true });
+    const url = res.payload && res.payload.viewUrl;
+    msg('Draft saved in Gmail' + (to ? ' to ' + to[0] : ' (no customer email, add the recipient)') + '. Review it there before sending.');
+    if (typeof url === 'string' && url.startsWith('https://')) { const a = document.createElement('a'); a.href = url; a.textContent = ' Open draft'; a.target = '_blank'; a.rel = 'noopener'; $('actMsg').append(a); }
+  } catch (e) { msg(why(e, GMAIL) + (e.code === 'server_unavailable' || e.code === 'upstream_error' ? ' Check Gmail drafts before trying again.' : ''), false); }
+  b.disabled = false;
+}
+$('saveBtn').addEventListener('click', e => mcp ? saveJob(e.currentTarget) : msg('Saving needs the AGM Shower Quote app or the Claude app.', false));
+$('draftBtn').addEventListener('click', e => mcp ? makeDraft(e.currentTarget) : msg('Gmail drafts need the AGM Shower Quote app or the Claude app.', false));
+showRates();
+// Public app (GitHub Pages, like the AGM Crew App): calls go to the private Apps Script with the key from the link.
+const backend = (() => {
+  if (!window.AGM_PUBLIC) return null;
+  const P = new URLSearchParams(location.search); let k = P.get('k') || '', a = P.get('a') || '';
+  try { if (k && a) localStorage.setItem('agm-quote-link', JSON.stringify({ k, a })); else { const s = JSON.parse(localStorage.getItem('agm-quote-link') || 'null'); if (s) { k = s.k; a = s.a; } } } catch (e) { /* private mode */ }
+  if (!k || !a) return { missing: true };
+  const url = 'https://script.google.com/macros/s/' + encodeURIComponent(a) + '/exec';
+  return {
+    listTools: async () => ({ servers: [], fileArgs: false }),
+    callTool: async (server, tool, input) => {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
+      let j;
+      try {
+        const r = await fetch(url, { method: 'POST', body: JSON.stringify({ a: tool, k, input }), redirect: 'follow', signal: ctl.signal });
+        j = await r.json();
+      } catch (e) { throw { code: 'server_unavailable', server, message: e && e.name === 'AbortError' ? 'Google took too long' : 'no signal or Google did not answer' }; }
+      finally { clearTimeout(t); }
+      if (!j.ok) throw { code: j.error === 'not allowed' ? 'not_allowed' : 'tool_error', server, message: j.error || 'Google said no' };
+      return { payload: j.result };
+    }
+  };
+})();
+// Standalone (Google Apps Script web app): the same calls go to Code.gs instead of claude.ai connectors.
+const gas = window.google && google.script && google.script.run ? {
+  listTools: async () => ({ servers: [], fileArgs: false }),
+  callTool: (server, tool, input) => new Promise((ok, bad) => google.script.run
+    .withSuccessHandler(p => ok({ payload: p }))
+    .withFailureHandler(e => bad({ code: 'tool_error', server, message: (e && e.message) || String(e) }))
+    .api(tool, input))
+} : null;
+if (backend && backend.missing) { msg('This app link is missing its key. Open the link Colby set up, then add it to your home screen.', false); }
+else if (backend) { mcp = backend; loadLiveRates(); }
+else if (gas) { mcp = gas; loadLiveRates(); }
+else Promise.resolve(window.claude && window.claude.use ? window.claude.use('mcp') : null).catch(() => null).then(m => { mcp = m; if (mcp) loadLiveRates(); });
+$('photos').addEventListener('change', e => { photos = photos.concat(Array.from(e.target.files || [])); e.target.value = ''; showPhotos(); });
+$('custView').addEventListener('change', e => { customerView = e.target.checked; document.body.classList.toggle('cv', customerView); render(); });
+const ro = new ResizeObserver(() => { if (last && !last.error) draw(last.showers[S.active], S.showers[S.active]); });
+ro.observe($('fig'));
+if (!S.finish && S.example) S.finish = 'CH';
+setJob(); renderTabs(); renderShower(); render();
+}
+</script>
+</body>
+</html>
