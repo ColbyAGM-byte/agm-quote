@@ -660,7 +660,7 @@ function priceShower(job, rates, priceList, variance) {
   // ---------- glass + fabrication (Trulite rates for this thickness)
   var fab = [];
   function fabLine(piece, item, qty, rate) { if (qty) fab.push({ piece: piece, item: item, qty: qty, rate: rate, amount: money(qty * rate) }); }
-  if (gtype === 'frosted') gtype = 'velour';   // Trulite has no frosted line: frosted = velour
+  if (gtype === 'frosted') gtype = 'pavia';   // Pavia is Trulite's frosted glass (Colby, 12/6/26); priced the same as velour
   var glassRate = R.has('glass.' + t + '.' + gtype) ? R('glass.' + t + '.' + gtype) : (red('Trulite has no price for ' + t + '" ' + gtype + ' glass (the builder says Contact Branch)'), 0);
   var rateFor = function (p) { return p.t === t ? glassRate : (R.has('glass.' + p.t + '.' + gtype) ? R('glass.' + p.t + '.' + gtype) : (red('No ' + p.t + '" ' + gtype + ' glass rate'), 0)); };
   var glassPieces = pieces.filter(function (p) { return p.kind !== 'gap'; });
@@ -987,7 +987,7 @@ function showRates() {
   $('ratesBox').open = s.diffs.length > 0;
 }
 $('j_finish').innerHTML = FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
-$('j_glass').innerHTML = GLASS.map(g => `<option value="${g}">3/8" ${g}</option>`).join('');
+$('j_glass').innerHTML = GLASS.map(g => `<option value="${g}">3/8" ${g === 'pavia' ? 'pavia (frosted)' : g}</option>`).join('');
 
 const P0 = (type, extra) => Object.assign({ type, ret: '0', width: '', hingeSide: 'left', notchH: '', notchD: '', height: '', clamps: '', ool: '', oolLow: 'left' }, extra || {});
 const blank = n => ({ label: 'Shower ' + n, option: '', pieces: [P0('door'), P0('panel')], width: '', height: '', measuredTo: 'center',
