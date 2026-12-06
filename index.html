@@ -603,6 +603,7 @@ function priceShower(job, rates, priceList, variance) {
       name: name, kind: p.type, ret: p.ret || 0, hingeSide: p.hingeSide, index: p.index,
       // a notch panel's measured width is at the curb; the glass runs the notch depth further above it
       raw: { w: p.wIn + (p.type === 'notch' && p.filled ? inch(p.notch && p.notch.depth) : 0) + Math.max(0, lean) + cornerAdj, h: isGap(p) ? 0 : h },
+      measH: isGap(p) ? 0 : h - ool,   // the measured height, before the curb allowance: clamp counts go by this
       shaped: !isGap(p) && edges > 0, leanEdges: isGap(p) ? 0 : edges, mitreL: !!p.mitreL, mitreR: !!p.mitreR, cbuR: !!p.cbuR,
       corners: { clip: Number(p.corners && p.corners.clip) || 0, radius: Number(p.corners && p.corners.radius) || 0 },
       notch: p.type === 'notch' ? { height: inch(p.notch && p.notch.height), depth: inch(p.notch && p.notch.depth) } : null
@@ -626,7 +627,7 @@ function priceShower(job, rates, priceList, variance) {
     if (p.kind === 'door' || p.kind === 'gap') return;
     var src = all[pieces.indexOf(p)];
     var walls = (p.leftN ? 0 : 1) + (p.rightN ? 0 : 1);   // a gap side is open: no wall, no joint
-    var tall = p.notch ? p.raw.h - p.notch.height : p.raw.h;
+    var tall = p.notch ? p.measH - p.notch.height : p.measH;   // a 1/4" curb allowance doesn't add a third wall clamp
     var floorW = p.notch ? p.raw.w - p.notch.depth : p.raw.w;
     // Trulite's auto clamps on a notch panel: the curb leg and the wall edge above the notch, none on the notch itself (test job 12/6/26)
     var auto = walls * wallClamps(tall) + floorClamps(floorW);
@@ -659,7 +660,8 @@ function priceShower(job, rates, priceList, variance) {
   // ---------- glass + fabrication (Trulite rates for this thickness)
   var fab = [];
   function fabLine(piece, item, qty, rate) { if (qty) fab.push({ piece: piece, item: item, qty: qty, rate: rate, amount: money(qty * rate) }); }
-  var glassRate = R('glass.' + t + '.' + gtype);
+  if (gtype === 'frosted') gtype = 'velour';   // Trulite has no frosted line: frosted = velour
+  var glassRate = R.has('glass.' + t + '.' + gtype) ? R('glass.' + t + '.' + gtype) : (red('Trulite has no price for ' + t + '" ' + gtype + ' glass (the builder says Contact Branch)'), 0);
   var rateFor = function (p) { return p.t === t ? glassRate : (R.has('glass.' + p.t + '.' + gtype) ? R('glass.' + p.t + '.' + gtype) : (red('No ' + p.t + '" ' + gtype + ' glass rate'), 0)); };
   var glassPieces = pieces.filter(function (p) { return p.kind !== 'gap'; });
   var sqft = glassPieces.reduce(function (a, p) { return a + p.sqft; }, 0);
@@ -685,8 +687,13 @@ function priceShower(job, rates, priceList, variance) {
       if (p.g2g90 && R.has('fab.' + p.t + '.g2g90_cutout_extra')) fabLine(p.name, '90° glass-to-glass hinge cutout extra', p.g2g90, F('g2g90_cutout_extra'));
       if (holesFor[p.name]) fabLine(p.name, 'Hole < 1" (glass-to-glass clamp)', holesFor[p.name], F('hole_lt1'));
     }
-    // Clipped or radius corners are a CNC cut (a lettered Shape code), billed as CNC/DXF in place of Shape.
-    if (p.corners.clip || p.corners.radius) fabLine(p.name, 'CNC/DXF (' + [p.corners.clip ? p.corners.clip + ' clipped' : '', p.corners.radius ? p.corners.radius + ' radius' : ''].filter(Boolean).join(', ') + ' corner)', 1, F('cnc'));
+    // Trulite builder (test job 184671, 12/6/26): one clipped or radius corner on its own is a plain Shape charge.
+    // Two corners, or a corner plus an out-of-square edge, is a CNC cut (lettered Shape code): CNC/DXF in place of Shape.
+    // Any number of out-of-square edges with no corner is still one Shape.
+    var nCorners = p.corners.clip + p.corners.radius;
+    var cornerTxt = [p.corners.clip ? p.corners.clip + ' clipped' : '', p.corners.radius ? p.corners.radius + ' radius' : ''].filter(Boolean).join(', ') + ' corner' + (nCorners > 1 ? 's' : '');
+    if (nCorners > 1 || (nCorners && p.shaped)) fabLine(p.name, 'CNC/DXF (' + cornerTxt + (p.shaped ? ' + out of square' : '') + ')', 1, F('cnc'));
+    else if (nCorners) fabLine(p.name, 'Shape (' + cornerTxt + ')', 1, F('shape'));
     else if (p.shaped) fabLine(p.name, 'Shape', 1, F('shape'));
   });
   var fabTotal = money(fab.reduce(function (a, l) { return a + l.amount; }, 0));
@@ -1091,7 +1098,7 @@ function pieceCard(p, i, n, auto) {
       ${ret === 135 && !isDoor ? `<label class="f">Corner clamp<select id="p${i}_cornerClamp" data-p="${i}.cornerClamp"><option value="sfc">SFC135 slip-fit (standard)</option><option value="cbu">CBU135 pair (2 holes each panel)</option></select></label>` : ''}
       ${isDoor ? '' : pf(i, 'clamps', 'Clamps', `inputmode="numeric" placeholder="auto${auto !== undefined ? ' ' + auto : ''}"`)}
       ${pf(i, 'clip', 'Clipped corners', 'inputmode="numeric" placeholder="0"')}${pf(i, 'radius', 'Radius corners', 'inputmode="numeric" placeholder="0"')}
-    </div><p class="note">Clamps are counted for you; enter a number only to change it. Clipped or radius corners are one CNC/DXF cut per piece.</p></details>`;
+    </div><p class="note">Clamps are counted for you; enter a number only to change it. One clipped or radius corner is a Shape charge; two corners, or a corner on a leaning or out-of-level piece, is one CNC/DXF cut.</p></details>`;
   return `<div class="pc open"><div class="row"><b>${i + 1} · ${esc(pieceName(p))}</b><span class="pcb">
       <button type="button" class="btn sm" data-pa="left:${i}" aria-label="Move left" ${i ? '' : 'disabled'}>◀</button>
       <button type="button" class="btn sm" data-pa="right:${i}" aria-label="Move right" ${i < n - 1 ? '' : 'disabled'}>▶</button>
@@ -1225,7 +1232,7 @@ function draw(sh, s) {
     const name = p.kind === 'door' ? 'Door' : p.ret ? 'Return' : p.kind === 'notch' ? 'Notch' : p.kind === 'step' ? 'Step' : 'Panel';
     out += label(x + w / 2, base - Math.min(h / 2, h - 16), p.w + ' × ' + p.h, w < 70 ? 12 : 15);
     out += label(x + w / 2, y0 - 10 - Math.abs(sk), name, 13, 500);
-    const tags = [p.t && p.t !== '3/8' ? p.t + '"' : '', p.corners && (p.corners.clip || p.corners.radius) ? 'CNC' : p.shaped ? 'shape' : ''].filter(Boolean).join(' · ');
+    const tags = [p.t && p.t !== '3/8' ? p.t + '"' : '', p.corners && (p.corners.clip + p.corners.radius > 1 || ((p.corners.clip || p.corners.radius) && p.shaped)) ? 'CNC' : (p.shaped || (p.corners && (p.corners.clip || p.corners.radius))) ? 'shape' : ''].filter(Boolean).join(' · ');
     if (tags) out += label(x + w / 2, base - Math.min(h / 2, h - 16) + 18, tags, 12, 400);
     x += w + gap * k;
   });
