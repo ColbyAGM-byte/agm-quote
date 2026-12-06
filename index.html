@@ -12,6 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+/* hint under an unreadable field */
+.hint { display: block; color: #b42318; font-size: 13px; margin-top: 4px; font-weight: 400; }
 /* VOICE work: a field estimating tool, exact and calm
    IDEA the Trulite Print View and the AGM shop ticket: glass drawn to scale, sizes on the glass
    PICTURE live elevation of the shower's glass pieces, block sizes on each, price beside it
@@ -926,7 +928,7 @@ function showRates() {
 $('j_finish').innerHTML = FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
 $('j_glass').innerHTML = GLASS.map(g => `<option value="${g}">3/8" ${g}</option>`).join('');
 
-const P0 = (type, extra) => Object.assign({ type, ret: '0', width: '', hingeSide: 'left', notchH: '', notchD: '', height: '', clamps: '', ool: '' }, extra || {});
+const P0 = (type, extra) => Object.assign({ type, ret: '0', width: '', hingeSide: 'left', notchH: '', notchD: '', height: '', clamps: '', ool: '', oolLow: 'left' }, extra || {});
 const blank = n => ({ label: 'Shower ' + n, option: '', pieces: [P0('door'), P0('panel')], width: '', height: '', measuredTo: 'center',
   leftLean: '', leftLeanDir: 'out', rightLean: '', rightLeanDir: 'out', stairs: '0', elevator: false, travel: false, manHours: '',
   removeDispose: false, endu: true, actGlass: '', actPkg: '', labor: '' });
@@ -954,16 +956,31 @@ S.showers.forEach(migrate);
 let customerView = false;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* no storage: still works */ } };
 
-function signed(v, dir) { const n = parseInches(v || 0); return dir === 'in' ? -n : n; }
-function okDim(v) { try { parseInches(v); return true; } catch (e) { return false; } }
+// Field entries the way they're written on a measure sheet: 57-13/16, 57 13/16, 57.8125, 1/4 low left, 3/8" L, 1/8 out.
+// Returns { n, side, lean } or null if the number can't be read. Words never stop the price.
+function readDim(v) {
+  if (v === null || v === undefined || String(v).trim() === '') return { n: 0 };
+  let t = String(v).toLowerCase().replace(/[“”″"]|inches|inch|\bin\b/g, ' ').replace(/(\d)(l|r|left|right|low)\b/g, '$1 $2');
+  let side = null, lean = null;
+  if (/\blow\s*(on\s*)?(the\s*)?l(eft)?\b|\bl(eft)?\s*low\b|\b(l|left)\s*$/.test(t)) side = 'left';
+  else if (/\blow\s*(on\s*)?(the\s*)?r(ight)?\b|\br(ight)?\s*low\b|\b(r|right)\s*$/.test(t)) side = 'right';
+  if (/\bin\b|\bleans?\s*in\b/.test(String(v).toLowerCase().replace(/inch(es)?/g, ''))) lean = 'in';
+  if (/\bout\b/.test(t)) lean = 'out';
+  t = t.replace(/\b(low|on|the|left|right|l|r|lean|leans|out|level|ool|curb|off)\b/g, ' ').replace(/\s+/g, ' ').trim()
+       .replace(/^(\d+)\s+(\d+\/\d+)$/, '$1-$2');
+  try { return { n: parseInches(t), side, lean }; } catch (e) { return null; }
+}
+const dimN = v => { const d = readDim(v); return d ? d.n : 0; };
+function signed(v, dir) { const n = dimN(v || 0); return dir === 'in' ? -n : n; }
+function okDim(v) { return readDim(v) !== null; }
 const blankish = v => v === '' || v === undefined || v === null;
 function toEngine(s) {
-  const o = { label: s.label, option: s.option || undefined, opening: { width: s.width || 0, height: s.height || 0 },
+  const o = { label: s.label, option: s.option || undefined, opening: { width: dimN(s.width), height: dimN(s.height) },
     layout: {
       leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center',
-      pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : p.width, hingeSide: p.hingeSide,
-        notch: p.type === 'notch' ? { height: p.notchH || 0, depth: p.notchD || 0 } : undefined,
-        height: p.type === 'step' ? (p.height || 0) : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: p.ool || 0,
+      pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : dimN(p.width), hingeSide: p.hingeSide,
+        notch: p.type === 'notch' ? { height: dimN(p.notchH), depth: dimN(p.notchD) } : undefined,
+        height: p.type === 'step' ? dimN(p.height) : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: dimN(p.ool), oolLow: p.oolLow || 'left',
         junction: p.junction || 'square', cornerClamp: p.cornerClamp || 'sfc', corners: { clip: +p.clip || 0, radius: +p.radius || 0 } }))
     },
     fees: { stairsFlights: +s.stairs || 0, elevator: s.elevator, travelFar: s.travel, extraManHours: +s.manHours || 0, removeDispose: s.removeDispose },
@@ -975,7 +992,16 @@ function priceAll() {
   if (!R) return { error: backend && backend.missing ? 'No rates: this app is missing its key. Open the link from your "AGM Quote app link" email, then add it to your home screen again.' : 'Rates not loaded yet. Open the app once with signal.' };
   const job = { customer: { name: S.name, job: jobTitle() }, quoteNumber: S.quoteNumber, customerType: S.customerType, finish: S.finish,
     glass: { thickness: '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp, showers: S.showers.map(toEngine) };
-  try { return priceJob(job, R, PL, VT); } catch (e) { return { error: e.message }; }
+  let res;
+  try { res = priceJob(job, R, PL, VT); } catch (e) { return { error: e.message }; }
+  S.showers.forEach((s, i) => {
+    const bad = [];
+    const chk = (v, what) => { if (!blankish(v) && !okDim(v)) bad.push(what + ' "' + v + '"'); };
+    chk(s.width, 'opening width'); chk(s.height, 'height'); chk(s.leftLean, 'left wall lean'); chk(s.rightLean, 'right wall lean');
+    s.pieces.forEach((p, j) => { const n = (j + 1) + ' · ' + pieceName(p); chk(p.width, n + ' width'); chk(p.ool, n + ' curb'); chk(p.notchH, n + ' notch height'); chk(p.notchD, n + ' notch depth'); chk(p.height, n + ' height'); });
+    if (bad.length && res.showers[i]) res.showers[i].result.checks.unshift({ level: 'red', msg: "Can't read " + bad.join(', ') + '. Type a number like 57-13/16 or 1/4.' });
+  });
+  return res;
 }
 const TYPE_NAME = { door: 'Door', panel: 'Inline panel', notch: 'Inline notch panel', step: 'Inline step panel', gap: 'Gap' };
 const pieceName = p => +p.ret ? (p.type === 'door' ? 'Door on ' + p.ret + '° return' : p.ret + '° return ' + ({ panel: 'panel', notch: 'notch panel', step: 'step panel' })[p.type]) : TYPE_NAME[p.type];
@@ -1006,7 +1032,8 @@ function pieceCard(p, i, n, auto) {
       ${p.type === 'notch' ? pf(i, 'notchH', 'Notch height', 'placeholder="42"') + pf(i, 'notchD', 'Notch depth', 'placeholder="4"') : ''}
       ${p.type === 'step' ? pf(i, 'height', 'Height (from its base)', 'placeholder="36"') : ''}
       ${isDoor || isGap ? '' : pf(i, 'clamps', 'Clamps', `inputmode="numeric" placeholder="auto${auto !== undefined ? ' ' + auto : ''}"`)}
-      ${isGap ? '' : pf(i, 'ool', 'Curb out of level', 'placeholder="0"')}
+      ${isGap ? '' : pf(i, 'ool', 'Curb out of level', 'placeholder="0" inputmode="text"')}
+      ${isGap ? '' : `<label class="f">Curb is low on<select id="p${i}_oolLow" data-p="${i}.oolLow"><option value="left">left side</option><option value="right">right side</option></select></label>`}
     </div>
     ${isGap ? '' : `<details ${+p.clip || +p.radius ? 'open' : ''}><summary>Corners (clipped or radius)</summary><div class="grid">
       ${pf(i, 'clip', 'Clipped corners', 'inputmode="numeric" placeholder="0"')}${pf(i, 'radius', 'Radius corners', 'inputmode="numeric" placeholder="0"')}
@@ -1063,7 +1090,12 @@ function markSegs() {
 function checkDims() {
   for (const el of $('showerForm').querySelectorAll('input[data-s], input[data-p]')) {
     const k = el.dataset.s || el.dataset.p.split('.')[1];
-    if (/width|height|Lean|notchH|notchD|ool/.test(k)) el.classList.toggle('bad', !!el.value && !okDim(el.value));
+    if (!/width|height|Lean|notchH|notchD|ool/.test(k)) continue;
+    const bad = !!el.value && !okDim(el.value);
+    el.classList.toggle('bad', bad);
+    let hint = el.parentElement.querySelector('.hint');
+    if (bad && !hint) { hint = document.createElement('small'); hint.className = 'hint'; hint.textContent = 'Type it like 57-13/16, 57 13/16 or 1/4'; el.parentElement.append(hint); }
+    if (!bad && hint) hint.remove();
   }
 }
 
@@ -1188,12 +1220,15 @@ document.addEventListener('input', e => {
   else if (t.dataset.p) {
     const [i, k] = t.dataset.p.split('.'), pc = S.showers[S.active].pieces[+i];
     pc[k] = t.value; S.example = false;
+    if (k === 'ool') { const d = readDim(t.value); if (d && d.side && pc.oolLow !== d.side) { pc.oolLow = d.side; const sel = $('p' + i + '_oolLow'); if (sel) sel.value = d.side; } }
     if (k === 'type' || k === 'ret') { save(); render(); renderShower(); return; }
     checkDims();
   }
   else if (t.dataset.s) {
     const s = S.showers[S.active];
     s[t.dataset.s] = t.type === 'checkbox' ? t.checked : t.value; S.example = false;
+    const lk = { leftLean: 'leftLeanDir', rightLean: 'rightLeanDir' }[t.dataset.s];
+    if (lk) { const d = readDim(t.value); if (d && d.lean && s[lk] !== d.lean) { s[lk] = d.lean; const sel = $('s_' + lk); if (sel) sel.value = d.lean; } }
     if (t.dataset.s === 'label' || t.dataset.s === 'option') renderTabs();
     checkDims();
   } else return;
