@@ -110,7 +110,7 @@ body.cv .cost{display:none}
     <div class="cost">
       <details open><summary>Cost and markup</summary><table id="breakdown"></table></details>
       <details><summary>Glass and fab (Trulite)</summary><table id="fab"></table></details>
-      <details><summary>Hardware (FHC + variance)</summary><table id="hw"></table></details>
+      <details><summary>Hardware</summary><table id="hw"></table></details>
     </div>
     <div class="tot" id="totals"></div>
     <div class="row" style="margin-top:12px;justify-content:flex-start">
@@ -357,14 +357,22 @@ function buildVarianceTable(jobRows, legacyRows, floor) {
   };
 }
 
-/** FHC price list: part + finish -> cost. Handles combined finishes (BN/BS, CH/PS), ALL and clear. */
-function buildPriceList(rows) {
+/** FHC price list: part + finish -> cost. Handles combined finishes (BN/BS, CH/PS), ALL and clear.
+ *  truliteRows (optional): Trulite's own price per part and finish, read off package prices. */
+function buildPriceList(rows, truliteRows) {
+  var tru = {};
+  (truliteRows || []).forEach(function (r) {
+    var n = Number(String(r.price).replace(/[$,]/g, ''));
+    if (r.part && !isNaN(n) && n > 0) tru[r.part + '|' + r.finish] = { price: n, date: r.date };
+  });
   var byPart = {};
   rows.forEach(function (r) {
     byPart[r.part] = byPart[r.part] || [];
     byPart[r.part].push({ finish: r.finish, cost: r.cost === 'N/A' || r.cost === '' ? null : Number(String(r.cost).replace(/[$,]/g, '')), description: r.description });
   });
   return {
+    trulite: function (part, finish) { return tru[part + '|' + finish] || tru[part + '|clear'] || null; },
+    truliteCount: function () { return Object.keys(tru).length; },
     price: function (part, finish) {
       var list = byPart[part];
       if (!list) return { ok: false, reason: part + ' is not on the price list' };
@@ -666,6 +674,16 @@ function priceShower(job, rates, priceList, variance) {
   var v = variance.lookup('FHC', finish, setup);
   if (v.fallback && v.pct > variance.floor) yellow('No hardware history for ' + finish + ' ' + setup + ': used ' + v.group);
   var hardwareCalc = money(hwList * (1 + v.pct));
+  // Trulite's own hardware prices (read off package prices on a test job) when every part has one in this finish:
+  // exact for a Trulite package. Otherwise FHC list x the finish's running variance.
+  var hwSource = 'FHC list x variance';
+  if (priceList.trulite && bom.length && bom.every(function (b) { return priceList.trulite(b.part, finish); })) {
+    hardwareCalc = money(bom.reduce(function (a, b) { var tp = priceList.trulite(b.part, finish); b.trulite = tp.price; return a + b.qty * tp.price; }, 0));
+    hwSource = 'Trulite price table';
+  } else if (priceList.truliteCount && priceList.truliteCount()) {
+    var miss = bom.filter(function (b) { return !priceList.trulite(b.part, finish); }).map(function (b) { return b.part; });
+    if (miss.length) yellow('No Trulite price for ' + miss.join(', ') + ' in ' + finish + ': hardware priced at FHC list x variance');
+  }
 
   // ---------- costs: Trulite actuals win when known (Colby rounds each up to the dollar)
   var A = job.actuals || {};
@@ -718,7 +736,7 @@ function priceShower(job, rates, priceList, variance) {
     fab: fab, fabTotal: fabTotal,
     glassFabCalc: glassFabCalc,
     supplierCheck: money(glassFabCalc + R('supplier.trulite.service_charge')), // compare to a Trulite confirmation total
-    hardware: { bom: bom, list: hwList, variance: v, calc: hardwareCalc },
+    hardware: { bom: bom, list: hwList, variance: v, calc: hardwareCalc, source: hwSource },
     cost: { glassFab: glassFabCost, hardware: hardwareCost, fromActuals: !!(A.glass) },
     markups: m,
     sell: { glass: glassSell, hardware: hwSell, tax: tax, labor: labor, fees: fees, total: sell, totalRounded: dollarsUp(sell) },
@@ -812,7 +830,8 @@ var AGM_SHEETS = {
     shower: ['showers', 'Rates!A1:H'],
     fhc: ['showers', "'FHC Hardware'!A1:F"],
     jobs: ['showers', "'Hardware Jobs'!A1:J"],
-    variance: ['showers', "'Hardware Variance'!A1:H"]
+    variance: ['showers', "'Hardware Variance'!A1:H"],
+    trulite: ['showers', "'Trulite Hardware'!A1:E"]
   }
 };
 
@@ -838,6 +857,7 @@ function ratesFromSheets(t) {
     jobs: body(t.jobs).map(function (r) {
       return { supplier: r[0], finish: r[1], setup: r[2], job: r[3], date: r[4], fhc_list: sheetNum(r[5]), actual: sheetNum(r[6]), include: r[7], note: r[9] || '' };
     }),
+    trulite: body(t.trulite).map(function (r) { return { part: r[0], finish: r[1], price: sheetNum(r[2]), date: r[3] || '' }; }),
     legacy: varianceHead < 0 ? [] : body(t.variance, varianceHead + 1)
       .filter(function (r) { return r[7] !== undefined && r[7] !== ''; })
       .map(function (r) { return { supplier: r[0], finish: r[1], setup: r[2], pct: sheetNum(r[7]), jobs: '' }; })
@@ -862,6 +882,7 @@ function diffRates(a, b) {
   cmp('FHC', a.fhc, b.fhc, function (r) { return r.part + ' ' + r.finish; }, 'cost', 0.005);
   cmp('Hardware job', a.jobs.filter(function (j) { return j.include === 'yes'; }), b.jobs.filter(function (j) { return j.include === 'yes'; }),
     function (r) { return r.supplier + ' ' + r.finish + ' ' + r.job; }, 'actual', 0.005);
+  cmp('Trulite', a.trulite || [], b.trulite || [], function (r) { return r.part + ' ' + r.finish; }, 'price', 0.005);
   cmp('Older variance', a.legacy, b.legacy, function (r) { return [r.supplier, r.finish, r.setup].join(' '); }, 'pct', 0.0006);
   return out;
 }
@@ -878,7 +899,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 let R = null, PL, VT, rateSource = AGM_RATES ? { kind: 'built-in', asOf: AGM_RATES.asOf, diffs: [] } : { kind: 'none', asOf: '', diffs: [] };
 function applyRates(d) {
   const r = makeRates(d.common).merge(makeRates(d.shower));
-  const pl = buildPriceList(d.fhc), vt = buildVarianceTable(d.jobs, d.legacy, r.get('hardware.variance_floor'));
+  const pl = buildPriceList(d.fhc, d.trulite), vt = buildVarianceTable(d.jobs, d.legacy, r.get('hardware.variance_floor'));
   R = r; PL = pl; VT = vt;
 }
 const KEY = 'agm-shower-quote-v1', LIVEKEY = 'agm-live-rates-v1';
@@ -1124,8 +1145,10 @@ function render() {
     `<tr><td>Glass ${esc(r.glass.thickness)}" ${esc(r.glass.type)} @ ${usd2(r.glass.rate)}</td><td></td><td class="n">${usd2(r.glass.amount)}</td></tr>` +
     r.fab.map(f => `<tr><td>${esc(f.piece)}: ${esc(f.item)}</td><td class="n">${f.qty} @ ${usd2(f.rate)}</td><td class="n">${usd2(f.amount)}</td></tr>`).join('') +
     `<tr class="sum"><td>Glass + fab + ${R.get('supplier.trulite.surcharge') * 100}% surcharge</td><td></td><td class="n">${usd2(r.glassFabCalc)}</td></tr>`;
-  $('hw').innerHTML = r.hardware.bom.map(b => `<tr><td>${esc(b.label)} ${esc(b.part)}</td><td class="n">${b.qty} @ ${usd2(b.cost)}</td><td class="n">${usd2(b.amount)}</td></tr>`).join('') +
-    `<tr class="sum"><td>FHC list + ${(r.hardware.variance.pct * 100).toFixed(1)}% (${esc(r.hardware.variance.group)})</td><td class="n">${usd2(r.hardware.list)}</td><td class="n">${usd2(r.hardware.calc)}</td></tr>`;
+  const tru = r.hardware.source === 'Trulite price table';
+  $('hw').innerHTML = r.hardware.bom.map(b => `<tr><td>${esc(b.label)} ${esc(b.part)}</td><td class="n">${b.qty} @ ${usd2(tru ? b.trulite : b.cost)}</td><td class="n">${usd2(b.qty * (tru ? b.trulite : b.cost))}</td></tr>`).join('') +
+    (tru ? `<tr class="sum"><td>Trulite hardware prices (FHC list ${usd2(r.hardware.list)})</td><td></td><td class="n">${usd2(r.hardware.calc)}</td></tr>`
+      : `<tr class="sum"><td>FHC list + ${(r.hardware.variance.pct * 100).toFixed(1)}% (${esc(r.hardware.variance.group)})</td><td class="n">${usd2(r.hardware.list)}</td><td class="n">${usd2(r.hardware.calc)}</td></tr>`);
   $('totals').innerHTML = res.showers.length > 1 || res.totals.length > 1 ? res.totals.map(t =>
     `<div><span>${esc(t.label)}</span><b>${usd(t.without)}</b></div><div><span>with Enduroshield</span><b>${usd(t.with)}</b></div>`).join('') : '';
   $('barShower').textContent = sh.label + ' ' + usd(sh.total);
@@ -1369,7 +1392,7 @@ function estimateHtml(stamp) {
     <table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Glass piece</th><th>Block</th><th>Sqft</th></tr>${r.pieces.map(p => row(e(p.name), e(p.block), p.sqft)).join('')}</table>
     <p><b>Glass + fab (${r.cost.fromActuals ? 'Trulite price' : 'calculated'}):</b></p>
     <table border="1" cellpadding="4" style="border-collapse:collapse">${row('Glass ' + e(r.glass.sqft) + ' sqft @ ' + usd2(r.glass.rate), usd2(r.glass.amount))}${r.fab.map(f => row(e(f.piece + ': ' + f.item + ' ' + f.qty + ' @ ' + usd2(f.rate)), usd2(f.amount))).join('')}${row('<b>Glass + fab + surcharge (calculated)</b>', usd2(r.glassFabCalc))}${r.cost.fromActuals ? row('<b>Trulite glass price used</b>', usd2(r.cost.glassFab)) : ''}</table>
-    <p><b>Hardware (FHC list + ${(r.hardware.variance.pct * 100).toFixed(1)}% ${e(r.hardware.variance.group)}${r.cost.fromActuals ? '; Trulite package price used' : ''}):</b></p>
+    <p><b>Hardware (${r.hardware.source === 'Trulite price table' ? 'Trulite hardware prices' : 'FHC list + ' + (r.hardware.variance.pct * 100).toFixed(1) + '% ' + e(r.hardware.variance.group)}${r.cost.fromActuals ? '; Trulite package price used' : ''}):</b></p>
     <table border="1" cellpadding="4" style="border-collapse:collapse">${r.hardware.bom.map(x => row(e(x.label + ' ' + x.part + ' × ' + x.qty), usd2(x.amount))).join('')}${row('<b>Hardware cost</b>', usd2(r.cost.hardware))}</table>
     <p><b>Price:</b></p>
     <table border="1" cellpadding="4" style="border-collapse:collapse">${row('Glass + fab ' + usd2(r.cost.glassFab) + ' × ' + m.glassFab, usd2(r.sell.glass))}${row('Hardware ' + usd2(r.cost.hardware) + ' × ' + m.hardware, usd2(r.sell.hardware))}${row('Sales tax', usd2(r.sell.tax))}${r.sell.labor.map(l => row(e(l.label), usd2(l.amount))).join('')}${r.sell.fees.map(f => row(e(f.label), usd2(f.amount))).join('')}${row('<b>Shower total</b>', '<b>' + usd(sh.total) + '</b>')}${r.enduroshield ? row('Enduroshield ADD ' + r.enduroshield.sqft + ' sqft', usd(sh.enduroshield)) : ''}${r.adds.map(a => row(e(a.label), usd(a.amount))).join('')}</table>
