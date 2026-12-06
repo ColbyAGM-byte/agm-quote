@@ -385,7 +385,8 @@ function buildPriceList(rows) {
  *           width, hingeSide: 'left' | 'right' (door), notch: { height, depth } (notch at the bottom,
  *           away from the door), height (step panel, from its own base), clamps, ool, heights,
  *           curbSlope, wallSlope }
- * job.opening.width is the in-line opening at the curb; a return's width is its glass as measured.
+ * job.opening.width is the in-line opening at the curb; a return's width is as measured. At a corner both are
+ * measured to the centerline of the other glass, unless layout.measuredTo is 'inside' or 'outside' (face of the glass).
  * Older jobs (door / panel / returnPanel fields) are turned into the same layout.
  */
 function layoutFor(job) {
@@ -464,6 +465,12 @@ function priceShower(job, rates, priceList, variance) {
     return R('size.clamp_gap');
   }
   // ---------- widths of the in-line pieces: the opening at the curb less every gap; one piece fills
+  // Field measurements at a corner are to the centerline of the other glass. When the paperwork says
+  // they were taken to the inside or outside face, move them to the centerline (half the glass thickness).
+  var half = inch(t) / 2;
+  var faceAdj = L.measuredTo === 'inside' ? half : L.measuredTo === 'outside' ? -half : 0;
+  var corners = (leftRet.length ? 1 : 0) + (rightRet.length ? 1 : 0);
+  W += faceAdj * corners;
   var gaps = endGap(main[0], 'left') + endGap(main[main.length - 1], 'right');
   for (var j = 1; j < main.length; j++) gaps += jointGap(main[j - 1], main[j]);
   var given = function (p) { return p.width !== undefined && p.width !== '' && p.width !== null; };
@@ -482,7 +489,7 @@ function priceShower(job, rates, priceList, variance) {
   // Returns: the width is the return glass as measured (as on the Trulite Print View).
   leftRet.concat(rightRet).forEach(function (p) {
     if (!given(p)) red('Enter the return width');
-    p.wIn = given(p) ? inch(p.width) : 0;
+    p.wIn = given(p) ? inch(p.width) + faceAdj : 0;
     if (isDoor(p)) yellow('Door on a return: check the gaps against the Trulite cut sheet');
   });
   // Leans at the two walls add to the end pieces (top of wall out: wider at the top).
@@ -842,7 +849,7 @@ $('j_finish').innerHTML = FINISHES.map(([v, t]) => `<option value="${v}">${t}</o
 $('j_glass').innerHTML = GLASS.map(g => `<option value="${g}">3/8" ${g}</option>`).join('');
 
 const P0 = (type, extra) => Object.assign({ type, ret: '0', width: '', hingeSide: 'left', notchH: '', notchD: '', height: '', clamps: '', ool: '' }, extra || {});
-const blank = n => ({ label: 'Shower ' + n, option: '', pieces: [P0('door'), P0('panel')], width: '', height: '',
+const blank = n => ({ label: 'Shower ' + n, option: '', pieces: [P0('door'), P0('panel')], width: '', height: '', measuredTo: 'center',
   leftLean: '', leftLeanDir: 'out', rightLean: '', rightLeanDir: 'out', stairs: '0', elevator: false, travel: false, manHours: '',
   removeDispose: false, endu: true, actGlass: '', actPkg: '', labor: '' });
 // Showers saved before the left-to-right format: turn the old layout choice into pieces.
@@ -875,7 +882,7 @@ const blankish = v => v === '' || v === undefined || v === null;
 function toEngine(s) {
   const o = { label: s.label, option: s.option || undefined, opening: { width: s.width || 0, height: s.height || 0 },
     layout: {
-      leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir),
+      leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center',
       pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : p.width, hingeSide: p.hingeSide,
         notch: p.type === 'notch' ? { height: p.notchH || 0, depth: p.notchD || 0 } : undefined,
         height: p.type === 'step' ? (p.height || 0) : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: p.ool || 0 }))
@@ -905,7 +912,7 @@ function renderTabs() {
 }
 function pieceCard(p, i, n, auto) {
   const ret = +p.ret, isDoor = p.type === 'door';
-  const wLabel = ret ? 'Return width (glass)' : isDoor ? 'Door width' : 'Width (blank = fills the rest)';
+  const wLabel = ret ? 'Return width (to glass centerline)' : isDoor ? 'Door width' : 'Width (blank = fills the rest)';
   return `<div class="pc"><div class="row"><b>${i + 1} · ${esc(pieceName(p))}</b><span class="pcb">
       <button type="button" class="btn sm" data-pa="left:${i}" aria-label="Move left" ${i ? '' : 'disabled'}>◀</button>
       <button type="button" class="btn sm" data-pa="right:${i}" aria-label="Move right" ${i < n - 1 ? '' : 'disabled'}>▶</button>
@@ -935,6 +942,7 @@ function renderShower() {
     <div class="grid">
       ${field('width', 'Opening width at curb (in line)', 'inputmode="text" placeholder="57-13/16"')}
       ${field('height', 'Height', 'placeholder="80"')}
+      ${s.pieces.some(p => +p.ret) ? `<label class="f">At the corner, measured to<select id="s_measuredTo" data-s="measuredTo"><option value="center">glass centerline (standard)</option><option value="inside">inside face of glass</option><option value="outside">outside face of glass</option></select></label>` : ''}
     </div>
     <details ${s.leftLean || s.rightLean ? 'open' : ''}><summary>Wall leans (out of plumb)</summary>
       <div class="grid">
@@ -1286,7 +1294,7 @@ function estimateHtml(stamp) {
     h += `<h2>${e(sh.label)}${s.option ? ' (' + e(s.option) + ')' : ''}: ${usd(sh.total)}${r.enduroshield ? ' + Enduroshield ' + usd(sh.enduroshield) : ''}</h2>
     <p>${e(layoutText(s))}. Opening ${e(s.width)}" at the curb × ${e(s.height)}" high.<br>
     ${s.pieces.map((p, j) => (j + 1) + '. ' + e(pieceName(p)) + (p.width ? ' ' + e(p.width) + '"' : '') + (p.type === 'notch' ? ', notch ' + e(p.notchH) + ' × ' + e(p.notchD) : '') + (p.type === 'step' ? ', ' + e(p.height) + '" high' : '') + (p.clamps ? ', ' + e(p.clamps) + ' clamps' : '') + (p.ool ? ', curb out of level ' + e(p.ool) : '')).join('<br>')}<br>
-    Leans: left wall ${lean(s.leftLean, s.leftLeanDir)}, right wall ${lean(s.rightLean, s.rightLeanDir)}.<br>
+    Leans: left wall ${lean(s.leftLean, s.leftLeanDir)}, right wall ${lean(s.rightLean, s.rightLeanDir)}.${s.pieces.some(p => +p.ret) ? ' Corner measured to the ' + ({ center: 'glass centerline', inside: 'inside face of the glass', outside: 'outside face of the glass' })[s.measuredTo || 'center'] + '.' : ''}<br>
     Site: stairs ${e(s.stairs === '0' ? 'none' : s.stairs === '3' ? '3+ flights' : s.stairs + ' flight(s)')}${s.elevator ? ', elevator' : ''}${s.travel ? ', travel' : ''}${s.removeDispose ? ', remove & dispose' : ''}${+s.manHours ? ', ' + e(s.manHours) + ' extra man-hours' : ''}${s.labor !== '' ? ', labor entered by hand' : ''}.</p>
     <table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Glass piece</th><th>Block</th><th>Sqft</th></tr>${r.pieces.map(p => row(e(p.name), e(p.block), p.sqft)).join('')}</table>
     <p><b>Glass + fab (${r.cost.fromActuals ? 'Trulite price' : 'calculated'}):</b></p>
