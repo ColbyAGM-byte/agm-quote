@@ -496,8 +496,13 @@ function priceShower(job, rates, priceList, variance) {
     p.wIn = given(p) ? inch(p.width) + faceAdj : 0;
     if (isDoor(p)) yellow('Door on a return: check the gaps against the Trulite cut sheet');
   });
-  // Corner joints: 135° is always mitred; 90° is square unless the return is marked mitre.
-  // A mitred edge runs the mitre offset further (1/4" on 3/8", 3/8" on 1/2").
+  // Corner joints (AGM standard, Colby 12/6/26): at 90° the in-line (front) panel overlaps the return;
+  // at 135° both pieces are mitred (22.5° each). Glass sizes follow Trulite's actual cut sizes
+  // (test job 184671, 12/6/26), measured to the glass centerline at the corner:
+  //   overlap 90°: front glass runs to the return's outside face (+t/2); the return stops behind it (-t/2 - 1/16)
+  //   mitre: each glass runs past the centerline by t/2 x tan(mitre angle), less a 1/16 joint gap
+  // A return that ends at a wall also loses the 1/16 wall gap.
+  var JG = R('size.clamp_gap');
   for (var c = 1; c < all.length; c++) {
     var pa = all[c - 1], pb = all[c];
     var ang = (!!pa.ret !== !!pb.ret) ? (pa.ret || pb.ret) : 0;
@@ -505,8 +510,17 @@ function priceShower(job, rates, priceList, variance) {
     var retP = pa.ret ? pa : pb;
     var mitre = ang === 135 || retP.junction === 'mitre';
     if (ang === 135 && retP.cornerClamp === 'cbu') { pa.cbuR = true; pb.cbuL = true; }
-    if (mitre) { pa.mitreR = true; pb.mitreL = true; if (retP.mitreOffset) { pa.offR = true; pb.offL = true; } }
+    var front = retP === pa ? pb : pa;
+    var adjRet, adjFront;
+    if (mitre) {
+      var ext = half * Math.tan((ang === 135 ? 22.5 : 45) * Math.PI / 180);
+      adjRet = ext - JG; adjFront = ext + (front.ret ? -JG : 0);   // an in-line front piece already lost its 1/16 end gap
+      pa.mitreR = true; pb.mitreL = true;
+    } else { adjRet = -half - JG; adjFront = half + (front.ret ? 0 : JG); }
+    retP.cornerAdj = (retP.cornerAdj || 0) + adjRet;
+    front.cornerAdj = (front.cornerAdj || 0) + adjFront;
   }
+  [all[0], all[all.length - 1]].forEach(function (p) { if (p.ret && !isGap(p)) p.wallAdj = -JG; });
   // Leans at the two walls add to the end pieces (top of wall out: wider at the top).
   var leftLean = inch(L.leftLean), rightLean = inch(L.rightLean);
   all[0].lean = leftLean;
@@ -521,15 +535,14 @@ function priceShower(job, rates, priceList, variance) {
     return { src: p, base: base };
   }).map(function (o) {
     var p = o.src, ool = inch(p.ool), lean = p.lean || 0;
-    // Trulite bills a mitred corner at the entered widths, 90° and 135° alike (test job 12/6/26); the mitre offset is only added when asked.
-    var mitres = (p.offL ? 1 : 0) + (p.offR ? 1 : 0);
+    var cornerAdj = (p.cornerAdj || 0) + (p.wallAdj || 0);
     var name = counts[o.base] > 1 ? o.base + ' ' + (all.filter(function (q) { return q.type === p.type && !!q.ret === !!p.ret && q.index <= p.index; }).length) : o.base;
     var h = pieceHeight(p) + ool - (isDoor(p) ? R('size.sweep') : 0);
     var edges = (lean !== 0) + (ool !== 0) + slopes(p);
     var out = {
       name: name, kind: p.type, ret: p.ret || 0, hingeSide: p.hingeSide, index: p.index,
       // a notch panel's measured width is at the curb; the glass runs the notch depth further above it
-      raw: { w: p.wIn + (p.type === 'notch' && p.filled ? inch(p.notch && p.notch.depth) : 0) + Math.max(0, lean) + mitres * R('size.mitre_offset.' + t), h: isGap(p) ? 0 : h },
+      raw: { w: p.wIn + (p.type === 'notch' && p.filled ? inch(p.notch && p.notch.depth) : 0) + Math.max(0, lean) + cornerAdj, h: isGap(p) ? 0 : h },
       shaped: !isGap(p) && edges > 0, leanEdges: isGap(p) ? 0 : edges, mitreL: !!p.mitreL, mitreR: !!p.mitreR, cbuR: !!p.cbuR,
       corners: { clip: Number(p.corners && p.corners.clip) || 0, radius: Number(p.corners && p.corners.radius) || 0 },
       notch: p.type === 'notch' ? { height: inch(p.notch && p.notch.height), depth: inch(p.notch && p.notch.depth) } : null
@@ -966,7 +979,7 @@ function pieceCard(p, i, n, auto) {
       <label class="f">Piece<select id="p${i}_type" data-p="${i}.type"><option value="door">Door</option><option value="panel">Panel</option><option value="notch">Notch panel</option><option value="step">Step panel</option><option value="gap">Gap (no glass)</option></select></label>
       ${isGap ? '' : `<label class="f">Lines up<select id="p${i}_ret" data-p="${i}.ret"><option value="0">In line (180°)</option><option value="90">90° return</option><option value="135">135° return</option></select></label>`}
       ${ret === 135 && !isDoor ? `<label class="f">Corner clamp<select id="p${i}_cornerClamp" data-p="${i}.cornerClamp"><option value="sfc">SFC135 slip-fit (Trulite default)</option><option value="cbu">CBU135 pair (2 holes each panel)</option></select></label>` : ''}
-      ${ret === 90 && !isDoor ? `<label class="f">Corner joint<select id="p${i}_junction" data-p="${i}.junction"><option value="square">square (slip-fit clamp)</option><option value="mitre">mitred</option></select></label>` : ''}
+      ${ret === 90 && !isDoor ? `<label class="f">Corner joint<select id="p${i}_junction" data-p="${i}.junction"><option value="square">front panel overlaps (standard)</option><option value="mitre">mitred</option></select></label>` : ''}
       ${isDoor ? `<label class="f">Hinges on<select id="p${i}_hingeSide" data-p="${i}.hingeSide"><option value="left">left side</option><option value="right">right side</option></select></label>` : ''}
       ${pf(i, 'width', wLabel, `placeholder="${isDoor && !ret ? '28' : ''}"`)}
       ${p.type === 'notch' ? pf(i, 'notchH', 'Notch height', 'placeholder="42"') + pf(i, 'notchD', 'Notch depth', 'placeholder="4"') : ''}
