@@ -502,8 +502,10 @@ function priceShower(job, rates, priceList, variance) {
     var pa = all[c - 1], pb = all[c];
     var ang = (!!pa.ret !== !!pb.ret) ? (pa.ret || pb.ret) : 0;
     if (!ang || isGap(pa) || isGap(pb) || isDoor(pa) || isDoor(pb)) continue;
-    var mitre = ang === 135 || (pa.ret ? pa.junction : pb.junction) === 'mitre';
-    if (mitre) { pa.mitreR = true; pb.mitreL = true; }
+    var retP = pa.ret ? pa : pb;
+    var mitre = ang === 135 || retP.junction === 'mitre';
+    if (ang === 135 && retP.cornerClamp === 'cbu') { pa.cbuR = true; pb.cbuL = true; }
+    if (mitre) { pa.mitreR = true; pb.mitreL = true; if (retP.mitreOffset) { pa.offR = true; pb.offL = true; } }
   }
   // Leans at the two walls add to the end pieces (top of wall out: wider at the top).
   var leftLean = inch(L.leftLean), rightLean = inch(L.rightLean);
@@ -519,7 +521,8 @@ function priceShower(job, rates, priceList, variance) {
     return { src: p, base: base };
   }).map(function (o) {
     var p = o.src, ool = inch(p.ool), lean = p.lean || 0;
-    var mitres = (p.mitreL ? 1 : 0) + (p.mitreR ? 1 : 0);
+    // Trulite bills a mitred corner at the entered widths, 90° and 135° alike (test job 12/6/26); the mitre offset is only added when asked.
+    var mitres = (p.offL ? 1 : 0) + (p.offR ? 1 : 0);
     var name = counts[o.base] > 1 ? o.base + ' ' + (all.filter(function (q) { return q.type === p.type && !!q.ret === !!p.ret && q.index <= p.index; }).length) : o.base;
     var h = pieceHeight(p) + ool - (isDoor(p) ? R('size.sweep') : 0);
     var edges = (lean !== 0) + (ool !== 0) + slopes(p);
@@ -527,7 +530,7 @@ function priceShower(job, rates, priceList, variance) {
       name: name, kind: p.type, ret: p.ret || 0, hingeSide: p.hingeSide, index: p.index,
       // a notch panel's measured width is at the curb; the glass runs the notch depth further above it
       raw: { w: p.wIn + (p.type === 'notch' && p.filled ? inch(p.notch && p.notch.depth) : 0) + Math.max(0, lean) + mitres * R('size.mitre_offset.' + t), h: isGap(p) ? 0 : h },
-      shaped: !isGap(p) && edges > 0, leanEdges: isGap(p) ? 0 : edges, mitreL: !!p.mitreL, mitreR: !!p.mitreR,
+      shaped: !isGap(p) && edges > 0, leanEdges: isGap(p) ? 0 : edges, mitreL: !!p.mitreL, mitreR: !!p.mitreR, cbuR: !!p.cbuR,
       corners: { clip: Number(p.corners && p.corners.clip) || 0, radius: Number(p.corners && p.corners.radius) || 0 },
       notch: p.type === 'notch' ? { height: inch(p.notch && p.notch.height), depth: inch(p.notch && p.notch.depth) } : null
     };
@@ -565,7 +568,7 @@ function priceShower(job, rates, priceList, variance) {
     if (a2.ret && b2.ret) angle = 0;
     var doorHere = (a2.kind === 'door' && a2.hingeSide === 'right') ? a2 : (b2.kind === 'door' && b2.hingeSide === 'left') ? b2 : null;
     if (doorHere) { joints.push({ type: 'hinge', angle: angle || 180, door: doorHere, panel: doorHere === a2 ? b2 : a2 }); (doorHere === a2 ? b2 : a2).hingePanel = true; }
-    else if (a2.kind !== 'door' && b2.kind !== 'door') joints.push({ type: 'clamp', angle: angle || 180, a: a2, b: b2 });
+    else if (a2.kind !== 'door' && b2.kind !== 'door') joints.push({ type: 'clamp', angle: angle || 180, a: a2, b: b2, slip: angle === 90 || (angle === 135 && !a2.cbuR) });
   }
   var minSq = R('supplier.trulite.min_sqft');
   // A panel a door hinges off (glass-to-glass hinge) is always 1/2" glass (Colby, 10/28/26).
@@ -590,7 +593,7 @@ function priceShower(job, rates, priceList, variance) {
   var holesFor = {};
   joints.forEach(function (x) {
     if (x.type === 'hinge') { x.panel.extraHingeNotches = (x.panel.extraHingeNotches || 0) + 2; return; }
-    if (x.angle === 90) return;                                   // slip-fit clamp: no hole, no notch
+    if (x.slip) return;                                           // slip-fit clamp: no hole, no notch
     [x.a, x.b].forEach(function (p) { holesFor[p.name] = (holesFor[p.name] || 0) + 2; });   // CBU180 / CBU135: one hole per panel per clamp, 2 clamps
   });
   glassPieces.forEach(function (p) {
@@ -620,7 +623,7 @@ function priceShower(job, rates, priceList, variance) {
   var doors = pieces.filter(function (p) { return p.kind === 'door'; });
   var g2gHinges = joints.filter(function (x) { return x.type === 'hinge'; });
   var wallHingeDoors = doors.length - g2gHinges.length;
-  var cornerClamp = function (ang) { return ang === 90 ? 'SFC90' : ang === 135 ? 'CBU135' : 'CBU180'; };
+  var cornerClamp = function (x) { return x.angle === 90 ? 'SFC90' : x.angle === 135 ? (x.slip ? 'SFC135' : 'CBU135') : 'CBU180'; };
   var bom = [
     { part: hinge, qty: 2 * wallHingeDoors, label: 'Hinge' },
     { part: 'CLN180', qty: 2 * g2gHinges.filter(function (x) { return x.angle === 180; }).length, label: 'Glass-to-glass hinge 180°' },
@@ -630,7 +633,7 @@ function priceShower(job, rates, priceList, variance) {
     { part: clamp, qty: clampsTotal, label: 'Clamp' }
   ];
   joints.filter(function (x) { return x.type === 'clamp'; }).forEach(function (x) {
-    bom.push({ part: cornerClamp(x.angle), qty: x.angle === 90 ? 1 : 2, label: x.angle === 90 ? '90° slip-fit clamp' : 'Glass-to-glass clamp ' + x.angle + '°' });
+    bom.push({ part: cornerClamp(x), qty: x.slip ? 1 : 2, label: x.slip ? x.angle + '° slip-fit clamp' : 'Glass-to-glass clamp ' + x.angle + '°' });
   });
   bom.push({ part: 'CJSH38', qty: doors.length, label: 'Gasket (installer note)' }, { part: 'CBW38', qty: doors.length, label: 'Gasket (installer note)' });
   var merged = {};
@@ -927,7 +930,7 @@ function toEngine(s) {
       pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : p.width, hingeSide: p.hingeSide,
         notch: p.type === 'notch' ? { height: p.notchH || 0, depth: p.notchD || 0 } : undefined,
         height: p.type === 'step' ? (p.height || 0) : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: p.ool || 0,
-        junction: p.junction || 'square', corners: { clip: +p.clip || 0, radius: +p.radius || 0 } }))
+        junction: p.junction || 'square', cornerClamp: p.cornerClamp || 'sfc', corners: { clip: +p.clip || 0, radius: +p.radius || 0 } }))
     },
     fees: { stairsFlights: +s.stairs || 0, elevator: s.elevator, travelFar: s.travel, extraManHours: +s.manHours || 0, removeDispose: s.removeDispose },
     enduroshield: s.endu, laborOverride: s.labor === '' ? null : +s.labor };
@@ -962,6 +965,7 @@ function pieceCard(p, i, n, auto) {
     <div class="grid">
       <label class="f">Piece<select id="p${i}_type" data-p="${i}.type"><option value="door">Door</option><option value="panel">Panel</option><option value="notch">Notch panel</option><option value="step">Step panel</option><option value="gap">Gap (no glass)</option></select></label>
       ${isGap ? '' : `<label class="f">Lines up<select id="p${i}_ret" data-p="${i}.ret"><option value="0">In line (180°)</option><option value="90">90° return</option><option value="135">135° return</option></select></label>`}
+      ${ret === 135 && !isDoor ? `<label class="f">Corner clamp<select id="p${i}_cornerClamp" data-p="${i}.cornerClamp"><option value="sfc">SFC135 slip-fit (Trulite default)</option><option value="cbu">CBU135 pair (2 holes each panel)</option></select></label>` : ''}
       ${ret === 90 && !isDoor ? `<label class="f">Corner joint<select id="p${i}_junction" data-p="${i}.junction"><option value="square">square (slip-fit clamp)</option><option value="mitre">mitred</option></select></label>` : ''}
       ${isDoor ? `<label class="f">Hinges on<select id="p${i}_hingeSide" data-p="${i}.hingeSide"><option value="left">left side</option><option value="right">right side</option></select></label>` : ''}
       ${pf(i, 'width', wLabel, `placeholder="${isDoor && !ret ? '28' : ''}"`)}
