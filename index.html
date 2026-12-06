@@ -761,7 +761,7 @@ function toEngine(s) {
   return o;
 }
 function priceAll() {
-  if (!R) return { error: 'Rates not loaded yet. Open the app once with signal.' };
+  if (!R) return { error: backend && backend.missing ? 'No rates: this app is missing its key. Open the link from your "AGM Quote app link" email, then add it to your home screen again.' : 'Rates not loaded yet. Open the app once with signal.' };
   const job = { customer: { name: S.name, job: jobTitle() }, quoteNumber: S.quoteNumber, customerType: S.customerType, finish: S.finish,
     glass: { thickness: '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp, showers: S.showers.map(toEngine) };
   try { return priceJob(job, R, PL, VT); } catch (e) { return { error: e.message }; }
@@ -1157,8 +1157,9 @@ async function makeDraft(b) {
   } catch (e) { msg(why(e, GMAIL) + (e.code === 'server_unavailable' || e.code === 'upstream_error' ? ' Check Gmail drafts before trying again.' : ''), false); }
   b.disabled = false;
 }
-$('saveBtn').addEventListener('click', e => mcp ? saveJob(e.currentTarget) : msg('Saving needs the AGM Shower Quote app or the Claude app.', false));
-$('draftBtn').addEventListener('click', e => mcp ? makeDraft(e.currentTarget) : msg('Gmail drafts need the AGM Shower Quote app or the Claude app.', false));
+const noKey = () => msg(backend && backend.missing ? 'This app is missing its key. Open the link from your "AGM Quote app link" email, then add it to your home screen again.' : 'Saving needs the AGM Quote app or the Claude app.', false);
+$('saveBtn').addEventListener('click', e => mcp ? saveJob(e.currentTarget) : noKey());
+$('draftBtn').addEventListener('click', e => mcp ? makeDraft(e.currentTarget) : noKey());
 showRates();
 // Public app (GitHub Pages, like the AGM Crew App): calls go to the private Apps Script with the key from the link.
 const backend = (() => {
@@ -1190,7 +1191,7 @@ const gas = window.google && google.script && google.script.run ? {
     .withFailureHandler(e => bad({ code: 'tool_error', server, message: (e && e.message) || String(e) }))
     .api(tool, input))
 } : null;
-if (backend && backend.missing) { msg('This app link is missing its key. Open the link Colby set up, then add it to your home screen.', false); }
+if (backend && backend.missing) { noKey(); }
 else if (backend) { mcp = backend; loadLiveRates(); }
 else if (gas) { mcp = gas; loadLiveRates(); }
 else Promise.resolve(window.claude && window.claude.use ? window.claude.use('mcp') : null).catch(() => null).then(m => { mcp = m; if (mcp) loadLiveRates(); });

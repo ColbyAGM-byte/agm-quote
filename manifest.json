@@ -2,7 +2,6 @@
   "name": "AGM Quote",
   "short_name": "AGM Quote",
   "display": "standalone",
-  "start_url": "./",
   "background_color": "#ffffff",
   "theme_color": "#0f6fa6",
   "icons": [
