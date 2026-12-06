@@ -518,6 +518,11 @@ function priceShower(job, rates, priceList, variance) {
     if (out.notch && !(out.notch.height > 0 && out.notch.depth > 0)) red(name + ': enter the notch height and depth');
     return out;
   });
+  // Trulite's builder limits: 60" wide, 120" tall per piece
+  pieces.forEach(function (p) {
+    if (p.raw.w > 60) red(p.name + ' is ' + formatInches(p.raw.w) + ' wide: Trulite makes glass up to 60" wide. Split it into two panels.');
+    if (p.raw.h > 120) red(p.name + ' is over 120" tall: Trulite limit');
+  });
   // Neighbours (glass or wall) on each side, in the left-to-right order
   pieces.forEach(function (p, i) { p.leftN = pieces[i - 1] || null; p.rightN = pieces[i + 1] || null; });
   // ---------- anchors: clamps by Trulite's rules unless entered (wall by height, floor by width)
