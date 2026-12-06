@@ -589,6 +589,7 @@ function priceShower(job, rates, priceList, variance) {
   // ---------- block sizes
   var counts = {};
   var NAMES = { door: 'Door', panel: 'Panel', notch: 'Notch panel', step: 'Step panel', gap: 'Gap' };
+  var JGH = R('size.clamp_gap');
   var pieces = all.map(function (p) {
     var base = (p.ret ? 'Return ' + NAMES[p.type].toLowerCase() : NAMES[p.type]);
     counts[base] = (counts[base] || 0) + 1;
@@ -597,7 +598,9 @@ function priceShower(job, rates, priceList, variance) {
     var p = o.src, ool = inch(p.ool), lean = p.lean || 0;
     var cornerAdj = (p.cornerAdj || 0) + (p.wallAdj || 0);
     var name = counts[o.base] > 1 ? o.base + ' ' + (all.filter(function (q) { return q.type === p.type && !!q.ret === !!p.ret && q.index <= p.index; }).length) : o.base;
-    var h = pieceHeight(p) + ool - (isDoor(p) ? R('size.sweep') : 0);
+    // Trulite cuts a door 7/16 short for the sweep and every other piece 1/16 short (its top/bottom clearance):
+    // an 80-1/16 panel is cut 80 and billed 80, not 82 (real TruShowers designs, 12/6/26).
+    var h = pieceHeight(p) + ool - (isDoor(p) ? R('size.sweep') : isGap(p) ? 0 : JGH);
     var edges = (lean !== 0) + (ool !== 0) + slopes(p);
     var out = {
       name: name, kind: p.type, ret: p.ret || 0, hingeSide: p.hingeSide, index: p.index,
