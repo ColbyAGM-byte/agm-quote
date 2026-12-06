@@ -467,6 +467,40 @@ function layoutFor(job) {
   return out;
 }
 
+// Frameless sliders. Glass sizes are Trulite's own (real TruShowers designs + test design, 12/6/26):
+// door = the door width as laid out (or half the opening for Napa) + add, height = opening less hLess;
+// fixed panel = the rest of the opening less panelLess wide, 1/16 short like every panel.
+// holes: per door / per panel and the Trulite hole tier they bill at.
+var SLIDERS = {
+  // Trulite builder fab (test design, 12/6/26): kit and roller holes at their own tier, plus $16 a sliding door
+  // (fab.<t>.slider_door, every series); a clamped fixed panel gets clamp notches, a channel panel nothing.
+  napa:       { name: 'Napa bypass (2 doors)', kit: 'NAPA180', doors: 2, add: 15 / 16, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 0, confirmed: true },
+  clearwater: { name: 'Clearwater slider', kit: 'CW78', doors: 1, add: 1.875, hLess: 3 / 8, panelLess: 1 / 16, doorSmall: 4, doorBig: 0, panelClamps: 0, handle: 'LH12' },
+  crescent:   { name: 'Crescent slider', kit: 'CRE78', doors: 1, add: 1.875, hLess: 3 / 8, panelLess: 1 / 16, doorSmall: 4, doorBig: 0, panelClamps: 0, handle: 'LH12' },
+  serenity:   { name: 'Serenity slider', kit: 'SER78', doors: 1, add: -5 / 16, hLess: 3 / 8, panelLess: 3 / 16, doorSmall: 4, doorBig: 1, panelClamps: 4 },
+  denali:     { name: 'Denali slider', kit: 'DEN180', doors: 1, add: -5 / 16, hLess: 3 / 8, panelLess: 3 / 16, doorSmall: 4, doorBig: 1, panelClamps: 2, panelClamp: 'CSU4' },
+  pacifica:   { name: 'Pacifica slider', kit: 'PSK84', doors: 1, add: 1.8125, hLess: 2.875, panelLess: 1 / 16, doorSmall: 2, doorBig: 0, panelClamps: 0, handle: 'PHR8X8', confirmed: true },
+  hydroslide: { name: 'Hydroslide slider', kit: 'PSK84', doors: 1, add: 1.8125, hLess: 2.875, panelLess: 1 / 16, doorSmall: 2, doorBig: 0, panelClamps: 0, handle: 'PHR8X8' }
+};
+
+// Replaces the layout's pieces with the slider's glass: Napa = 2 doors splitting the opening; the others =
+// door + fixed panel in the order laid out (door first unless a panel comes first). Widths are glass sizes.
+function sliderLayout(L, SL, W) {
+  var given = (L.pieces || []).filter(function (p) { return p.type === 'door' && p.width !== undefined && p.width !== '' && p.width !== null; })[0];
+  var doorIn = given ? parseInches(given.width) : 28;
+  var panelFirst = L.pieces && L.pieces.length && L.pieces[0].type !== 'door';
+  var lean = function (p) { return p; };
+  var out = [];
+  if (SL.doors === 2) out = [{ type: 'door', slider: true, width: W / 2 + SL.add }, { type: 'door', slider: true, width: W / 2 + SL.add }];
+  else {
+    var d = { type: 'door', slider: true, width: doorIn + SL.add };
+    var pnl = { type: 'panel', slider: true, width: W - doorIn - SL.panelLess, clamps: SL.panelClamps };
+    out = panelFirst ? [pnl, d] : [d, pnl];
+  }
+  (L.pieces || []).forEach(function (p, i) { if (out[i]) ['ool', 'heights', 'curbSlope', 'wallSlope', 'corners', 'thick'].forEach(function (k) { if (p[k] !== undefined) out[i][k] = p[k]; }); });
+  return Object.assign({}, L, { pieces: out.map(lean) });
+}
+
 function priceShower(job, rates, priceList, variance) {
   var R = function (k) { return rates.get(k); };
   R.has = function (k) { return rates.has(k); };
@@ -489,6 +523,12 @@ function priceShower(job, rates, priceList, variance) {
   var H = inch(job.opening.height);
   var W = inch(job.opening.width);
   var L = layoutFor(job);
+  var SL = job.layout && job.layout.slider ? SLIDERS[job.layout.slider] : null;
+  if (job.layout && job.layout.slider && !SL) red('Unknown slider series: ' + job.layout.slider);
+  if (SL) {
+    L = sliderLayout(L, SL, W);
+    if (!SL.confirmed) yellow(SL.name + ': glass sizes are from real Trulite orders; the holes and fixed-panel mounting are not confirmed yet. Check the Trulite price.');
+  }
   var main = [], leftRet = [], rightRet = [];
   L.pieces.forEach(function (p, i) {
     p.index = i;
@@ -547,7 +587,7 @@ function priceShower(job, rates, priceList, variance) {
   if (open.length) {
     if (open.length > 1) yellow('More than one in-line piece has no width: split the rest evenly. Enter widths for all but one.');
     open.forEach(function (p) { p.wIn = left / open.length; p.filled = true; });
-  } else if (W && Math.abs(left) > 0.25) yellow('In-line widths and gaps add to ' + formatInches(W - left) + ', not the opening ' + formatInches(W));
+  } else if (W && !SL && Math.abs(left) > 0.25) yellow('In-line widths and gaps add to ' + formatInches(W - left) + ', not the opening ' + formatInches(W));
   // Returns: the width is the return glass as measured (as on the Trulite Print View).
   leftRet.concat(rightRet).forEach(function (p) {
     if (!given(p)) red('Enter the return width');
@@ -600,10 +640,10 @@ function priceShower(job, rates, priceList, variance) {
     var name = counts[o.base] > 1 ? o.base + ' ' + (all.filter(function (q) { return q.type === p.type && !!q.ret === !!p.ret && q.index <= p.index; }).length) : o.base;
     // Trulite cuts a door 7/16 short for the sweep and every other piece 1/16 short (its top/bottom clearance):
     // an 80-1/16 panel is cut 80 and billed 80, not 82 (real TruShowers designs, 12/6/26).
-    var h = pieceHeight(p) + ool - (isDoor(p) ? R('size.sweep') : isGap(p) ? 0 : JGH);
+    var h = pieceHeight(p) + ool - (isDoor(p) ? (p.slider ? SL.hLess : R('size.sweep')) : isGap(p) ? 0 : JGH);
     var edges = (lean !== 0) + (ool !== 0) + slopes(p);
     var out = {
-      name: name, kind: p.type, ret: p.ret || 0, hingeSide: p.hingeSide, index: p.index,
+      name: name, kind: p.type, ret: p.ret || 0, hingeSide: p.hingeSide, index: p.index, slider: !!p.slider,
       // a notch panel's measured width is at the curb; the glass runs the notch depth further above it
       raw: { w: p.wIn + (p.type === 'notch' && p.filled ? inch(p.notch && p.notch.depth) : 0) + Math.max(0, lean) + cornerAdj, h: isGap(p) ? 0 : h },
       measH: isGap(p) ? 0 : h - ool,   // the measured height, before the curb allowance: clamp counts go by this
@@ -657,7 +697,7 @@ function priceShower(job, rates, priceList, variance) {
     p.w = round(p.raw.w); p.h = round(p.raw.h);
     p.sqft = Math.max(Math.round(p.w * p.h / 144 * 100) / 100, minSq); // Trulite bills each piece to 2 decimals
     if (p.leanEdges > 1) yellow(p.name + ' has more than one out-of-square edge: check the Trulite cut sheet');
-    if (p.kind !== 'door' && p.kind !== 'gap' && p.clamps + (p.joints || 0) < R('default.min_clamps')) red(p.name + ' has fewer than ' + R('default.min_clamps') + ' anchors');
+    if (p.kind !== 'door' && p.kind !== 'gap' && !p.slider && p.clamps + (p.joints || 0) < R('default.min_clamps')) red(p.name + ' has fewer than ' + R('default.min_clamps') + ' anchors');
   });
 
   // ---------- glass + fabrication (Trulite rates for this thickness)
@@ -680,7 +720,15 @@ function priceShower(job, rates, priceList, variance) {
     var mitreIn = ((p.mitreL ? 1 : 0) + (p.mitreR ? 1 : 0)) * p.h;
     fabLine(p.name, 'Polish (in)', 2 * (p.w + p.h) - mitreIn, F('polish'));
     if (mitreIn) fabLine(p.name, 'Mitre (in)', mitreIn, F('mitre'));
-    if (p.kind === 'door') {
+    if (p.slider) {
+      // slider glass: roller / kit holes and handle or towel-bar holes, no notches
+      if (p.kind === 'door') {
+        var hh = (job.handle || SL.handle) ? 2 : 0;   // a handle through the glass: 2 more small holes
+        fabLine(p.name, 'Hole < 1" (rollers' + (hh ? ' + handle' : '') + ')', SL.doorSmall + hh, F('hole_lt1'));
+        fabLine(p.name, 'Hole 1"-2-15/16" (finger pull)', SL.doorBig, F('hole_1_3'));
+        fabLine(p.name, 'Sliding door fab (Trulite)', 1, F('slider_door'));
+      } else fabLine(p.name, 'Clamp notch', p.clamps, F('clamp_notch'));
+    } else if (p.kind === 'door') {
       fabLine(p.name, 'Hinge notch', 2, F('hinge_notch'));
       fabLine(p.name, 'Hole < 1" (handle)', 2, F('hole_lt1'));
     } else {
@@ -709,7 +757,11 @@ function priceShower(job, rates, priceList, variance) {
   var g2gHinges = joints.filter(function (x) { return x.type === 'hinge'; });
   var wallHingeDoors = doors.length - g2gHinges.length;
   var cornerClamp = function (x) { return x.angle === 90 ? 'SFC90' : x.angle === 135 ? (x.slip ? 'SFC135' : 'CBU135') : 'CBU180'; };
-  var bom = [
+  var bom = SL ? [
+    { part: SL.kit, qty: 1, label: SL.name + ' kit' },
+    { part: job.handle || SL.handle, qty: (job.handle || SL.handle) ? 1 : 0, label: 'Handle' },
+    { part: SL.panelClamp || clamp, qty: SL.doors === 2 ? 0 : SL.panelClamps, label: 'Clamp' }
+  ] : [
     { part: hinge, qty: 2 * wallHingeDoors, label: 'Hinge' },
     { part: 'CLN180', qty: 2 * g2gHinges.filter(function (x) { return x.angle === 180; }).length, label: 'Glass-to-glass hinge 180°' },
     { part: 'CLN90', qty: 2 * g2gHinges.filter(function (x) { return x.angle === 90; }).length, label: 'Glass-to-glass hinge 90°' },
@@ -720,7 +772,7 @@ function priceShower(job, rates, priceList, variance) {
   joints.filter(function (x) { return x.type === 'clamp'; }).forEach(function (x) {
     bom.push({ part: cornerClamp(x), qty: x.slip ? 1 : 2, label: x.slip ? x.angle + '° slip-fit clamp' : 'Glass-to-glass clamp ' + x.angle + '°' });
   });
-  bom.push({ part: 'CJSH38', qty: doors.length, label: 'Gasket (installer note)' }, { part: 'CBW38', qty: doors.length, label: 'Gasket (installer note)' });
+  if (!SL) bom.push({ part: 'CJSH38', qty: doors.length, label: 'Gasket (installer note)' }, { part: 'CBW38', qty: doors.length, label: 'Gasket (installer note)' });
   // Support bar: priced only when the paperwork says one is needed (Trulite adds one to save a glass-to-glass hinge, but it isn't installed).
   if (L.supportBar) bom.push({ part: 'SBK1W', qty: 1, label: 'Support bar (noted)' });
   var merged = {};
@@ -768,10 +820,11 @@ function priceShower(job, rates, priceList, variance) {
     labor.push({ label: 'Labor (entered)', amount: Number(job.laborOverride) });
     yellow('Labor entered by hand: $' + job.laborOverride);
   } else if (!(job.fees && job.fees.supplyOnly)) {
-    if (doorOnly && doors.length === 1) labor.push({ label: 'Base labor, door only', amount: R('labor.door_only') });
+    if (SL) labor.push({ label: 'Base labor, ' + SL.name, amount: R('labor.slider') });
+    else if (doorOnly && doors.length === 1) labor.push({ label: 'Base labor, door only', amount: R('labor.door_only') });
     else if (!doors.length && panelsAll.length === 1) labor.push({ label: 'Base labor, single panel', amount: R('labor.panel_only') });
     else labor.push({ label: 'Base labor, door + panel', amount: R('labor.door_panel') });
-    var extra = Math.max(0, doors.length + panelsAll.length - 2);
+    var extra = SL ? 0 : Math.max(0, doors.length + panelsAll.length - 2);
     if (extra) labor.push({ label: 'Added panel' + (extra > 1 ? ' x' + extra : '') + (pieces.some(function (p) { return p.ret; }) ? ' (incl. return)' : ''), amount: extra * R('labor.added_panel') });
     var notches = pieces.filter(function (p) { return p.notch; }).length;
     if (notches) labor.push({ label: 'Notched panel' + (notches > 1 ? ' x' + notches : ''), amount: notches * R('labor.notched_panel') });
@@ -1042,7 +1095,7 @@ const blankish = v => v === '' || v === undefined || v === null;
 function toEngine(s) {
   const o = { label: s.label, option: s.option || undefined, opening: { width: dimN(s.width), height: dimN(s.height) },
     layout: {
-      leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', supportBar: !!s.supportBar,
+      leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', supportBar: !!s.supportBar, slider: s.slider || undefined,
       pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : dimN(p.width), hingeSide: p.hingeSide,
         notch: p.type === 'notch' ? { height: dimN(p.notchH), depth: dimN(p.notchD) } : undefined,
         height: p.type === 'step' ? dimN(p.height) : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: dimN(p.ool), oolLow: p.oolLow || 'left',
@@ -1134,6 +1187,7 @@ function renderShower() {
     <div class="grid">
       ${field('width', 'Width at the curb', 'data-dim placeholder="57-13/16"')}
       ${field('height', 'Height', 'data-dim placeholder="80"')}
+      <label class="f">Door type<select id="s_slider" data-s="slider"><option value="">Hinged (frameless)</option><option value="napa">Napa bypass, 2 sliding doors</option><option value="clearwater">Clearwater slider + panel</option><option value="crescent">Crescent slider + panel</option><option value="serenity">Serenity slider + panel</option><option value="denali">Denali slider + panel</option><option value="pacifica">Pacifica slider + panel</option><option value="hydroslide">Hydroslide slider + panel</option></select></label>
       ${s.pieces.some(p => +p.ret) ? `<label class="f">At the corner, measured to<select id="s_measuredTo" data-s="measuredTo"><option value="center">glass centerline (standard)</option><option value="inside">inside face of glass</option><option value="outside">outside face of glass</option></select></label>` : ''}
     </div>
     <h3>Walls</h3>
