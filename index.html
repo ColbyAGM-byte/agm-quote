@@ -564,8 +564,9 @@ function priceShower(job, rates, priceList, variance) {
   for (var c = 1; c < all.length; c++) {
     var pa = all[c - 1], pb = all[c];
     var ang = (!!pa.ret !== !!pb.ret) ? (pa.ret || pb.ret) : 0;
-    if (!ang || isGap(pa) || isGap(pb) || isDoor(pa) || isDoor(pb)) continue;
+    if (!ang || isGap(pa) || isGap(pb) || (isDoor(pa) && isDoor(pb))) continue;
     var retP = pa.ret ? pa : pb;
+    // A door at a corner is never mitred and keeps its own gaps; the glass beside it still overlaps (90°) or is mitred (135°).
     var mitre = ang === 135 || retP.junction === 'mitre';
     if (ang === 135 && retP.cornerClamp === 'cbu') { pa.cbuR = true; pb.cbuL = true; }
     var front = retP === pa ? pb : pa;
@@ -573,12 +574,13 @@ function priceShower(job, rates, priceList, variance) {
     if (mitre) {
       var ext = half * Math.tan((ang === 135 ? 22.5 : 45) * Math.PI / 180);
       adjRet = ext - JG; adjFront = ext + (front.ret ? -JG : 0);   // an in-line front piece already lost its 1/16 end gap
-      pa.mitreR = true; pb.mitreL = true;
+      if (!isDoor(pa)) pa.mitreR = true;
+      if (!isDoor(pb)) pb.mitreL = true;
     } else { adjRet = -half - JG; adjFront = half + (front.ret ? 0 : JG); }
-    retP.cornerAdj = (retP.cornerAdj || 0) + adjRet;
-    front.cornerAdj = (front.cornerAdj || 0) + adjFront;
+    if (!isDoor(retP)) retP.cornerAdj = (retP.cornerAdj || 0) + adjRet;
+    if (!isDoor(front)) front.cornerAdj = (front.cornerAdj || 0) + adjFront;
   }
-  [all[0], all[all.length - 1]].forEach(function (p) { if (p.ret && !isGap(p)) p.wallAdj = -JG; });
+  [all[0], all[all.length - 1]].forEach(function (p) { if (p.ret && !isGap(p) && !isDoor(p)) p.wallAdj = -JG; });
   // Leans at the two walls add to the end pieces (top of wall out: wider at the top).
   var leftLean = inch(L.leftLean), rightLean = inch(L.rightLean);
   all[0].lean = leftLean;
@@ -644,7 +646,7 @@ function priceShower(job, rates, priceList, variance) {
   }
   var minSq = R('supplier.trulite.min_sqft');
   // A panel a door hinges off (glass-to-glass hinge) is always 1/2" glass (Colby, 10/28/26).
-  pieces.forEach(function (p) { p.t = p.hingePanel && p.kind !== 'door' ? '1/2' : t; });
+  pieces.forEach(function (p) { var want = all[pieces.indexOf(p)].thick; p.t = want ? want : p.hingePanel && p.kind !== 'door' ? '1/2' : t; });
   if (pieces.some(function (p) { return p.t !== t; })) yellow('Door hinges off glass: that panel is priced in 1/2" glass. Trulite will want a support bar to save it; it is not priced unless noted.');
   pieces.forEach(function (p) {
     if (p.kind === 'gap') { p.w = round(p.raw.w); p.h = 0; p.sqft = 0; return; }
@@ -664,7 +666,7 @@ function priceShower(job, rates, priceList, variance) {
   var glass = money(glassPieces.reduce(function (a, p) { return a + p.sqft * rateFor(p); }, 0));
   var holesFor = {};
   joints.forEach(function (x) {
-    if (x.type === 'hinge') { x.panel.extraHingeNotches = (x.panel.extraHingeNotches || 0) + 2; return; }
+    if (x.type === 'hinge') { x.panel.extraHingeNotches = (x.panel.extraHingeNotches || 0) + 2; if (x.angle === 90) x.panel.g2g90 = (x.panel.g2g90 || 0) + 2; return; }
     if (x.slip) return;                                           // slip-fit clamp: no hole, no notch
     [x.a, x.b].forEach(function (p) { holesFor[p.name] = (holesFor[p.name] || 0) + 2; });   // CBU180 / CBU135: one hole per panel per clamp, 2 clamps
   });
@@ -680,6 +682,7 @@ function priceShower(job, rates, priceList, variance) {
       fabLine(p.name, 'Clamp notch', p.clamps, F('clamp_notch'));
       if (p.notch) fabLine(p.name, 'Corner notch (cut out)', 1, F('corner_notch'));
       if (p.extraHingeNotches) fabLine(p.name, 'Hinge notch (glass-to-glass hinge)', p.extraHingeNotches, F('hinge_notch'));
+      if (p.g2g90 && R.has('fab.' + p.t + '.g2g90_cutout_extra')) fabLine(p.name, '90° glass-to-glass hinge cutout extra', p.g2g90, F('g2g90_cutout_extra'));
       if (holesFor[p.name]) fabLine(p.name, 'Hole < 1" (glass-to-glass clamp)', holesFor[p.name], F('hole_lt1'));
     }
     // Clipped or radius corners are a CNC cut (a lettered Shape code), billed as CNC/DXF in place of Shape.
@@ -708,6 +711,8 @@ function priceShower(job, rates, priceList, variance) {
     bom.push({ part: cornerClamp(x), qty: x.slip ? 1 : 2, label: x.slip ? x.angle + '° slip-fit clamp' : 'Glass-to-glass clamp ' + x.angle + '°' });
   });
   bom.push({ part: 'CJSH38', qty: doors.length, label: 'Gasket (installer note)' }, { part: 'CBW38', qty: doors.length, label: 'Gasket (installer note)' });
+  // Support bar: priced only when the paperwork says one is needed (Trulite adds one to save a glass-to-glass hinge, but it isn't installed).
+  if (L.supportBar) bom.push({ part: 'SBK1W', qty: 1, label: 'Support bar (noted)' });
   var merged = {};
   bom = bom.filter(function (b) { return b.qty > 0; }).filter(function (b) {
     if (merged[b.part]) { merged[b.part].qty += b.qty; return false; }
@@ -1027,7 +1032,7 @@ const blankish = v => v === '' || v === undefined || v === null;
 function toEngine(s) {
   const o = { label: s.label, option: s.option || undefined, opening: { width: dimN(s.width), height: dimN(s.height) },
     layout: {
-      leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center',
+      leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', supportBar: !!s.supportBar,
       pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : dimN(p.width), hingeSide: p.hingeSide,
         notch: p.type === 'notch' ? { height: dimN(p.notchH), depth: dimN(p.notchD) } : undefined,
         height: p.type === 'step' ? dimN(p.height) : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: dimN(p.ool), oolLow: p.oolLow || 'left',
@@ -1143,6 +1148,7 @@ function renderShower() {
     <label class="chk"><input type="checkbox" id="s_elevator" data-s="elevator"> Elevator</label>
     <label class="chk"><input type="checkbox" id="s_travel" data-s="travel"> Travel (far Conway, Aynor, Loris, NC)</label>
     <label class="chk"><input type="checkbox" id="s_removeDispose" data-s="removeDispose"> Remove &amp; dispose existing shower</label>
+    <label class="chk"><input type="checkbox" id="s_supportBar" data-s="supportBar"> Support bar needed (only when noted on the paperwork)</label>
     <details ${s.labor !== '' && s.labor != null ? 'open' : ''}><summary>Change the labor</summary>
       <div class="grid">${field('labor', 'Labor $ (blank = standard)', 'inputmode="numeric" placeholder="standard"')}</div></details>
     <details ${s.actGlass ? 'open' : ''}><summary>Trulite prices (when you have them)</summary>
