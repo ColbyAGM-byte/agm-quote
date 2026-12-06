@@ -40,7 +40,40 @@ input,select,button{font:inherit;font-size:16px;color:inherit}
 .tgl{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;min-height:44px}
 .tgl input{width:20px;height:20px;accent-color:#fff}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 110px;max-width:1240px;margin:0 auto}
-@media(min-width:960px){.wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:16px;order:2}.ins{order:1}}
+.ins{order:1}.res{order:2}
+@media(min-width:960px){.wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:16px}.steps button[data-step=price]{display:none}}
+/* one step at a time on a phone: Measure, Extras, Price */
+@media(max-width:959px){body:not([data-step=price]) .res{display:none}body[data-step=price] #showerForm{display:none}}
+body:not([data-step=measure]) #fig,body:not([data-step=measure]) #figHint{display:none}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:4px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+@media(min-width:960px){.steps{grid-template-columns:repeat(2,1fr)}}
+.steps button{min-height:48px;border:0;border-right:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;padding:0 4px}
+.steps button:last-child{border-right:0}
+.steps button.on{background:var(--blue);color:#fff}
+.steps button .n{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:11px;margin-right:6px;font-size:13px;background:var(--panel);color:var(--ink)}
+.steps button .badge{margin-left:6px;padding:0 7px;border-radius:10px;background:var(--red);color:#fff;font-size:12px}
+.pc.closed{cursor:pointer}
+.pc.closed .sum{color:var(--mute);font-size:14px}
+.pc.open{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+#jobBox>summary{font-size:20px;font-family:"Inter Tight",Inter,sans-serif}
+#jobBox>summary .note{font-family:Inter,sans-serif;font-weight:400;margin:0 0 0 10px}
+#figHint{margin:6px 0 0}
+#drawing [data-pi],#drawing [data-wall]{cursor:pointer}
+/* fraction keypad */
+.kp{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 20px rgba(0,0,0,.15)}
+.kp[hidden]{display:none}
+.kp .shown{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 8px;font-size:15px}
+.kp .shown b{font-family:"Inter Tight",Inter,sans-serif;font-size:24px}
+.kp .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:520px;margin:0 auto}
+.kp .fr{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:520px;margin:0 auto 6px}
+.kp .ctx{display:flex;gap:6px;max-width:520px;margin:0 auto 6px}
+.kp .ctx:empty{display:none}
+.kp button{min-height:46px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:18px;cursor:pointer;padding:0}
+.kp .fr button{font-size:14px;min-height:42px}
+.kp .ctx button{flex:1;font-size:15px}
+.kp button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.kp button.go{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600;font-size:16px}
+body.kpopen{padding-bottom:330px}
 .card{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
@@ -106,7 +139,6 @@ body.cv .cost{display:none}
 <section class="res" aria-live="polite">
   <div class="card">
     <div class="row"><h2 id="resTitle">Shower</h2><span class="note" id="resConfig"></span></div>
-    <div class="fig" id="fig"><svg id="drawing" role="img" aria-label="Glass pieces drawn to scale"></svg></div>
     <div class="price"><b id="price">$0</b><span id="endu"></span></div>
     <div class="flags" id="flags"></div>
     <div class="cost">
@@ -128,10 +160,8 @@ body.cv .cost{display:none}
 </section>
 
 <section class="ins">
-  <div class="card">
-    <h2>Job</h2>
-    <p class="note" id="exampleNote"></p>
-    <div class="grid">
+  <details class="card" id="jobBox" open><summary>Job<span class="note" id="jobSum"></span></summary>
+    <div class="grid" style="margin-top:8px">
       <label class="f">Customer<input id="j_name" data-j="name" autocomplete="off"></label>
       <label class="f">Job name (homeowner / project)<input id="j_job" data-j="job" autocomplete="off"></label>
       <label class="f">Address<input id="j_address" data-j="address" autocomplete="off"></label>
@@ -150,17 +180,35 @@ body.cv .cost{display:none}
     <p class="note" id="photoMsg"></p>
     <p class="note" id="folderLine"></p>
     <p class="note">Saved on this phone as you type. Save to job folder puts it in Drive.</p>
-  </div>
+  </details>
 
   <div class="card" style="margin-top:16px">
     <h2>Showers</h2>
     <div class="tabs" id="tabs"></div>
+    <div class="steps" id="steps" role="tablist">
+      <button type="button" data-step="measure"><span class="n">1</span>Measure</button>
+      <button type="button" data-step="extras"><span class="n">2</span>Extras</button>
+      <button type="button" data-step="price"><span class="n">3</span>Price<span class="badge" id="stepBadge" hidden></span></button>
+    </div>
+    <div class="fig" id="fig"><svg id="drawing" role="img" aria-label="Glass pieces drawn to scale. Tap a piece to edit it."></svg></div>
+    <p class="note" id="figHint">Tap a piece to edit it, or a wall to set its lean.</p>
     <div id="showerForm"></div>
   </div>
 </section>
 </main>
 
-<div class="bar" id="bar"><span id="barShower"></span><b id="barTotal"></b></div>
+<div class="bar" id="bar" role="button" tabindex="0" aria-label="Show the price"><span id="barShower"></span><b id="barTotal"></b></div>
+<div class="kp" id="kp" hidden aria-label="Fraction keypad">
+  <div class="shown"><span id="kpLabel"></span><b id="kpVal"></b></div>
+  <div class="ctx" id="kpCtx"></div>
+  <div class="fr" id="kpFr"></div>
+  <div class="keys">
+    <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="bs" aria-label="Delete">⌫</button>
+    <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="16">16ths</button>
+    <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="clr">Clear</button>
+    <button type="button" data-k="abc">abc</button><button type="button" data-k="0">0</button><button type="button" data-k="next" class="go">Next</button><button type="button" data-k="done" class="go">Done</button>
+  </div>
+</div>
 
 <script>
 /**
@@ -578,7 +626,8 @@ function priceShower(job, rates, priceList, variance) {
     var walls = (p.leftN ? 0 : 1) + (p.rightN ? 0 : 1);   // a gap side is open: no wall, no joint
     var tall = p.notch ? p.raw.h - p.notch.height : p.raw.h;
     var floorW = p.notch ? p.raw.w - p.notch.depth : p.raw.w;
-    var auto = walls * wallClamps(tall) + floorClamps(floorW) + (p.notch ? floorClamps(p.notch.depth) : 0);
+    // Trulite's auto clamps on a notch panel: the curb leg and the wall edge above the notch, none on the notch itself (test job 12/6/26)
+    var auto = walls * wallClamps(tall) + floorClamps(floorW);
     p.clamps = src.clamps !== undefined && src.clamps !== '' && src.clamps !== null ? Number(src.clamps) : (L.legacyClamps && L.legacyClamps[p.index] !== undefined ? L.legacyClamps[p.index] : auto);
     p.joints = (glassN(p.leftN) && p.leftN.kind !== 'door' ? 1 : 0) + (glassN(p.rightN) && p.rightN.kind !== 'door' ? 1 : 0);
   });
@@ -667,7 +716,7 @@ function priceShower(job, rates, priceList, variance) {
   var hwList = 0;
   bom.forEach(function (b) {
     var p = priceList.price(b.part, finish);
-    if (!p.ok) { red(p.reason); b.cost = 0; } else { b.cost = p.cost; }
+    if (!p.ok) { if (finish) red(p.reason); b.cost = 0; } else { b.cost = p.cost; }   // no finish yet: one flag for that, not one per part
     b.amount = money(b.qty * b.cost);
     hwList += b.amount;
   });
@@ -682,7 +731,7 @@ function priceShower(job, rates, priceList, variance) {
   if (priceList.trulite && bom.length && bom.every(function (b) { return priceList.trulite(b.part, finish); })) {
     hardwareCalc = money(bom.reduce(function (a, b) { var tp = priceList.trulite(b.part, finish); b.trulite = tp.price; return a + b.qty * tp.price; }, 0));
     hwSource = 'Trulite price table';
-  } else if (priceList.truliteCount && priceList.truliteCount()) {
+  } else if (finish && priceList.truliteCount && priceList.truliteCount()) {
     var miss = bom.filter(function (b) { return !priceList.trulite(b.part, finish); }).map(function (b) { return b.part; });
     if (miss.length) yellow('No Trulite price for ' + miss.join(', ') + ' in ' + finish + ': hardware priced at FHC list x variance');
   }
@@ -951,7 +1000,8 @@ let S;
 let photos = [];
 const jobTitle = () => [S.job, S.address].map(x => String(x || '').trim()).filter(Boolean).join(', ');
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
-if (!S || !S.showers || !S.showers.length) S = window.AGM_PUBLIC ? { name: '', job: '', address: '', email: '', folder: null, quoteNumber: '', customerType: '', finish: '', glass: 'clear', hinge: 'CLNF1', clamp: 'CBU4', active: 0, showers: [blank(1)] } : example();
+const blankJob = () => ({ name: '', job: '', address: '', email: '', folder: null, quoteNumber: '', customerType: '', finish: '', glass: 'clear', hinge: 'CLNF1', clamp: 'CBU4', active: 0, showers: [blank(1)] });
+if (!S || !S.showers || !S.showers.length || S.example) S = blankJob();
 S.showers.forEach(migrate);
 let customerView = false;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* no storage: still works */ } };
@@ -1015,65 +1065,92 @@ function renderTabs() {
   $('tabs').innerHTML = S.showers.map((s, i) => `<button type="button" data-tab="${i}" class="${i === S.active ? 'on' : ''}">${esc(s.label)}${s.option ? ' · ' + esc(s.option) : ''}</button>`).join('') +
     '<button type="button" class="add" data-tab="add">+ Add shower</button>';
 }
+let openPiece = 0;
+const NICE = v => String(v || '').trim();
+function pieceSummary(p) {
+  const bits = [];
+  if (p.type === 'door') bits.push('hinged ' + p.hingeSide);
+  if (NICE(p.width)) bits.push(NICE(p.width) + '" wide'); else if (p.type !== 'door' && !+p.ret && p.type !== 'gap') bits.push('fills the rest');
+  if (p.type === 'notch' && (p.notchH || p.notchD)) bits.push('notch ' + NICE(p.notchH) + ' × ' + NICE(p.notchD));
+  if (p.type === 'step' && p.height) bits.push(NICE(p.height) + '" tall');
+  if (NICE(p.ool)) bits.push('curb ' + NICE(p.ool) + ' low ' + (p.oolLow || 'left'));
+  return bits.join(' · ');
+}
 function pieceCard(p, i, n, auto) {
   const ret = +p.ret, isDoor = p.type === 'door', isGap = p.type === 'gap';
-  const wLabel = isGap ? 'Gap width (opening)' : ret ? 'Return width (to glass centerline)' : isDoor ? 'Door width' : 'Width (blank = fills the rest)';
-  return `<div class="pc"><div class="row"><b>${i + 1} · ${esc(pieceName(p))}</b><span class="pcb">
+  if (i !== openPiece) return `<div class="pc closed" data-open="${i}" role="button" tabindex="0" aria-label="Edit ${esc(pieceName(p))}">
+      <div class="row"><b>${i + 1} · ${esc(pieceName(p))}</b><span class="sum">${esc(pieceSummary(p))}</span></div></div>`;
+  const wLabel = isGap ? 'Gap width (opening)' : ret ? 'Return width' : isDoor ? 'Door width' : 'Width (blank = fills the rest)';
+  const more = isGap ? '' : `<details ${p.clamps || +p.clip || +p.radius ? 'open' : ''}><summary>More: clamps, corners</summary><div class="grid">
+      ${ret === 90 && !isDoor ? `<label class="f">Corner joint<select id="p${i}_junction" data-p="${i}.junction"><option value="square">front panel overlaps (standard)</option><option value="mitre">mitred</option></select></label>` : ''}
+      ${ret === 135 && !isDoor ? `<label class="f">Corner clamp<select id="p${i}_cornerClamp" data-p="${i}.cornerClamp"><option value="sfc">SFC135 slip-fit (standard)</option><option value="cbu">CBU135 pair (2 holes each panel)</option></select></label>` : ''}
+      ${isDoor ? '' : pf(i, 'clamps', 'Clamps', `inputmode="numeric" placeholder="auto${auto !== undefined ? ' ' + auto : ''}"`)}
+      ${pf(i, 'clip', 'Clipped corners', 'inputmode="numeric" placeholder="0"')}${pf(i, 'radius', 'Radius corners', 'inputmode="numeric" placeholder="0"')}
+    </div><p class="note">Clamps are counted for you; enter a number only to change it. Clipped or radius corners are one CNC/DXF cut per piece.</p></details>`;
+  return `<div class="pc open"><div class="row"><b>${i + 1} · ${esc(pieceName(p))}</b><span class="pcb">
       <button type="button" class="btn sm" data-pa="left:${i}" aria-label="Move left" ${i ? '' : 'disabled'}>◀</button>
       <button type="button" class="btn sm" data-pa="right:${i}" aria-label="Move right" ${i < n - 1 ? '' : 'disabled'}>▶</button>
       <button type="button" class="btn sm" data-pa="del:${i}" aria-label="Remove piece">✕</button></span></div>
     <div class="grid">
       <label class="f">Piece<select id="p${i}_type" data-p="${i}.type"><option value="door">Door</option><option value="panel">Panel</option><option value="notch">Notch panel</option><option value="step">Step panel</option><option value="gap">Gap (no glass)</option></select></label>
       ${isGap ? '' : `<label class="f">Lines up<select id="p${i}_ret" data-p="${i}.ret"><option value="0">In line (180°)</option><option value="90">90° return</option><option value="135">135° return</option></select></label>`}
-      ${ret === 135 && !isDoor ? `<label class="f">Corner clamp<select id="p${i}_cornerClamp" data-p="${i}.cornerClamp"><option value="sfc">SFC135 slip-fit (Trulite default)</option><option value="cbu">CBU135 pair (2 holes each panel)</option></select></label>` : ''}
-      ${ret === 90 && !isDoor ? `<label class="f">Corner joint<select id="p${i}_junction" data-p="${i}.junction"><option value="square">front panel overlaps (standard)</option><option value="mitre">mitred</option></select></label>` : ''}
       ${isDoor ? `<label class="f">Hinges on<select id="p${i}_hingeSide" data-p="${i}.hingeSide"><option value="left">left side</option><option value="right">right side</option></select></label>` : ''}
-      ${pf(i, 'width', wLabel, `placeholder="${isDoor && !ret ? '28' : ''}"`)}
-      ${p.type === 'notch' ? pf(i, 'notchH', 'Notch height', 'placeholder="42"') + pf(i, 'notchD', 'Notch depth', 'placeholder="4"') : ''}
-      ${p.type === 'step' ? pf(i, 'height', 'Height (from its base)', 'placeholder="36"') : ''}
-      ${isDoor || isGap ? '' : pf(i, 'clamps', 'Clamps', `inputmode="numeric" placeholder="auto${auto !== undefined ? ' ' + auto : ''}"`)}
-      ${isGap ? '' : pf(i, 'ool', 'Curb out of level', 'placeholder="0" inputmode="text"')}
+      ${pf(i, 'width', wLabel, `data-dim placeholder="${isDoor && !ret ? '28' : ''}"`)}
+      ${p.type === 'notch' ? pf(i, 'notchH', 'Notch height (knee wall)', 'data-dim placeholder="36"') + pf(i, 'notchD', 'Notch depth', 'data-dim placeholder="4"') : ''}
+      ${p.type === 'step' ? pf(i, 'height', 'Height (from its base)', 'data-dim placeholder="44"') : ''}
+      ${isGap ? '' : pf(i, 'ool', 'Curb out of level', 'data-dim placeholder="0"')}
       ${isGap ? '' : `<label class="f">Curb is low on<select id="p${i}_oolLow" data-p="${i}.oolLow"><option value="left">left side</option><option value="right">right side</option></select></label>`}
-    </div>
-    ${isGap ? '' : `<details ${+p.clip || +p.radius ? 'open' : ''}><summary>Corners (clipped or radius)</summary><div class="grid">
-      ${pf(i, 'clip', 'Clipped corners', 'inputmode="numeric" placeholder="0"')}${pf(i, 'radius', 'Radius corners', 'inputmode="numeric" placeholder="0"')}
-    </div><p class="note">Priced as one CNC/DXF cut per piece, in place of Shape.</p></details>`}</div>`;
+    </div>${more}</div>`;
+}
+let step = 'measure';
+function setStep(st) {
+  if (st === 'price' && matchMedia('(min-width:960px)').matches) st = 'measure';
+  step = st; document.body.dataset.step = st;
+  for (const b of document.querySelectorAll('#steps button')) b.classList.toggle('on', b.dataset.step === st);
 }
 function renderShower() {
   const s = S.showers[S.active];
   const res = last && !last.error ? last.showers[S.active] : null;
   const autoClamps = res ? res.result.pieces.map(p => p.clamps) : [];
-  $('showerForm').innerHTML = `
+  if (openPiece >= s.pieces.length) openPiece = s.pieces.length - 1;
+  const measure = `
     <div class="grid">${field('label', 'Name (as on paperwork)')}${field('option', 'Option (blank if none)', 'placeholder="option #1"')}</div>
-    <h3>Glass, left to right</h3>
-    <p class="note">Add pieces in order as you face the shower. A return is any piece not in line at 180°.</p>
-    ${s.pieces.map((p, i) => pieceCard(p, i, s.pieces.length, autoClamps[i])).join('')}
-    <div class="seg" style="margin-top:8px"><button type="button" data-pa="add:door">+ Door</button><button type="button" data-pa="add:panel">+ Panel</button><button type="button" data-pa="add:notch">+ Notch panel</button><button type="button" data-pa="add:step">+ Step panel</button><button type="button" data-pa="add:gap">+ Gap</button></div>
-    <h3>Opening (inches, fractions OK)</h3>
+    <h3>Opening</h3>
     <div class="grid">
-      ${field('width', 'Opening width at curb (in line)', 'inputmode="text" placeholder="57-13/16"')}
-      ${field('height', 'Height', 'placeholder="80"')}
+      ${field('width', 'Width at the curb', 'data-dim placeholder="57-13/16"')}
+      ${field('height', 'Height', 'data-dim placeholder="80"')}
       ${s.pieces.some(p => +p.ret) ? `<label class="f">At the corner, measured to<select id="s_measuredTo" data-s="measuredTo"><option value="center">glass centerline (standard)</option><option value="inside">inside face of glass</option><option value="outside">outside face of glass</option></select></label>` : ''}
     </div>
-    <details ${s.leftLean || s.rightLean ? 'open' : ''}><summary>Wall leans (out of plumb)</summary>
-      <div class="grid">
-        ${field('leftLean', 'Left wall lean', 'placeholder="0"')}${dir('leftLeanDir')}
-        ${field('rightLean', 'Right wall lean', 'placeholder="0"')}${dir('rightLeanDir')}
-      </div><p class="note">Only the bottom widths are measured; the tops come from the leans.</p></details>
-    <h3>Site and extras</h3>
+    <h3>Walls</h3>
+    <div class="grid">
+      ${field('leftLean', 'Left wall out of plumb', 'data-dim placeholder="0"')}${dir('leftLeanDir')}
+      ${field('rightLean', 'Right wall out of plumb', 'data-dim placeholder="0"')}${dir('rightLeanDir')}
+    </div>
+    <p class="note">Measured at the bottom; the tops are worked out from the leans.</p>
+    <h3>Glass, left to right</h3>
+    <p class="note">As you face the shower. A return is any piece not in line at 180°.</p>
+    ${s.pieces.map((p, i) => pieceCard(p, i, s.pieces.length, autoClamps[i])).join('')}
+    <p class="note" style="margin-top:10px">Add a piece on the right end:</p>
+    <div class="seg" style="margin-top:6px"><button type="button" data-pa="add:door">+ Door</button><button type="button" data-pa="add:panel">+ Panel</button><button type="button" data-pa="add:notch">+ Notch panel</button><button type="button" data-pa="add:step">+ Step panel</button><button type="button" data-pa="add:gap">+ Gap</button></div>
+    <div class="row" style="margin-top:16px"><span></span><button class="btn primary" type="button" data-go="extras">Next: Extras</button></div>`;
+  const extras = `
+    <h3 style="margin-top:0">Site</h3>
     <div class="grid">
       <label class="f">Stairs<select id="s_stairs" data-s="stairs"><option value="0">None</option><option value="1">1 flight</option><option value="2">2 flights</option><option value="3">3+ flights</option></select></label>
       ${field('manHours', 'Extra man-hours', 'inputmode="numeric" placeholder="0"')}
-      ${field('labor', 'Labor (only to change it)', 'inputmode="numeric" placeholder="standard"')}
     </div>
     <label class="chk"><input type="checkbox" id="s_endu" data-s="endu"> Enduroshield ADD</label>
     <label class="chk"><input type="checkbox" id="s_elevator" data-s="elevator"> Elevator</label>
     <label class="chk"><input type="checkbox" id="s_travel" data-s="travel"> Travel (far Conway, Aynor, Loris, NC)</label>
     <label class="chk"><input type="checkbox" id="s_removeDispose" data-s="removeDispose"> Remove &amp; dispose existing shower</label>
+    <details ${s.labor !== '' && s.labor != null ? 'open' : ''}><summary>Change the labor</summary>
+      <div class="grid">${field('labor', 'Labor $ (blank = standard)', 'inputmode="numeric" placeholder="standard"')}</div></details>
     <details ${s.actGlass ? 'open' : ''}><summary>Trulite prices (when you have them)</summary>
       <div class="grid">${field('actGlass', 'Glass only $', 'inputmode="decimal"')}${field('actPkg', 'Package $', 'inputmode="decimal"')}</div>
       <p class="note">When both are in, they replace the calculated glass and hardware cost.</p></details>
-    <div class="row" style="margin-top:12px"><button class="btn" type="button" id="dupShower">Copy as an option</button><button class="btn" type="button" id="delShower">Remove shower</button></div>`;
+    <div class="row" style="margin-top:16px"><span class="pcb"><button class="btn" type="button" id="dupShower">Copy as an option</button><button class="btn" type="button" id="delShower">Remove shower</button></span>
+      <button class="btn primary" type="button" data-go="price">See the price</button></div>`;
+  $('showerForm').innerHTML = step === 'extras' ? extras : step === 'measure' ? measure : '';
   for (const el of $('showerForm').querySelectorAll('[data-s]')) {
     const k = el.dataset.s;
     if (el.type === 'checkbox') el.checked = !!s[k]; else el.value = s[k] == null ? '' : s[k];
@@ -1081,8 +1158,10 @@ function renderShower() {
   for (const el of $('showerForm').querySelectorAll('[data-p]')) {
     const [i, k] = el.dataset.p.split('.'); const v = s.pieces[+i][k]; el.value = v == null ? '' : v;
   }
+  for (const el of $('showerForm').querySelectorAll('input[data-dim]')) if (useKeypad()) el.setAttribute('inputmode', 'none');
   markSegs();
   checkDims();
+  if (last && !last.error && last.showers[S.active]) draw(last.showers[S.active], s);
 }
 function markSegs() {
   for (const g of document.querySelectorAll('[data-seg]')) for (const b of g.children) b.setAttribute('aria-pressed', S[g.dataset.seg] === b.dataset.v);
@@ -1101,7 +1180,8 @@ function checkDims() {
 
 // ---------- drawing: the glass to scale, left to right, like a Trulite Print View
 function draw(sh, s) {
-  const svg = $('drawing'), W = svg.clientWidth, H = svg.clientHeight;
+  const svg = $('drawing'); if (!svg) return;
+  const W = svg.clientWidth, H = svg.clientHeight;
   if (!sh || !W) { svg.innerHTML = ''; return; }
   const P = sh.result.pieces.map(p => Object.assign({}, p));
   const shrink = p => p.ret ? 0.45 : 1, gap = 1.5;
@@ -1117,7 +1197,7 @@ function draw(sh, s) {
   P.forEach((p, i) => {
     if (p.kind === 'gap') {
       const w = p.w * k, h = maxH * k * 0.9;
-      out += `<rect x="${x}" y="${base - h}" width="${w}" height="${h}" fill="none" stroke="var(--mute)" stroke-dasharray="5 4"/>`;
+      out += `<rect data-pi="${i}" x="${x}" y="${base - h}" width="${w}" height="${h}" fill="transparent" stroke="${i === openPiece ? 'var(--blue)' : 'var(--mute)'}" stroke-width="${i === openPiece ? 2.5 : 1}" stroke-dasharray="5 4"/>`;
       out += label(x + w / 2, base - h / 2, p.w + '"', 13, 500) + label(x + w / 2, base - h - 10, 'Gap', 13, 500);
       x += w + gap * k; return;
     }
@@ -1130,7 +1210,7 @@ function draw(sh, s) {
       shape = left ? `${x},${y0} ${x + w},${y0} ${x + w},${base} ${x + nd},${base} ${x + nd},${base - nh} ${x},${base - nh}`
         : `${x},${y0} ${x + w},${y0} ${x + w},${base - nh} ${x + w - nd},${base - nh} ${x + w - nd},${base} ${x},${base}`;
     } else shape = sk < 0 ? `${x},${base + sk} ${x + w},${base} ${x + w},${y0} ${x},${y0 + sk}` : `${x},${base} ${x + w},${base - sk} ${x + w},${y0 - sk} ${x},${y0}`;
-    out += `<polygon points="${shape}" fill="url(#gl)" stroke="var(--blue)" stroke-width="1.5"/>`;
+    out += `<polygon data-pi="${i}" points="${shape}" fill="url(#gl)" stroke="var(--blue)" stroke-width="${i === openPiece ? 4 : 1.5}"/>`;
     if (p.kind === 'door') {
       const hx = p.hingeSide === 'left' ? x : x + w - 6, handleX = p.hingeSide === 'left' ? x + w - 14 : x + 9;
       out += `<rect x="${hx}" y="${y0 + h * 0.12}" width="6" height="${Math.max(8, h * 0.06)}" fill="var(--ink)"/><rect x="${hx}" y="${y0 + h * 0.82}" width="6" height="${Math.max(8, h * 0.06)}" fill="var(--ink)"/>`;
@@ -1144,6 +1224,10 @@ function draw(sh, s) {
     x += w + gap * k;
   });
   out += `<line x1="${m.l}" y1="${base + 1}" x2="${W - m.r}" y2="${base + 1}" stroke="var(--mute)" stroke-width="2"/>`;
+  // the two walls: tap to set their lean
+  const x0 = m.l + ((W - m.l - m.r) - totalW * k) / 2, x1 = x0 + totalW * k;
+  const wall = (side, wx) => `<g data-wall="${side}"><rect x="${wx - 8}" y="${m.t - 6}" width="16" height="${maxH * k + 6}" fill="var(--line)"/><text x="${wx}" y="${m.t - 12}" text-anchor="middle" font-size="12">${side === 'left' ? 'L' : 'R'}${(side === 'left' ? s.leftLean : s.rightLean) ? ' ' + esc(side === 'left' ? s.leftLean : s.rightLean) : ''}</text></g>`;
+  out += wall('left', Math.max(8, x0 - 10)) + wall('right', Math.min(W - 8, x1 + 10));
   out += label(W / 2, base + 26, 'Block sizes in inches · ' + sh.result.glass.sqft + ' sqft', 13, 400);
   svg.innerHTML = out;
 }
@@ -1159,7 +1243,9 @@ function render() {
   $('price').textContent = usd(sh.total);
   $('endu').textContent = r.enduroshield ? 'ADD FOR ENDURO SHIELD ' + usd(sh.enduroshield) : 'No Enduroshield';
   const jobLevel = res.checks.filter(c => !res.showers.some(l => c.msg.startsWith(l.label + ': ')));
-  const fl = r.checks.concat(jobLevel);
+  let fl = r.checks.concat(jobLevel);
+  const unmeasured = !String(s.width || '').trim() || !String(s.height || '').trim();
+  if (unmeasured) { $('price').textContent = '—'; $('endu').textContent = ''; fl = [{ level: 'yellow', msg: 'Enter the opening width and height to price this shower.' }]; }
   if (rateSource.diffs.length) fl.push({ level: 'yellow', msg: `Priced with ${rateSource.diffs.length} rate change(s) from Google Sheets; see Rates below` });
   $('flags').innerHTML = fl.length ? fl.map(c => `<div class="flag ${c.level}">${c.level === 'red' ? 'Stop: ' : 'Check: '}${esc(c.msg)}</div>`).join('')
     : '<div class="flag ok">No flags on this shower.</div>';
@@ -1183,11 +1269,13 @@ function render() {
       : `<tr class="sum"><td>FHC list + ${(r.hardware.variance.pct * 100).toFixed(1)}% (${esc(r.hardware.variance.group)})</td><td class="n">${usd2(r.hardware.list)}</td><td class="n">${usd2(r.hardware.calc)}</td></tr>`);
   $('totals').innerHTML = res.showers.length > 1 || res.totals.length > 1 ? res.totals.map(t =>
     `<div><span>${esc(t.label)}</span><b>${usd(t.without)}</b></div><div><span>with Enduroshield</span><b>${usd(t.with)}</b></div>`).join('') : '';
-  $('barShower').textContent = sh.label + ' ' + usd(sh.total);
+  $('barShower').textContent = sh.label + ' ' + (unmeasured ? '—' : usd(sh.total));
   $('barTotal').textContent = res.totals[0] ? 'Job ' + usd(res.totals[0].without) : '';
   draw(sh, s);
   r.pieces.forEach((p, i) => { const el = $('p' + i + '_clamps'); if (el) el.placeholder = 'auto ' + (p.clamps == null ? '' : p.clamps); });
-  $('exampleNote').textContent = S.example ? 'Example job loaded with its Trulite prices. Tap New job to start your own.' : '';
+  const reds = fl.filter(c => c.level === 'red').length;
+  $('stepBadge').hidden = !reds; $('stepBadge').textContent = reds;
+  $('jobSum').textContent = [S.name, jobTitle()].filter(Boolean).join(' · ');
 }
 function summary(forCustomer = customerView) {
   const res = last; if (!res || res.error) return '';
@@ -1236,21 +1324,31 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => { if (e.target.dataset.j || e.target.dataset.s || e.target.dataset.p) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 document.addEventListener('click', e => {
+  const op = e.target.closest('[data-open]');
+  if (op) { openPiece = +op.dataset.open; renderShower(); const c = $('showerForm').querySelector('.pc.open'); if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+  const dp = e.target.closest('#drawing [data-pi]');
+  if (dp) { openPiece = +dp.dataset.pi; setStep('measure'); renderShower(); const c = $('showerForm').querySelector('.pc.open'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+  const dw = e.target.closest('#drawing [data-wall]');
+  if (dw) { setStep('measure'); renderShower(); const f = $(dw.dataset.wall === 'left' ? 's_leftLean' : 's_rightLean'); if (f) { f.scrollIntoView({ block: 'center', behavior: 'smooth' }); f.focus(); } return; }
+  if (e.target.closest('#bar')) { setStep('price'); renderShower(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.step || b.dataset.go) { setStep(b.dataset.step || b.dataset.go); renderShower(); const t = $('steps'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  if (b.closest('#kp')) return;
   if (!b.parentElement) return;
   const seg = b.parentElement.dataset.seg, sseg = null;
   if (seg) { S[seg] = b.dataset.v; }
   else if (b.dataset.pa) {
     const [act, arg] = b.dataset.pa.split(':'), ps = S.showers[S.active].pieces, i = +arg;
-    if (act === 'add') ps.push(P0(arg, { hingeSide: ps.length ? 'right' : 'left' }));
-    else if (act === 'del') { if (ps.length > 1) ps.splice(i, 1); }
-    else if (act === 'left' && i > 0) ps.splice(i - 1, 0, ps.splice(i, 1)[0]);
-    else if (act === 'right' && i < ps.length - 1) ps.splice(i + 1, 0, ps.splice(i, 1)[0]);
+    if (act === 'add') { ps.push(P0(arg, { hingeSide: ps.length ? 'right' : 'left' })); openPiece = ps.length - 1; }
+    else if (act === 'del') { if (ps.length > 1) { ps.splice(i, 1); openPiece = Math.max(0, i - 1); } }
+    else if (act === 'left' && i > 0) { ps.splice(i - 1, 0, ps.splice(i, 1)[0]); openPiece = i - 1; }
+    else if (act === 'right' && i < ps.length - 1) { ps.splice(i + 1, 0, ps.splice(i, 1)[0]); openPiece = i + 1; }
     S.example = false; save(); render(); renderShower(); return;
   }
   else if (b.dataset.tab) {
-    if (b.dataset.tab === 'add') { S.showers.push(blank(S.showers.length + 1)); S.active = S.showers.length - 1; }
+    if (b.dataset.tab === 'add') { S.showers.push(blank(S.showers.length + 1)); S.active = S.showers.length - 1; setStep('measure'); }
     else S.active = +b.dataset.tab;
+    openPiece = 0;
     renderTabs(); renderShower();
   } else if (b.id === 'dupShower') {
     const s = S.showers[S.active], c = JSON.parse(JSON.stringify(s));
@@ -1260,7 +1358,7 @@ document.addEventListener('click', e => {
   } else if (b.id === 'delShower') {
     if (S.showers.length > 1) { S.showers.splice(S.active, 1); S.active = Math.max(0, S.active - 1); renderTabs(); renderShower(); }
   } else if (b.id === 'newJob') {
-    if (b.dataset.arm) { S = { name: '', job: '', address: '', email: '', folder: null, quoteNumber: '', customerType: '', finish: '', glass: 'clear', hinge: 'CLNF1', clamp: 'CBU4', active: 0, showers: [blank(1)] }; photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
+    if (b.dataset.arm) { S = blankJob(); openPiece = 0; setStep('measure'); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
     else { b.dataset.arm = 1; b.textContent = 'Tap again to clear'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'New job'; }, 4000); return; }
   } else if (b.id === 'copyBtn') {
     const txt = summary(), box = $('copyBox');
@@ -1494,7 +1592,51 @@ $('photos').addEventListener('change', e => { photos = photos.concat(Array.from(
 $('custView').addEventListener('change', e => { customerView = e.target.checked; document.body.classList.toggle('cv', customerView); render(); });
 const ro = new ResizeObserver(() => { if (last && !last.error) draw(last.showers[S.active], S.showers[S.active]); });
 ro.observe($('fig'));
-if (!S.finish && S.example) S.finish = 'CH';
+// ---------- fraction keypad: whole inches + a fraction button, for every size box (phones only)
+const KP_OFF = 'agm-keypad-off';
+function useKeypad() { try { if (localStorage.getItem(KP_OFF)) return false; } catch (e) { /* none */ } return matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window; }
+let kpEl = null, kp16 = false;
+const EIGHTHS = ['1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8'], SIXTEENTHS = ['1/16', '3/16', '5/16', '7/16', '9/16', '11/16', '13/16', '15/16'];
+function kpParts(v) { const m = String(v || '').trim().match(/^(\d*)(?:[-\s]*(\d+\/\d+))?/); return { whole: m ? m[1] : '', frac: m && m[2] ? m[2] : '' }; }
+function kpSet(v) { kpEl.value = v; kpEl.dispatchEvent(new Event('input', { bubbles: true })); $('kpVal').textContent = v || '0'; }
+function kpDraw() {
+  $('kpFr').innerHTML = (kp16 ? SIXTEENTHS : EIGHTHS.concat([''])).map(f => f ? `<button type="button" data-k="f:${f}">${f}</button>` : '<span></span>').join('');
+  for (const b of document.querySelectorAll('#kp [data-k="16"]')) b.classList.toggle('on', kp16);
+  const k = kpEl ? (kpEl.dataset.s || (kpEl.dataset.p || '').split('.')[1]) : '';
+  const i = kpEl && kpEl.dataset.p ? kpEl.dataset.p.split('.')[0] : null;
+  let ctx = '';
+  if (k === 'ool') { const cur = S.showers[S.active].pieces[+i].oolLow; ctx = ['left', 'right'].map(sd => `<button type="button" data-k="low:${sd}" class="${cur === sd ? 'on' : ''}">Low ${sd}</button>`).join(''); }
+  if (k === 'leftLean' || k === 'rightLean') { const cur = S.showers[S.active][k + 'Dir']; ctx = ['out', 'in'].map(d => `<button type="button" data-k="lean:${d}" class="${cur === d ? 'on' : ''}">Top leans ${d}</button>`).join(''); }
+  $('kpCtx').innerHTML = ctx;
+}
+function kpOpen(el) {
+  kpEl = el; kp16 = false; const lab = el.closest('label'); $('kpLabel').textContent = lab ? lab.firstChild.textContent.trim() : '';
+  $('kpVal').textContent = el.value || '0'; kpDraw(); $('kp').hidden = false; document.body.classList.add('kpopen');
+  setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+}
+function kpClose() { $('kp').hidden = true; document.body.classList.remove('kpopen'); if (kpEl) kpEl.blur(); kpEl = null; }
+document.addEventListener('focusin', e => { const el = e.target; if (el.matches && el.matches('input[data-dim]') && el.getAttribute('inputmode') === 'none') kpOpen(el); });
+document.addEventListener('pointerdown', e => { if (!$('kp').hidden && !e.target.closest('#kp') && !e.target.closest('input[data-dim]')) kpClose(); });
+$('kp').addEventListener('pointerdown', e => e.preventDefault());   // keep the field focused
+$('kp').addEventListener('click', e => {
+  const b = e.target.closest('[data-k]'); if (!b || !kpEl) return;
+  const k = b.dataset.k, p = kpParts(kpEl.value), join = (w, f) => w && f ? w + '-' + f : (w || f);
+  if (/^\d$/.test(k)) kpSet(join(p.whole + k, p.frac));
+  else if (k.startsWith('f:')) kpSet(join(p.whole, p.frac === k.slice(2) ? '' : k.slice(2)));
+  else if (k === 'bs') kpSet(p.frac ? p.whole : p.whole.slice(0, -1));
+  else if (k === 'clr') kpSet('');
+  else if (k === '16') { kp16 = !kp16; kpDraw(); }
+  else if (k.startsWith('low:')) { const i = +kpEl.dataset.p.split('.')[0]; S.showers[S.active].pieces[i].oolLow = k.slice(4); const sel = $('p' + i + '_oolLow'); if (sel) sel.value = k.slice(4); save(); render(); kpDraw(); }
+  else if (k.startsWith('lean:')) { const key = kpEl.dataset.s + 'Dir'; S.showers[S.active][key] = k.slice(5); const sel = $('s_' + key); if (sel) sel.value = k.slice(5); save(); render(); kpDraw(); }
+  else if (k === 'abc') { const el = kpEl; kpClose(); el.setAttribute('inputmode', 'text'); el.focus(); }
+  else if (k === 'done') kpClose();
+  else if (k === 'next') {
+    const all = [...document.querySelectorAll('input[data-dim]')].filter(x => x.offsetParent), j = all.indexOf(kpEl);
+    if (j >= 0 && all[j + 1]) all[j + 1].focus(); else kpClose();
+  }
+});
+setStep('measure');
+$('jobBox').open = !(S.name || S.job || S.address);
 setJob(); renderTabs(); renderShower(); render();
 }
 </script>
