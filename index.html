@@ -472,20 +472,23 @@ function layoutFor(job) {
 // fixed panel = the rest of the opening less panelLess wide, 1/16 short like every panel.
 // holes: per door / per panel and the Trulite hole tier they bill at.
 var SLIDERS = {
-  // Trulite builder fab (test design, 12/6/26): kit and roller holes at their own tier, plus $16 a sliding door
-  // (fab.<t>.slider_door, every series); a clamped fixed panel gets clamp notches, a channel panel nothing.
-  napa:       { name: 'Napa bypass (2 doors)', kit: 'NAPA180', doors: 2, add: 15 / 16, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 0, confirmed: true },
-  clearwater: { name: 'Clearwater slider', kit: 'CW78', doors: 1, add: 1.875, hLess: 3 / 8, panelLess: 1 / 16, doorSmall: 4, doorBig: 0, panelClamps: 0, handle: 'LH12' },
-  crescent:   { name: 'Crescent slider', kit: 'CRE78', doors: 1, add: 1.875, hLess: 3 / 8, panelLess: 1 / 16, doorSmall: 4, doorBig: 0, panelClamps: 0, handle: 'LH12' },
-  serenity:   { name: 'Serenity slider', kit: 'SER78', doors: 1, add: -5 / 16, hLess: 3 / 8, panelLess: 3 / 16, doorSmall: 4, doorBig: 1, panelClamps: 4 },
-  denali:     { name: 'Denali slider', kit: 'DEN180', doors: 1, add: -5 / 16, hLess: 3 / 8, panelLess: 3 / 16, doorSmall: 4, doorBig: 1, panelClamps: 2, panelClamp: 'CSU4' },
-  pacifica:   { name: 'Pacifica slider', kit: 'PSK84', doors: 1, add: 1.8125, hLess: 2.875, panelLess: 1 / 16, doorSmall: 2, doorBig: 0, panelClamps: 0, handle: 'PHR8X8', confirmed: true },
-  hydroslide: { name: 'Hydroslide slider', kit: 'PSK84', doors: 1, add: 1.8125, hLess: 2.875, panelLess: 1 / 16, doorSmall: 2, doorBig: 0, panelClamps: 0, handle: 'PHR8X8' }
+  // Door glass = the door opening + the overlap onto the fixed panel (always: Colby 12/6/26, Core Rules);
+  // fixed panel = opening - door opening - 1/16. Trulite's fresh designs leave the overlap out: don't copy them.
+  // Fab (Trulite builder, test design 12/6/26): kit/roller holes at their size tier + $16 a sliding door
+  // (fab.<t>.slider_door). panelHoles: kit holes in the fixed panel; panelClamps when it's clamped.
+  napa:       { name: 'Napa bypass (2 doors)', kit: 'NAPA180', doors: 2, add: 15 / 16, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 0, panelHoles: 0, confirmed: true },
+  clearwater: { name: 'Clearwater slider', kit: 'CW78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 2, panelHoles: 2, stabilizer: true, handle: 'LH12', confirmed: true },
+  crescent:   { name: 'Crescent slider', kit: 'CRE78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 2, panelHoles: 2, stabilizer: true, handle: 'LH12', confirmed: true },
+  serenity:   { name: 'Serenity slider', kit: 'SER78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 1, panelClamps: 4, panelHoles: 0 },
+  denali:     { name: 'Denali slider', kit: 'DEN180', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 1, panelClamps: 2, panelHoles: 0, panelClamp: 'CSU4' },
+  pacifica:   { name: 'Pacifica slider', kit: 'PSK84', doors: 1, add: 1.8125, hLess: 2.875, doorSmall: 2, doorBig: 0, panelClamps: 0, panelHoles: 2, handle: 'PHR8X8', confirmed: true },
+  hydroslide: { name: 'Hydroslide slider', kit: 'PSK84', doors: 1, add: 1.8125, hLess: 2.875, doorSmall: 2, doorBig: 0, panelClamps: 0, panelHoles: 2, handle: 'PHR8X8' }
 };
 
 // Replaces the layout's pieces with the slider's glass: Napa = 2 doors splitting the opening; the others =
 // door + fixed panel in the order laid out (door first unless a panel comes first). Widths are glass sizes.
 function sliderLayout(L, SL, W) {
+  var R16 = 1 / 16;   // fixed panel's clamp / channel clearance at the wall
   var given = (L.pieces || []).filter(function (p) { return p.type === 'door' && p.width !== undefined && p.width !== '' && p.width !== null; })[0];
   var doorIn = given ? parseInches(given.width) : 28;
   var panelFirst = L.pieces && L.pieces.length && L.pieces[0].type !== 'door';
@@ -494,10 +497,11 @@ function sliderLayout(L, SL, W) {
   if (SL.doors === 2) out = [{ type: 'door', slider: true, width: W / 2 + SL.add }, { type: 'door', slider: true, width: W / 2 + SL.add }];
   else {
     var d = { type: 'door', slider: true, width: doorIn + SL.add };
-    var pnl = { type: 'panel', slider: true, width: W - doorIn - SL.panelLess, clamps: SL.panelClamps };
+    var channel = L.sliderMount === 'channel';
+    var pnl = { type: 'panel', slider: true, width: W - doorIn - R16, clamps: channel ? 0 : SL.panelClamps, channel: channel };
     out = panelFirst ? [pnl, d] : [d, pnl];
   }
-  (L.pieces || []).forEach(function (p, i) { if (out[i]) ['ool', 'heights', 'curbSlope', 'wallSlope', 'corners', 'thick'].forEach(function (k) { if (p[k] !== undefined) out[i][k] = p[k]; }); });
+  (L.pieces || []).forEach(function (p, i) { if (out[i]) ['ool', 'heights', 'curbSlope', 'wallSlope', 'corners', 'thick', 'hingeSide'].forEach(function (k) { if (p[k] !== undefined) out[i][k] = p[k]; }); });
   return Object.assign({}, L, { pieces: out.map(lean) });
 }
 
@@ -623,9 +627,16 @@ function priceShower(job, rates, priceList, variance) {
   [all[0], all[all.length - 1]].forEach(function (p) { if (p.ret && !isGap(p) && !isDoor(p)) p.wallAdj = -JG; });
   // Leans at the two walls add to the end pieces (top of wall out: wider at the top).
   var leftLean = inch(L.leftLean), rightLean = inch(L.rightLean);
-  all[0].lean = leftLean;
-  all[all.length - 1].lean = (all.length === 1 ? leftLean : 0) + rightLean;
-  if (all.length === 1) all[0].lean = leftLean + rightLean;
+  // Widths are measured at the bottom (Colby, 12/6/26): a wall leaning OUT at the top adds its lean, leaning in adds nothing.
+  // A hinged door only grows for the wall it hinges on (Core Rules); a panel or a sliding door for each wall it meets.
+  all.forEach(function (p) { p.leanL = 0; p.leanR = 0; });
+  all[0].leanL = leftLean;
+  all[all.length - 1].leanR = rightLean;
+  all.forEach(function (p) {
+    p.lean = p.leanL + p.leanR;
+    var hinged = isDoor(p) && !p.slider;
+    p.leanW = hinged ? Math.max(0, p.hingeSide === 'right' ? p.leanR : p.leanL) : Math.max(0, p.leanL) + Math.max(0, p.leanR);
+  });
   // ---------- block sizes
   var counts = {};
   var NAMES = { door: 'Door', panel: 'Panel', notch: 'Notch panel', step: 'Step panel', gap: 'Gap' };
@@ -640,12 +651,12 @@ function priceShower(job, rates, priceList, variance) {
     var name = counts[o.base] > 1 ? o.base + ' ' + (all.filter(function (q) { return q.type === p.type && !!q.ret === !!p.ret && q.index <= p.index; }).length) : o.base;
     // Trulite cuts a door 7/16 short for the sweep and every other piece 1/16 short (its top/bottom clearance):
     // an 80-1/16 panel is cut 80 and billed 80, not 82 (real TruShowers designs, 12/6/26).
-    var h = pieceHeight(p) + ool - (isDoor(p) ? (p.slider ? SL.hLess : R('size.sweep')) : isGap(p) ? 0 : JGH);
-    var edges = (lean !== 0) + (ool !== 0) + slopes(p);
+    var h = pieceHeight(p) + ool - (isDoor(p) ? (p.slider ? SL.hLess : R('size.sweep')) : isGap(p) ? 0 : p.channel ? 3 / 16 : JGH);   // a u-channel panel: 3/16 (Core Rules)
+    var edges = ((p.leanL || 0) !== 0) + ((p.leanR || 0) !== 0) + (ool !== 0) + slopes(p);
     var out = {
       name: name, kind: p.type, ret: p.ret || 0, hingeSide: p.hingeSide, index: p.index, slider: !!p.slider,
       // a notch panel's measured width is at the curb; the glass runs the notch depth further above it
-      raw: { w: p.wIn + (p.type === 'notch' && p.filled ? inch(p.notch && p.notch.depth) : 0) + Math.max(0, lean) + cornerAdj, h: isGap(p) ? 0 : h },
+      raw: { w: p.wIn + (p.type === 'notch' && p.filled ? inch(p.notch && p.notch.depth) : 0) + (p.leanW || 0) + cornerAdj, h: isGap(p) ? 0 : h },
       measH: isGap(p) ? 0 : h - ool,   // the measured height, before the curb allowance: clamp counts go by this
       shaped: !isGap(p) && edges > 0, leanEdges: isGap(p) ? 0 : edges, mitreL: !!p.mitreL, mitreR: !!p.mitreR, cbuR: !!p.cbuR,
       corners: { clip: Number(p.corners && p.corners.clip) || 0, radius: Number(p.corners && p.corners.radius) || 0 },
@@ -727,7 +738,11 @@ function priceShower(job, rates, priceList, variance) {
         fabLine(p.name, 'Hole < 1" (rollers' + (hh ? ' + handle' : '') + ')', SL.doorSmall + hh, F('hole_lt1'));
         fabLine(p.name, 'Hole 1"-2-15/16" (finger pull)', SL.doorBig, F('hole_1_3'));
         fabLine(p.name, 'Sliding door fab (Trulite)', 1, F('slider_door'));
-      } else fabLine(p.name, 'Clamp notch', p.clamps, F('clamp_notch'));
+      } else {
+        var extraHole = SL.stabilizer && p.raw.w > 36.25 ? 1 : 0;   // a fixed panel over 36-1/4 wide: 3rd hole + CWSF1 bracket
+        fabLine(p.name, 'Hole < 1" (kit' + (extraHole ? ' + stabilizer' : '') + ')', SL.panelHoles + extraHole, F('hole_lt1'));
+        fabLine(p.name, 'Clamp notch', p.clamps, F('clamp_notch'));
+      }
     } else if (p.kind === 'door') {
       fabLine(p.name, 'Hinge notch', 2, F('hinge_notch'));
       fabLine(p.name, 'Hole < 1" (handle)', 2, F('hole_lt1'));
@@ -760,7 +775,9 @@ function priceShower(job, rates, priceList, variance) {
   var bom = SL ? [
     { part: SL.kit, qty: 1, label: SL.name + ' kit' },
     { part: job.handle || SL.handle, qty: (job.handle || SL.handle) ? 1 : 0, label: 'Handle' },
-    { part: SL.panelClamp || clamp, qty: SL.doors === 2 ? 0 : SL.panelClamps, label: 'Clamp' }
+    { part: SL.panelClamp || clamp, qty: clampsTotal, label: 'Clamp' },
+    { part: 'SUCD38', qty: L.sliderMount === 'channel' && SL.doors === 1 ? 1 : 0, label: 'U-channel (fixed panel)' },
+    { part: 'CWSF1', qty: SL.stabilizer && pieces.some(function (p) { return p.slider && p.kind !== 'door' && p.raw.w > 36.25; }) ? 1 : 0, label: 'Fixed panel stabilizer bracket' }
   ] : [
     { part: hinge, qty: 2 * wallHingeDoors, label: 'Hinge' },
     { part: 'CLN180', qty: 2 * g2gHinges.filter(function (x) { return x.angle === 180; }).length, label: 'Glass-to-glass hinge 180°' },
@@ -1095,7 +1112,7 @@ const blankish = v => v === '' || v === undefined || v === null;
 function toEngine(s) {
   const o = { label: s.label, option: s.option || undefined, opening: { width: dimN(s.width), height: dimN(s.height) },
     layout: {
-      leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', supportBar: !!s.supportBar, slider: s.slider || undefined,
+      leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', supportBar: !!s.supportBar, slider: s.slider || undefined, sliderMount: s.sliderMount || 'clamps',
       pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : dimN(p.width), hingeSide: p.hingeSide,
         notch: p.type === 'notch' ? { height: dimN(p.notchH), depth: dimN(p.notchD) } : undefined,
         height: p.type === 'step' ? dimN(p.height) : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: dimN(p.ool), oolLow: p.oolLow || 'left',
@@ -1188,6 +1205,7 @@ function renderShower() {
       ${field('width', 'Width at the curb', 'data-dim placeholder="57-13/16"')}
       ${field('height', 'Height', 'data-dim placeholder="80"')}
       <label class="f">Door type<select id="s_slider" data-s="slider"><option value="">Hinged (frameless)</option><option value="napa">Napa bypass, 2 sliding doors</option><option value="clearwater">Clearwater slider + panel</option><option value="crescent">Crescent slider + panel</option><option value="serenity">Serenity slider + panel</option><option value="denali">Denali slider + panel</option><option value="pacifica">Pacifica slider + panel</option><option value="hydroslide">Hydroslide slider + panel</option></select></label>
+      ${s.slider && s.slider !== 'napa' ? `<label class="f">Fixed panel held by<select id="s_sliderMount" data-s="sliderMount"><option value="clamps">clamps</option><option value="channel">u-channel</option></select></label>` : ''}
       ${s.pieces.some(p => +p.ret) ? `<label class="f">At the corner, measured to<select id="s_measuredTo" data-s="measuredTo"><option value="center">glass centerline (standard)</option><option value="inside">inside face of glass</option><option value="outside">outside face of glass</option></select></label>` : ''}
     </div>
     <h3>Walls</h3>
@@ -1388,6 +1406,7 @@ document.addEventListener('input', e => {
     const lk = { leftLean: 'leftLeanDir', rightLean: 'rightLeanDir' }[t.dataset.s];
     if (lk) { const d = readDim(t.value); if (d && d.lean && s[lk] !== d.lean) { s[lk] = d.lean; const sel = $('s_' + lk); if (sel) sel.value = d.lean; } }
     if (t.dataset.s === 'label' || t.dataset.s === 'option') renderTabs();
+    if (t.dataset.s === 'slider') { save(); renderShower(); }
     checkDims();
   } else return;
   save(); render();
