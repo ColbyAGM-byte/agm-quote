@@ -173,7 +173,7 @@ body.cv .cost{display:none}
     <div class="grid" style="margin-top:12px">
       <label class="f">Finish<select id="j_finish" data-j="finish"></select></label>
       <label class="f">Glass<select id="j_glass" data-j="glass"></select></label>
-      <label class="f">Hinges<select id="j_hinge" data-j="hinge"><option value="CLNF1">Standard wall mount (CLNF1)</option><option value="CLN02">Offset (CLN02)</option><option value="PASF1">Heavy duty (PASF1)</option></select></label>
+      <label class="f">Hinges<select id="j_hinge" data-j="hinge"><option value="CLNF1">Standard wall mount (CLNF1)</option><option value="CLN02">Offset (CLN02)</option><option value="PASF1">Heavy duty (PASF1)</option><option value="PAT01">Pivot (Patriot PAT01)</option></select></label>
       <label class="f">Clamps<select id="j_clamp" data-j="clamp"><option value="CBU4">Standard (CBU4)</option><option value="CBU6">Offset leg (CBU6)</option></select></label>
     </div>
     <div class="grid" style="margin-top:12px"><label class="f">Measure photos<input id="photos" type="file" accept="image/*" multiple></label></div>
@@ -519,6 +519,10 @@ function priceShower(job, rates, priceList, variance) {
   if (!finish) red('No finish picked');
   if (job.customerType !== 'contractor' && job.customerType !== 'homeowner') red('Homeowner or contractor not chosen');
   var hinge = job.hinge || R('default.hinge');
+  if (/^pivot$/i.test(hinge)) hinge = 'PAT01';
+  // Patriot pivots (Trulite package 634/635/631): each pivot is a corner cut-out on the door, billed at the corner notch rate
+  // (test job 184671, 12/6/26: two pivots cost $5.00 more pre-surcharge than two hinge notches, $15.00 each).
+  var pivot = hinge === 'PAT01' || hinge === 'PAT90';
   var clamp = job.clamp || R('default.clamp');
   var handle = job.handle || R('default.handle');
   var round = function (x) { return roundUpTo(x, R('size.round_to')); };
@@ -652,6 +656,9 @@ function priceShower(job, rates, priceList, variance) {
     // Trulite cuts a door 7/16 short for the sweep and every other piece 1/16 short (its top/bottom clearance):
     // an 80-1/16 panel is cut 80 and billed 80, not 82 (real TruShowers designs, 12/6/26).
     var h = pieceHeight(p) + ool - (isDoor(p) ? (p.slider ? SL.hLess : R('size.sweep')) : isGap(p) ? 0 : p.channel ? 3 / 16 : JGH);   // a u-channel panel: 3/16 (Core Rules)
+    // Header across the top (Core Rules, matches Trulite on Giguere, Mowen, Bay Tree, Hudson): doors lose 1-3/8 more
+    // (header + top pivot / clearance), every other piece 7/8. Door 82 -> 80-3/16, panel 82 -> 81-1/16.
+    if (L.header && !isGap(p) && !p.slider) h -= isDoor(p) ? R('size.pivot_door_top') : R('size.header_top');
     var edges = ((p.leanL || 0) !== 0) + ((p.leanR || 0) !== 0) + (ool !== 0) + slopes(p);
     var out = {
       name: name, kind: p.type, ret: p.ret || 0, hingeSide: p.hingeSide, index: p.index, slider: !!p.slider,
@@ -744,7 +751,8 @@ function priceShower(job, rates, priceList, variance) {
         fabLine(p.name, 'Clamp notch', p.clamps, F('clamp_notch'));
       }
     } else if (p.kind === 'door') {
-      fabLine(p.name, 'Hinge notch', 2, F('hinge_notch'));
+      if (pivot) fabLine(p.name, 'Pivot cut-out (corner notch)', 2, F('corner_notch'));
+      else fabLine(p.name, 'Hinge notch', 2, F('hinge_notch'));
       fabLine(p.name, 'Hole < 1" (handle)', 2, F('hole_lt1'));
     } else {
       fabLine(p.name, 'Clamp notch', p.clamps, F('clamp_notch'));
@@ -779,7 +787,10 @@ function priceShower(job, rates, priceList, variance) {
     { part: 'SUCD38', qty: L.sliderMount === 'channel' && SL.doors === 1 ? 1 : 0, label: 'U-channel (fixed panel)' },
     { part: 'CWSF1', qty: SL.stabilizer && pieces.some(function (p) { return p.slider && p.kind !== 'door' && p.raw.w > 36.25; }) ? 1 : 0, label: 'Fixed panel stabilizer bracket' }
   ] : [
-    { part: hinge, qty: 2 * wallHingeDoors, label: 'Hinge' },
+    // Pivots: under a header, PAT01 top and bottom plus an HAB1 adapter block for the top one; with no header, PAT90 wall-mount top + PAT01 bottom.
+    { part: pivot ? 'PAT01' : hinge, qty: (pivot ? (L.header ? 2 : 1) : 2) * wallHingeDoors, label: pivot ? 'Pivot hinge' : 'Hinge' },
+    { part: 'PAT90', qty: pivot && !L.header ? wallHingeDoors : 0, label: 'Pivot hinge, top wall mount' },
+    { part: 'HAB1', qty: pivot && L.header ? wallHingeDoors : 0, label: 'Pivot adapter block (header)' },
     { part: 'CLN180', qty: 2 * g2gHinges.filter(function (x) { return x.angle === 180; }).length, label: 'Glass-to-glass hinge 180°' },
     { part: 'CLN90', qty: 2 * g2gHinges.filter(function (x) { return x.angle === 90; }).length, label: 'Glass-to-glass hinge 90°' },
     { part: 'CLN135', qty: 2 * g2gHinges.filter(function (x) { return x.angle === 135; }).length, label: 'Glass-to-glass hinge 135°' },
@@ -792,6 +803,8 @@ function priceShower(job, rates, priceList, variance) {
   if (!SL) bom.push({ part: 'CJSH38', qty: doors.length, label: 'Gasket (installer note)' }, { part: 'CBW38', qty: doors.length, label: 'Gasket (installer note)' });
   // Support bar: priced only when the paperwork says one is needed (Trulite adds one to save a glass-to-glass hinge, but it isn't installed).
   if (L.supportBar) bom.push({ part: 'SBK1W', qty: 1, label: 'Support bar (noted)' });
+  // Header: one 95" PHK95 kit per 95" of opening.
+  if (L.header && !SL) bom.push({ part: 'PHK95', qty: Math.max(1, Math.ceil(W / 95)), label: 'Header' });
   var merged = {};
   bom = bom.filter(function (b) { return b.qty > 0; }).filter(function (b) {
     if (merged[b.part]) { merged[b.part].qty += b.qty; return false; }
@@ -800,7 +813,7 @@ function priceShower(job, rates, priceList, variance) {
   var hwList = 0;
   bom.forEach(function (b) {
     var p = priceList.price(b.part, finish);
-    if (!p.ok) { if (finish) red(p.reason); b.cost = 0; } else { b.cost = p.cost; }   // no finish yet: one flag for that, not one per part
+    if (!p.ok) { if (finish && !(priceList.trulite && priceList.trulite(b.part, finish))) red(p.reason); b.cost = 0; } else { b.cost = p.cost; }   // a part only Trulite prices (HAB1) is fine   // no finish yet: one flag for that, not one per part
     b.amount = money(b.qty * b.cost);
     hwList += b.amount;
   });
@@ -843,6 +856,7 @@ function priceShower(job, rates, priceList, variance) {
     else labor.push({ label: 'Base labor, door + panel', amount: R('labor.door_panel') });
     var extra = SL ? 0 : Math.max(0, doors.length + panelsAll.length - 2);
     if (extra) labor.push({ label: 'Added panel' + (extra > 1 ? ' x' + extra : '') + (pieces.some(function (p) { return p.ret; }) ? ' (incl. return)' : ''), amount: extra * R('labor.added_panel') });
+    if (L.header && !SL) labor.push({ label: 'Header', amount: R('labor.header') });
     var notches = pieces.filter(function (p) { return p.notch; }).length;
     if (notches) labor.push({ label: 'Notched panel' + (notches > 1 ? ' x' + notches : ''), amount: notches * R('labor.notched_panel') });
   }
@@ -1112,7 +1126,7 @@ const blankish = v => v === '' || v === undefined || v === null;
 function toEngine(s) {
   const o = { label: s.label, option: s.option || undefined, opening: { width: dimN(s.width), height: dimN(s.height) },
     layout: {
-      leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', supportBar: !!s.supportBar, slider: s.slider || undefined, sliderMount: s.sliderMount || 'clamps',
+      leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', supportBar: !!s.supportBar, header: !!s.header, slider: s.slider || undefined, sliderMount: s.sliderMount || 'clamps',
       pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : dimN(p.width), hingeSide: p.hingeSide,
         notch: p.type === 'notch' ? { height: dimN(p.notchH), depth: dimN(p.notchD) } : undefined,
         height: p.type === 'step' ? dimN(p.height) : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: dimN(p.ool), oolLow: p.oolLow || 'left',
@@ -1230,6 +1244,7 @@ function renderShower() {
     <label class="chk"><input type="checkbox" id="s_elevator" data-s="elevator"> Elevator</label>
     <label class="chk"><input type="checkbox" id="s_travel" data-s="travel"> Travel (far Conway, Aynor, Loris, NC)</label>
     <label class="chk"><input type="checkbox" id="s_removeDispose" data-s="removeDispose"> Remove &amp; dispose existing shower</label>
+    <label class="chk"><input type="checkbox" id="s_header" data-s="header"> Header across the top (adds PHK95, $90 labor; glass shorter under it)</label>
     <label class="chk"><input type="checkbox" id="s_supportBar" data-s="supportBar"> Support bar needed (only when noted on the paperwork)</label>
     <details ${s.labor !== '' && s.labor != null ? 'open' : ''}><summary>Change the labor</summary>
       <div class="grid">${field('labor', 'Labor $ (blank = standard)', 'inputmode="numeric" placeholder="standard"')}</div></details>
