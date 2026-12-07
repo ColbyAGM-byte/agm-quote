@@ -37,6 +37,9 @@ input,select,button{font:inherit;font-size:16px;color:inherit}
 .hrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
 .hbtn{min-height:44px;padding:8px 14px;border:1px solid #fff;border-radius:8px;background:transparent;color:#fff;cursor:pointer;font-weight:600}
 .hbtn[data-arm]{background:#fff;color:#0f6fa6}
+.rmenu{position:relative}.rmenu>summary{list-style:none;display:inline-flex;align-items:center}.rmenu>summary::-webkit-details-marker{display:none}
+.rpanel{position:fixed;left:50%;transform:translateX(-50%);top:136px;z-index:50;width:min(94vw,520px);max-height:70vh;overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.rpanel h4{margin:12px 0 4px;font-size:14px}.rpanel .rr{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}.rpanel .rr b{white-space:nowrap}.rpanel .prov{color:var(--red);font-size:12px}
 .tgl{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;min-height:44px}
 .tgl input{width:20px;height:20px;accent-color:#fff}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 110px;max-width:1240px;margin:0 auto}
@@ -44,9 +47,9 @@ input,select,button{font:inherit;font-size:16px;color:inherit}
 @media(min-width:960px){.wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:16px}.steps button[data-step=price]{display:none}}
 /* one step at a time on a phone: Measure, Extras, Price */
 @media(max-width:959px){body:not([data-step=price]) .res{display:none}body[data-step=price] #showerForm{display:none}}
-body:not([data-step=measure]) #fig,body:not([data-step=measure]) #figHint{display:none}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:4px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-@media(min-width:960px){.steps{grid-template-columns:repeat(2,1fr)}}
+body:not([data-step=measure]):not([data-step=outages]) #fig,body:not([data-step=measure]):not([data-step=outages]) #figHint{display:none}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:4px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+@media(min-width:960px){.steps{grid-template-columns:repeat(3,1fr)}}
 .steps button{min-height:48px;border:0;border-right:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;padding:0 4px}
 .steps button:last-child{border-right:0}
 .steps button.on{background:var(--blue);color:#fff}
@@ -106,7 +109,10 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 
 <header class="top">
   <div><h1>AGM Shower Quote</h1><small id="ratesLine"></small></div>
-  <div class="hrow"><label class="tgl"><input type="checkbox" id="custView"> Customer view</label><button class="hbtn" id="undoBtn" type="button" disabled>Undo</button><button class="hbtn" id="newJob" type="button">New job</button></div>
+  <div class="hrow"><label class="tgl"><input type="checkbox" id="custView"> Customer view</label><details class="rmenu" id="ratesMenu"><summary class="hbtn">Rates ▾</summary><div class="rpanel">
+    <p class="note" id="rmSource"></p>
+    <div class="row" style="gap:8px;margin:6px 0 10px"><input id="rmFind" type="search" placeholder="Find a rate (e.g. hinge, 1/2, labor)" autocomplete="off" style="flex:1"><button class="btn sm" type="button" id="rmReload">Reload from Sheets</button></div>
+    <div id="rmList"></div></div></details><button class="hbtn" id="undoBtn" type="button" disabled>Undo</button><button class="hbtn" id="newJob" type="button">New job</button></div>
 </header>
 
 <main class="wrap">
@@ -172,6 +178,7 @@ body.cv .cost{display:none}
     <div class="seg" data-seg="customerType"><button type="button" data-v="contractor">Contractor</button><button type="button" data-v="homeowner">Homeowner</button></div>
     <div class="grid" style="margin-top:12px">
       <label class="f">Finish<select id="j_finish" data-j="finish"></select></label>
+      <label class="f">Glass thickness<select id="j_thick" data-j="thick"><option value="3/8">3/8" (standard)</option><option value="1/2">1/2"</option></select></label>
       <label class="f">Glass<select id="j_glass" data-j="glass"></select></label>
       <label class="f">Hinges<select id="j_hinge" data-j="hinge"><option value="CLNF1">Standard wall mount (CLNF1)</option><option value="CLN02">Offset (CLN02)</option><option value="PASF1">Heavy duty (PASF1)</option><option value="PAT01">Pivot (Patriot PAT01)</option></select></label>
       <label class="f">Clamps<select id="j_clamp" data-j="clamp"><option value="CBU4">Standard (CBU4)</option><option value="CBU6">Offset leg (CBU6)</option></select></label>
@@ -186,9 +193,10 @@ body.cv .cost{display:none}
     <h2>Showers</h2>
     <div class="tabs" id="tabs"></div>
     <div class="steps" id="steps" role="tablist">
-      <button type="button" data-step="measure"><span class="n">1</span>Measure</button>
-      <button type="button" data-step="extras"><span class="n">2</span>Extras</button>
-      <button type="button" data-step="price"><span class="n">3</span>Price<span class="badge" id="stepBadge" hidden></span></button>
+      <button type="button" data-step="measure"><span class="n">1</span>Sizes</button>
+      <button type="button" data-step="outages"><span class="n">2</span>Outages</button>
+      <button type="button" data-step="extras"><span class="n">3</span>Extras</button>
+      <button type="button" data-step="price"><span class="n">4</span>Price<span class="badge" id="stepBadge" hidden></span></button>
     </div>
     <div class="fig" id="fig"><svg id="drawing" role="img" aria-label="Glass pieces drawn to scale. Tap a piece to edit it."></svg></div>
     <p class="note" id="figHint">Tap a piece to edit it, or a wall to set its lean.</p>
@@ -476,13 +484,13 @@ var SLIDERS = {
   // fixed panel = opening - door opening - 1/16. Trulite's fresh designs leave the overlap out: don't copy them.
   // Fab (Trulite builder, test design 12/6/26): kit/roller holes at their size tier + $16 a sliding door
   // (fab.<t>.slider_door). panelHoles: kit holes in the fixed panel; panelClamps when it's clamped.
-  napa:       { name: 'Napa bypass (2 doors)', kit: 'NAPA180', doors: 2, add: 15 / 16, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 0, panelHoles: 0, confirmed: true },
-  clearwater: { name: 'Clearwater slider', kit: 'CW78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 2, panelHoles: 2, stabilizer: true, handle: 'LH12', confirmed: true },
-  crescent:   { name: 'Crescent slider', kit: 'CRE78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 2, panelHoles: 2, stabilizer: true, handle: 'LH12', confirmed: true },
-  serenity:   { name: 'Serenity slider', kit: 'SER78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 1, panelClamps: 4, panelHoles: 0, panelClamp: 'SCU4' },
-  denali:     { name: 'Denali slider', kit: 'DEN180', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 1, panelClamps: 2, panelHoles: 0, panelClamp: 'CSU4' },
-  pacifica:   { name: 'Pacifica slider', kit: 'PSK84', doors: 1, add: 1.8125, hLess: 2.875, doorSmall: 2, doorBig: 0, panelClamps: 0, panelHoles: 2, handle: 'PHR8X8', confirmed: true },
-  hydroslide: { name: 'Hydroslide slider', kit: 'HYDK84', kitFor: function (w) { return w <= 60 ? 'HYDK60' : 'HYDK84'; }, doors: 1, add: 1.8125, hLess: 2.875, doorSmall: 2, doorBig: 0, panelClamps: 0, panelHoles: 2, handle: 'PHR8X8' }
+  napa:       { name: 'NAPA bypass', kit: 'NAPA180', doors: 2, add: 15 / 16, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 0, panelHoles: 0, confirmed: true },
+  clearwater: { name: 'Clearwater single slider', kit: 'CW78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 2, panelHoles: 2, stabilizer: true, handle: 'LH12', confirmed: true },
+  crescent:   { name: 'Crescent single slider', kit: 'CRE78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 2, panelHoles: 2, stabilizer: true, handle: 'LH12', confirmed: true },
+  serenity:   { name: 'Serenity single slider', kit: 'SER78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 1, panelClamps: 4, panelHoles: 0 },
+  denali:     { name: 'Denali single slider', kit: 'DEN180', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 1, panelClamps: 2, panelHoles: 0 },
+  pacifica:   { name: 'Pacifica single slider', kit: 'PSK84', doors: 1, add: 1.8125, hLess: 2.875, doorSmall: 2, doorBig: 0, panelClamps: 0, panelHoles: 2, handle: 'PHR8X8', confirmed: true },
+  hydroslide: { name: 'Hydroslide single slider', kit: 'HYDK84', kitFor: function (w) { return w <= 60 ? 'HYDK60' : 'HYDK84'; }, doors: 1, add: 1.8125, hLess: 2.875, doorSmall: 2, doorBig: 0, panelClamps: 0, panelHoles: 2, handle: 'PHR8X8' }
 };
 
 // Replaces the layout's pieces with the slider's glass: Napa = 2 doors splitting the opening; the others =
@@ -666,7 +674,10 @@ function priceShower(job, rates, priceList, variance) {
       measH: isGap(p) ? 0 : h - ool,   // the measured height, before the curb allowance: clamp counts go by this
       shaped: !isGap(p) && edges > 0, leanEdges: isGap(p) ? 0 : edges, mitreL: !!p.mitreL, mitreR: !!p.mitreR, cbuR: !!p.cbuR,
       corners: { clip: Number(p.corners && p.corners.clip) || 0, radius: Number(p.corners && p.corners.radius) || 0 },
-      notch: p.type === 'notch' ? { height: inch(p.notch && p.notch.height), depth: inch(p.notch && p.notch.depth) } : null
+      notch: p.type === 'notch' ? { height: inch(p.notch && p.notch.height), depth: inch(p.notch && p.notch.depth) } : null,
+      // Notch outages (knee wall top out of level / face out of plumb): on the order drawing only. Trulite charges no Shape
+      // for them on their own (12 real designs, 12/6/26); a curb or wall lean on the same panel still does.
+      notchOut: p.type === 'notch' && p.notchOut ? p.notchOut : null
     };
     if (out.notch && !(out.notch.height > 0 && out.notch.depth > 0)) red(name + ': enter the notch height and depth');
     return out;
@@ -691,6 +702,7 @@ function priceShower(job, rates, priceList, variance) {
     var floorW = p.notch ? p.raw.w - p.notch.depth : p.raw.w;
     // Trulite's auto clamps on a notch panel: the curb leg and the wall edge above the notch, none on the notch itself (test job 12/6/26)
     var auto = walls * wallClamps(tall) + floorClamps(floorW);
+    p.wallSides = walls; p.autoFloor = floorClamps(floorW); p.clampsEntered = src.clamps !== undefined && src.clamps !== '' && src.clamps !== null;
     p.clamps = src.clamps !== undefined && src.clamps !== '' && src.clamps !== null ? Number(src.clamps) : (L.legacyClamps && L.legacyClamps[p.index] !== undefined ? L.legacyClamps[p.index] : auto);
     p.joints = (glassN(p.leftN) && p.leftN.kind !== 'door' ? 1 : 0) + (glassN(p.rightN) && p.rightN.kind !== 'door' ? 1 : 0);
   });
@@ -708,6 +720,13 @@ function priceShower(job, rates, priceList, variance) {
   var minSq = R('supplier.trulite.min_sqft');
   // A panel a door hinges off (glass-to-glass hinge) is always 1/2" glass (Colby, 10/28/26).
   pieces.forEach(function (p) { var want = all[pieces.indexOf(p)].thick; p.t = want ? want : p.hingePanel && p.kind !== 'door' ? '1/2' : t; });
+  // The panel a door hinges off: heavy-duty BFC90 clamps on the wall (2 per wall edge), standard clamps on the floor only
+  // (Colby 12/6/26; Trulite orders Saratoga 5 & 9, Hibiscus owners: BFC90 x2 + CBU4 on the floor).
+  pieces.forEach(function (p) {
+    if (!p.hingePanel || p.kind === 'door' || !p.wallSides) return;
+    p.bfc = 2 * p.wallSides;
+    if (!p.clampsEntered) p.clamps = p.bfc + p.autoFloor;
+  });
   if (pieces.some(function (p) { return p.t !== t; })) yellow('Door hinges off glass: that panel is priced in 1/2" glass. Trulite will want a support bar to save it; it is not priced unless noted.');
   pieces.forEach(function (p) {
     if (p.kind === 'gap') { p.w = round(p.raw.w); p.h = 0; p.sqft = 0; return; }
@@ -795,7 +814,8 @@ function priceShower(job, rates, priceList, variance) {
     { part: 'CLN90', qty: 2 * g2gHinges.filter(function (x) { return x.angle === 90; }).length, label: 'Glass-to-glass hinge 90°' },
     { part: 'CLN135', qty: 2 * g2gHinges.filter(function (x) { return x.angle === 135; }).length, label: 'Glass-to-glass hinge 135°' },
     { part: handle, qty: doors.length, label: 'Handle' },
-    { part: clamp, qty: clampsTotal, label: 'Clamp' }
+    { part: clamp, qty: clampsTotal - pieces.reduce(function (a, p) { return a + Math.min(p.bfc || 0, p.clamps || 0); }, 0), label: 'Clamp' },
+    { part: 'BFC90', qty: pieces.reduce(function (a, p) { return a + Math.min(p.bfc || 0, p.clamps || 0); }, 0), label: 'Heavy-duty wall clamp (panel a door hinges off)' }
   ];
   joints.filter(function (x) { return x.type === 'clamp'; }).forEach(function (x) {
     bom.push({ part: cornerClamp(x), qty: x.slip ? 1 : 2, label: x.slip ? x.angle + '° slip-fit clamp' : 'Glass-to-glass clamp ' + x.angle + '°' });
@@ -881,7 +901,7 @@ function priceShower(job, rates, priceList, variance) {
   return {
     version: SHOWER_ENGINE_VERSION,
     config: L.legacyConfig || pieces.map(function (p) { return (p.ret ? p.ret + '° return ' : '') + ({ door: 'door', panel: 'panel', notch: 'notch panel', step: 'step panel' })[p.kind]; }).join(' · '),
-    pieces: pieces.map(function (p) { return { name: p.name, kind: p.kind, ret: p.ret, hingeSide: p.hingeSide, notch: p.notch, t: p.t, corners: p.corners, mitre: p.mitreL || p.mitreR, raw: { w: money(p.raw.w), h: money(p.raw.h) }, block: p.w + ' x ' + p.h, w: p.w, h: p.h, sqft: p.sqft, shaped: p.shaped, clamps: p.clamps }; }),
+    pieces: pieces.map(function (p) { return { name: p.name, kind: p.kind, ret: p.ret, hingeSide: p.hingeSide, notch: p.notch, notchOut: p.notchOut, t: p.t, corners: p.corners, mitre: p.mitreL || p.mitreR, raw: { w: money(p.raw.w), h: money(p.raw.h) }, block: p.w + ' x ' + p.h, w: p.w, h: p.h, sqft: p.sqft, shaped: p.shaped, clamps: p.clamps }; }),
     glass: { thickness: t, type: gtype, sqft: money(sqft), rate: glassRate, amount: glass, mixed: pieces.some(function (p) { return p.t && p.t !== t; }) },
     fab: fab, fabTotal: fabTotal,
     glassFabCalc: glassFabCalc,
@@ -997,7 +1017,7 @@ function sheetNum(v) {
 function ratesFromSheets(t) {
   function body(rows, skip) { return (rows || []).slice(skip || 1).filter(function (r) { return r && r[0]; }); }
   function rateRows(rows) {
-    return body(rows).map(function (r) { return { key: r[0], value: sheetNum(r[3]), status: r[5] || 'Confirmed' }; });
+    return body(rows).map(function (r) { return { key: r[0], value: sheetNum(r[3]), status: r[5] || 'Confirmed', description: r[2] || '', unit: r[4] || '' }; });
   }
   var varianceHead = (t.variance || []).findIndex(function (r) { return r && r[0] === 'Supplier'; });
   return {
@@ -1047,8 +1067,10 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 <script>
 {
 let R = null, PL, VT, rateSource = AGM_RATES ? { kind: 'built-in', asOf: AGM_RATES.asOf, diffs: [] } : { kind: 'none', asOf: '', diffs: [] };
+let RATE_INFO = {};
 function applyRates(d) {
   const r = makeRates(d.common).merge(makeRates(d.shower));
+  RATE_INFO = {}; (d.common || []).concat(d.shower || []).forEach(x => { RATE_INFO[x.key] = { d: x.description || '', u: x.unit || '', st: x.status || '' }; });
   const pl = buildPriceList(d.fhc, d.trulite), vt = buildVarianceTable(d.jobs, d.legacy, r.get('hardware.variance_floor'));
   R = r; PL = pl; VT = vt;
 }
@@ -1064,7 +1086,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const usd = n => '$' + Math.round(n).toLocaleString('en-US');
 const usd2 = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const FINISHES = [['CH', 'Polished chrome'], ['BN', 'Brushed nickel'], ['MBL', 'Matte black'], ['SB', 'Satin brass'], ['BBRZ', 'Brushed bronze'], ['ORB', 'Oil rubbed bronze'], ['PN', 'Polished nickel'], ['BS', 'Brushed stainless']];
-const GLASS = R ? Object.keys(R.all()).filter(k => k.startsWith('glass.3/8.')).map(k => k.split('.')[2]) : ['clear', 'showerguard', 'starphire', 'rain', 'velour', 'grey'];
+const glassFor = t => R ? Object.keys(R.all()).filter(k => k.startsWith('glass.' + t + '.')).map(k => k.split('.')[2]).filter(g => g !== 'velour' || !Object.keys(R.all()).includes('glass.' + t + '.pavia')) : ['clear', 'starphire', 'rain', 'pavia', 'grey'];
+const GLASS = glassFor('3/8');
 
 function showRates() {
   const s = rateSource, when = s.kind === 'none' ? 'no rates yet' : s.kind === 'built-in' ? 'built-in rates of ' + s.asOf : (s.kind === 'live' ? 'live rates from Google Sheets' : 'Google Sheets rates saved ' + s.asOf);
@@ -1072,9 +1095,33 @@ function showRates() {
   $('ratesSum').textContent = s.diffs.length ? `Rates: ${s.diffs.length} change${s.diffs.length > 1 ? 's' : ''} in Sheets since ${baseLabel()}` : 'Rates: ' + when + (s.kind === 'live' ? ', no changes since ' + baseLabel() : '');
   $('ratesDiff').innerHTML = (s.note ? `<p>${esc(s.note)}</p>` : '') + s.diffs.slice(0, 40).map(d => `<div>${esc(d.what)}: ${esc(d.was)} → <b>${esc(d.now)}</b></div>`).join('');
   $('ratesBox').open = s.diffs.length > 0;
+  renderRatesMenu();
+}
+const RATE_GROUPS = [['glass.3/8.', 'Glass 3/8"'], ['glass.1/2.', 'Glass 1/2"'], ['glass.1/4.', 'Glass 1/4"'], ['fab.3/8.', 'Fabrication 3/8"'], ['fab.1/2.', 'Fabrication 1/2"'], ['fab.1/4.', 'Fabrication 1/4"'],
+  ['labor.', 'Labor'], ['markup.', 'Markups'], ['fee.', 'Fees'], ['tax.', 'Tax'], ['supplier.', 'Supplier'], ['size.', 'Sizing'], ['default.', 'Defaults'], ['', 'Other']];
+function renderRatesMenu() {
+  if (!$('rmList')) return;
+  const s = rateSource;
+  $('rmSource').textContent = (s.kind === 'none' ? 'No rates loaded yet.' : 'Using ' + (s.kind === 'built-in' ? 'built-in rates of ' + s.asOf : s.kind === 'live' ? 'live rates from Google Sheets (' + s.asOf + ')' : 'Google Sheets rates saved ' + s.asOf)) + (s.diffs.length ? ' · ' + s.diffs.length + ' changed since ' + baseLabel() : '') + (s.note ? ' · ' + s.note : '');
+  if (!R) { $('rmList').innerHTML = ''; return; }
+  const q = ($('rmFind').value || '').toLowerCase().trim(), all = R.all(), used = new Set();
+  const nice = k => (RATE_INFO[k] && RATE_INFO[k].d) || k.split('.').slice(1).join(' ').replace(/_/g, ' ');
+  const val = k => { const v = all[k], u = (RATE_INFO[k] && RATE_INFO[k].u) || ''; return typeof v === 'number' ? (u.startsWith('$') ? '$' + v.toFixed(2) + (u.length > 1 ? ' ' + u.slice(1).trim() : '') : v + (u ? ' ' + u : '')) : String(v); };
+  $('rmList').innerHTML = RATE_GROUPS.map(([pre, title]) => {
+    const keys = Object.keys(all).filter(k => !used.has(k) && k.startsWith(pre)).sort();
+    keys.forEach(k => used.add(k));
+    const rows = keys.filter(k => !q || (k + ' ' + nice(k)).toLowerCase().includes(q));
+    if (!rows.length) return '';
+    return `<h4>${esc(title)}</h4>` + rows.map(k => `<div class="rr"><span>${esc(nice(k))}${RATE_INFO[k] && RATE_INFO[k].st && RATE_INFO[k].st !== 'Confirmed' ? ' <span class="prov">' + esc(RATE_INFO[k].st) + '</span>' : ''}</span><b>${esc(val(k))}</b></div>`).join('');
+  }).join('') || '<p class="note">No rate matches.</p>';
 }
 $('j_finish').innerHTML = '<option value="">Pick a finish</option>' + FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
-$('j_glass').innerHTML = GLASS.map(g => `<option value="${g}">3/8" ${g === 'pavia' ? 'pavia (frosted)' : g}</option>`).join('');
+function fillGlass() {
+  const t = (S && S.thick) || '3/8', list = glassFor(t), el = $('j_glass');
+  el.innerHTML = list.map(g => `<option value="${g}">${g === 'pavia' ? 'pavia (frosted)' : g}</option>`).join('');
+  if (S && !list.includes(S.glass)) S.glass = 'clear';
+  el.value = (S && S.glass) || 'clear';
+}
 
 const P0 = (type, extra) => Object.assign({ type, ret: '0', width: '', hingeSide: 'left', notchH: '', notchD: '', height: '', clamps: '', ool: '', oolLow: 'left' }, extra || {});
 const blank = n => ({ label: 'Shower ' + n, option: '', pieces: [P0('door'), P0('panel')], width: '', height: '', measuredTo: 'center',
@@ -1145,6 +1192,7 @@ function toEngine(s) {
       leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', supportBar: !!s.supportBar, header: !!s.header, slider: s.slider || undefined, sliderMount: s.sliderMount || 'clamps',
       pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : dimN(p.width), hingeSide: p.hingeSide,
         notch: p.type === 'notch' ? { height: dimN(p.notchH), depth: dimN(p.notchD) } : undefined,
+        notchOut: p.type === 'notch' && (dimN(p.notchTop) || dimN(p.notchFace)) ? { top: dimN(p.notchTop), topLow: p.notchTopLow || 'left', face: dimN(p.notchFace), faceDir: p.notchFaceDir || 'out' } : undefined,
         height: p.type === 'step' ? dimN(p.height) : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: dimN(p.ool), oolLow: p.oolLow || 'left',
         junction: p.junction || 'square', cornerClamp: p.cornerClamp || 'sfc', corners: { clip: +p.clip || 0, radius: +p.radius || 0 } }))
     },
@@ -1156,14 +1204,14 @@ function toEngine(s) {
 function priceAll() {
   if (!R) return { error: backend && backend.missing ? 'No rates: this app is missing its key. Open the link from your "AGM Quote app link" email, then add it to your home screen again.' : 'Rates not loaded yet. Open the app once with signal.' };
   const job = { customer: { name: S.name, job: jobTitle() }, quoteNumber: S.quoteNumber, customerType: S.customerType, finish: S.finish,
-    glass: { thickness: '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp, showers: S.showers.map(toEngine) };
+    glass: { thickness: S.thick || '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp, showers: S.showers.map(toEngine) };
   let res;
   try { res = priceJob(job, R, PL, VT); } catch (e) { return { error: e.message }; }
   S.showers.forEach((s, i) => {
     const bad = [];
     const chk = (v, what) => { if (!blankish(v) && !okDim(v)) bad.push(what + ' "' + v + '"'); };
     chk(s.width, 'opening width'); chk(s.height, 'height'); chk(s.leftLean, 'left wall lean'); chk(s.rightLean, 'right wall lean');
-    s.pieces.forEach((p, j) => { const n = (j + 1) + ' · ' + pieceName(p); chk(p.width, n + ' width'); chk(p.ool, n + ' curb'); chk(p.notchH, n + ' notch height'); chk(p.notchD, n + ' notch depth'); chk(p.height, n + ' height'); });
+    s.pieces.forEach((p, j) => { const n = (j + 1) + ' · ' + pieceName(p); chk(p.width, n + ' width'); chk(p.ool, n + ' curb'); chk(p.notchH, n + ' notch height'); chk(p.notchD, n + ' notch depth'); chk(p.height, n + ' height'); chk(p.notchTop, n + ' knee wall top'); chk(p.notchFace, n + ' knee wall face'); });
     if (bad.length && res.showers[i]) res.showers[i].result.checks.unshift({ level: 'red', msg: "Can't read " + bad.join(', ') + '. Type a number like 57-13/16 or 1/4.' });
   });
   return res;
@@ -1200,11 +1248,8 @@ function pieceCard(p, i, n, auto) {
       <button type="button" class="btn sm" data-pa="right:${i}" aria-label="Move ${esc(pieceName(p))} right" ${i < n - 1 ? '' : 'disabled'}>▶</button></span></div>
       <div class="sum">${esc(pieceSummary(p, auto))}</div></div>`;
   const wLabel = isGap ? 'Gap width (opening)' : ret ? 'Return width' : isDoor ? 'Door width' : 'Width (blank = fills the rest)';
-  const more = isGap ? '' : `<details ${+p.clip || +p.radius ? 'open' : ''}><summary>More: corners${ret === 90 || ret === 135 ? ', corner joint' : ''}</summary><div class="grid">
-      ${ret === 90 && !isDoor ? `<label class="f">Corner joint<select id="p${i}_junction" data-p="${i}.junction"><option value="square">front panel overlaps (standard)</option><option value="mitre">mitred</option></select></label>` : ''}
-      ${ret === 135 && !isDoor ? `<label class="f">Corner clamp<select id="p${i}_cornerClamp" data-p="${i}.cornerClamp"><option value="sfc">SFC135 slip-fit (standard)</option><option value="cbu">CBU135 pair (2 holes each panel)</option></select></label>` : ''}
-      ${pf(i, 'clip', 'Clipped corners', 'inputmode="numeric" placeholder="0"')}${pf(i, 'radius', 'Radius corners', 'inputmode="numeric" placeholder="0"')}
-    </div><p class="note">One clipped or radius corner is a Shape charge; two corners, or a corner on a leaning or out-of-level piece, is one CNC/DXF cut.</p></details>`;
+  const cornerSel = (ret === 90 && !isDoor ? `<label class="f">Corner joint<select id="p${i}_junction" data-p="${i}.junction"><option value="square">front panel overlaps (standard)</option><option value="mitre">mitred</option></select></label>` : '')
+    + (ret === 135 && !isDoor ? `<label class="f">Corner clamp<select id="p${i}_cornerClamp" data-p="${i}.cornerClamp"><option value="sfc">SFC135 slip-fit (standard)</option><option value="cbu">CBU135 pair (2 holes each panel)</option></select></label>` : '');
   return `<div class="pc open"><div class="row"><b>${i + 1} · ${esc(pieceName(p))}</b><span class="pcb">
       <button type="button" class="btn sm" data-pa="left:${i}" aria-label="Move left" ${i ? '' : 'disabled'}>◀</button>
       <button type="button" class="btn sm" data-pa="right:${i}" aria-label="Move right" ${i < n - 1 ? '' : 'disabled'}>▶</button>
@@ -1216,10 +1261,22 @@ function pieceCard(p, i, n, auto) {
       ${pf(i, 'width', wLabel, `data-dim placeholder="${isDoor && !ret ? '28' : ''}"`)}
       ${p.type === 'notch' ? pf(i, 'notchH', 'Notch height (knee wall)', 'data-dim placeholder="36"') + pf(i, 'notchD', 'Notch depth', 'data-dim placeholder="4"') : ''}
       ${p.type === 'step' ? pf(i, 'height', 'Height (from its base)', 'data-dim placeholder="44"') : ''}
-      ${isGap ? '' : pf(i, 'ool', 'Curb out of level', 'data-dim placeholder="0"')}
-      ${isGap ? '' : `<label class="f">Curb is low on<select id="p${i}_oolLow" data-p="${i}.oolLow"><option value="left">left side</option><option value="right">right side</option></select></label>`}
+      ${cornerSel}
       ${isDoor || isGap ? '' : pf(i, 'clamps', `Clamps (auto ${auto !== undefined && auto !== null ? auto : '–'}; type a number to change)`, `inputmode="numeric" placeholder="auto${auto !== undefined && auto !== null ? ' ' + auto : ''}"`)}
-    </div>${more}</div>`;
+    </div></div>`;
+}
+// Outages screen: one card per glass piece (curb, notch and corner outages), always open
+function outageCard(p, i) {
+  if (p.type === 'gap') return '';
+  const notch = p.type === 'notch';
+  return `<div class="pc open"><div class="row"><b>${i + 1} · ${esc(pieceName(p))}</b><span class="sum">${esc(NICE(p.width) ? NICE(p.width) + '" wide' : '')}</span></div>
+    <div class="grid">
+      ${pf(i, 'ool', 'Curb out of level', 'data-dim placeholder="0"')}
+      <label class="f">Curb is low on<select id="p${i}_oolLow" data-p="${i}.oolLow"><option value="left">left side</option><option value="right">right side</option></select></label>
+      ${notch ? pf(i, 'notchTop', 'Notch horizontal: knee wall top out of level', 'data-dim placeholder="0"') + `<label class="f">Knee wall top is low on<select id="p${i}_notchTopLow" data-p="${i}.notchTopLow"><option value="left">left side</option><option value="right">right side</option></select></label>` : ''}
+      ${notch ? pf(i, 'notchFace', 'Notch vertical: knee wall face out of plumb', 'data-dim placeholder="0"') + `<label class="f">Knee wall face, top leans<select id="p${i}_notchFaceDir" data-p="${i}.notchFaceDir"><option value="out">out (toward the glass)</option><option value="in">in (away from the glass)</option></select></label>` : ''}
+      ${pf(i, 'clip', 'Clipped corners', 'inputmode="numeric" placeholder="0"')}${pf(i, 'radius', 'Radius corners', 'inputmode="numeric" placeholder="0"')}
+    </div></div>`;
 }
 let step = 'measure';
 function setStep(st) {
@@ -1239,22 +1296,27 @@ function renderShower() {
     <div class="grid">
       ${field('width', 'Width at the curb', 'data-dim placeholder="57-13/16"')}
       ${field('height', 'Height', 'data-dim placeholder="80"')}
-      <label class="f">Door type<select id="s_slider" data-s="slider"><option value="">Hinged (frameless)</option><option value="napa">Napa bypass, 2 sliding doors</option><option value="clearwater">Clearwater slider + panel</option><option value="crescent">Crescent slider + panel</option><option value="serenity">Serenity slider + panel</option><option value="denali">Denali slider + panel</option><option value="pacifica">Pacifica slider + panel</option><option value="hydroslide">Hydroslide slider + panel</option></select></label>
+      <label class="f">Door type<select id="s_slider" data-s="slider"><option value="">Hinged (frameless)</option><option value="napa">NAPA bypass</option><option value="clearwater">Clearwater single slider</option><option value="crescent">Crescent single slider</option><option value="serenity">Serenity single slider</option><option value="denali">Denali single slider</option><option value="pacifica">Pacifica single slider</option><option value="hydroslide">Hydroslide single slider</option></select></label>
       ${s.slider && s.slider !== 'napa' ? `<label class="f">Fixed panel held by<select id="s_sliderMount" data-s="sliderMount"><option value="clamps">clamps</option><option value="channel">u-channel</option></select></label>` : ''}
       ${s.pieces.some(p => +p.ret) ? `<label class="f">At the corner, measured to<select id="s_measuredTo" data-s="measuredTo"><option value="center">glass centerline (standard)</option><option value="inside">inside face of glass</option><option value="outside">outside face of glass</option></select></label>` : ''}
     </div>
-    <h3>Walls</h3>
-    <div class="grid">
-      ${field('leftLean', 'Left wall out of plumb', 'data-dim placeholder="0"')}${dir('leftLeanDir')}
-      ${field('rightLean', 'Right wall out of plumb', 'data-dim placeholder="0"')}${dir('rightLeanDir')}
-    </div>
-    <p class="note">Measured at the bottom; the tops are worked out from the leans.</p>
     <h3>Glass, left to right</h3>
     <p class="note">As you face the shower. A return is any piece not in line at 180°. Use ◀ ▶ on any piece to change the order; the sizes you entered move with it.</p>
     ${s.pieces.map((p, i) => pieceCard(p, i, s.pieces.length, autoClamps[i])).join('')}
     <p class="note" style="margin-top:10px">Add a piece on the right end:</p>
     <div class="seg" style="margin-top:6px"><button type="button" data-pa="add:door">+ Door</button><button type="button" data-pa="add:panel">+ Panel</button><button type="button" data-pa="add:notch">+ Notch panel</button><button type="button" data-pa="add:step">+ Step panel</button><button type="button" data-pa="add:gap">+ Gap</button></div>
-    <div class="row" style="margin-top:16px"><span></span><button class="btn primary" type="button" data-go="extras">Next: Extras</button></div>`;
+    <div class="row" style="margin-top:16px"><span></span><button class="btn primary" type="button" data-go="outages">Next: Outages</button></div>`;
+  const outages = `
+    <h3 style="margin-top:0">Walls</h3>
+    <div class="grid">
+      ${field('leftLean', 'Left wall out of plumb', 'data-dim placeholder="0"')}${dir('leftLeanDir')}
+      ${field('rightLean', 'Right wall out of plumb', 'data-dim placeholder="0"')}${dir('rightLeanDir')}
+    </div>
+    <p class="note">Widths are measured at the bottom; a wall leaning out at the top makes the glass wider there.</p>
+    <h3>Curb, notches and corners, piece by piece</h3>
+    <p class="note">Leave blank when it's level and plumb. Notch outages go on the order drawing; Trulite charges nothing extra for them (12 real designs). Clipped or radius corners: one is a Shape charge; two, or one on a leaning or out-of-level piece, is a CNC/DXF cut.</p>
+    ${s.pieces.map((p, i) => outageCard(p, i)).join('')}
+    <div class="row" style="margin-top:16px"><button class="btn" type="button" data-go="measure">Back: Sizes</button><button class="btn primary" type="button" data-go="extras">Next: Extras</button></div>`;
   const extras = `
     <h3 style="margin-top:0">Site</h3>
     <div class="grid">
@@ -1274,13 +1336,13 @@ function renderShower() {
       <p class="note">When both are in, they replace the calculated glass and hardware cost.</p></details>
     <div class="row" style="margin-top:16px"><span class="pcb"><button class="btn" type="button" id="dupShower">Copy as an option</button><button class="btn" type="button" id="delShower">Remove shower</button></span>
       <button class="btn primary" type="button" data-go="price">See the price</button></div>`;
-  $('showerForm').innerHTML = step === 'extras' ? extras : step === 'measure' ? measure : '';
+  $('showerForm').innerHTML = step === 'extras' ? extras : step === 'outages' ? outages : step === 'measure' ? measure : '';
   for (const el of $('showerForm').querySelectorAll('[data-s]')) {
     const k = el.dataset.s;
     if (el.type === 'checkbox') el.checked = !!s[k]; else el.value = s[k] == null ? '' : s[k];
   }
   for (const el of $('showerForm').querySelectorAll('[data-p]')) {
-    const [i, k] = el.dataset.p.split('.'); const v = s.pieces[+i][k]; el.value = v == null ? '' : v;
+    const [i, k] = el.dataset.p.split('.'); const v = s.pieces[+i][k]; if (el.tagName === 'SELECT' && (v == null || v === '')) el.selectedIndex = 0; else el.value = v == null ? '' : v;
   }
   for (const el of $('showerForm').querySelectorAll('input[data-dim]')) if (useKeypad()) el.setAttribute('inputmode', 'none');
   markSegs();
@@ -1412,7 +1474,7 @@ function summary(forCustomer = customerView) {
   res.showers.forEach((sh, i) => {
     const r = sh.result, s = S.showers[i];
     const fin = (FINISHES.find(f => f[0] === S.finish) || [, S.finish])[1];
-    lines.push(forCustomer ? `${sh.label}${s.option ? ' (' + s.option + ')' : ''}: frameless ${r.config}, 3/8" ${S.glass} glass, ${fin} hardware`
+    lines.push(forCustomer ? `${sh.label}${s.option ? ' (' + s.option + ')' : ''}: frameless ${r.config}, ${S.thick || '3/8'}" ${S.glass} glass, ${fin} hardware`
       : `${sh.label}: ${layoutText(s)}; ${r.pieces.map(p => p.name + ' ' + p.w + 'x' + p.h).join(', ')}`);
     lines.push(`  Shower ${usd(sh.total)}` + (r.enduroshield ? `   ADD FOR ENDURO SHIELD ${usd(sh.enduroshield)}` : ''));
     if (!forCustomer) lines.push(`  Cost: glass+fab ${usd2(r.cost.glassFab)}, hardware ${usd2(r.cost.hardware)}${r.cost.fromActuals ? ' (Trulite)' : ' (calculated)'}`);
@@ -1426,6 +1488,7 @@ function summary(forCustomer = customerView) {
 // ---------- events
 function showPhotos() { $('photoMsg').textContent = photos.length ? photos.length + ' photo' + (photos.length > 1 ? 's' : '') + ' ready to save with the job' : ''; }
 function setJob() {
+  fillGlass();
   for (const el of document.querySelectorAll('[data-j]')) el.value = S[el.dataset.j] == null ? '' : S[el.dataset.j];
   const fl = $('folderLine'); fl.textContent = '';
   if (S.folder) { fl.append('Job folder: ' + S.folder.title + ' '); const c = document.createElement('button'); c.type = 'button'; c.className = 'btn'; c.textContent = 'Change folder'; c.addEventListener('click', () => { S.folder = null; save(); setJob(); }); fl.append(c); }
@@ -1433,7 +1496,7 @@ function setJob() {
 }
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.j) { S[t.dataset.j] = t.value; S.example = false; for (const el of document.querySelectorAll('[data-j="' + t.dataset.j + '"]')) if (el !== t) el.value = t.value; }
+  if (t.dataset.j) { S[t.dataset.j] = t.value; S.example = false; if (t.dataset.j === 'thick') fillGlass(); for (const el of document.querySelectorAll('[data-j="' + t.dataset.j + '"]')) if (el !== t) el.value = t.value; }
   else if (t.dataset.p) {
     const [i, k] = t.dataset.p.split('.'), pc = S.showers[S.active].pieces[+i];
     pc[k] = t.value; S.example = false;
@@ -1644,13 +1707,13 @@ function estimateHtml(stamp) {
   const row = (...c) => `<tr>${c.map((x, i) => td(x, i > 0 && /^[\d$×x.,\s-]+$/.test(String(x).replace(/<[^>]+>/g, '')))).join('')}</tr>`;
   const fin = (FINISHES.find(f => f[0] === S.finish) || [, S.finish])[1];
   let h = `<h1>AGM Glass field estimate</h1><p><b>${e(S.name || '')}</b>${jobTitle() ? ' — ' + e(jobTitle()) : ''}<br>Quote # ${e(S.quoteNumber || '(not assigned)')} · ${e(S.customerType || 'customer type not set')} · ${e(stamp)}${S.email ? '<br>' + e(S.email) : ''}</p>
-  <p><b>Finish:</b> ${e(fin || '')} · <b>Glass:</b> 3/8" ${e(S.glass)} · <b>Hinges:</b> ${e(S.hinge)} · <b>Clamps:</b> ${e(S.clamp)}<br>Engine ${e(SHOWER_ENGINE_VERSION)} · ${e(rateSource.kind === 'built-in' ? 'built-in rates ' + rateSource.asOf : 'Google Sheets rates ' + rateSource.asOf)}${rateSource.diffs.length ? ' (' + rateSource.diffs.length + ' changes since ' + e(baseLabel()) + ')' : ''}</p>`;
+  <p><b>Finish:</b> ${e(fin || '')} · <b>Glass:</b> ${e(S.thick || '3/8')}" ${e(S.glass)} · <b>Hinges:</b> ${e(S.hinge)} · <b>Clamps:</b> ${e(S.clamp)}<br>Engine ${e(SHOWER_ENGINE_VERSION)} · ${e(rateSource.kind === 'built-in' ? 'built-in rates ' + rateSource.asOf : 'Google Sheets rates ' + rateSource.asOf)}${rateSource.diffs.length ? ' (' + rateSource.diffs.length + ' changes since ' + e(baseLabel()) + ')' : ''}</p>`;
   res.showers.forEach((sh, i) => {
     const r = sh.result, s = S.showers[i], m = r.markups;
     const lean = (v, d) => v ? `${e(v)}" ${d === 'in' ? 'in' : 'out'}` : '0';
     h += `<h2>${e(sh.label)}${s.option ? ' (' + e(s.option) + ')' : ''}: ${usd(sh.total)}${r.enduroshield ? ' + Enduroshield ' + usd(sh.enduroshield) : ''}</h2>
     <p>${e(layoutText(s))}. Opening ${e(s.width)}" at the curb × ${e(s.height)}" high.<br>
-    ${s.pieces.map((p, j) => (j + 1) + '. ' + e(pieceName(p)) + (p.width ? ' ' + e(p.width) + '"' : '') + (p.type === 'notch' ? ', notch ' + e(p.notchH) + ' × ' + e(p.notchD) : '') + (p.type === 'step' ? ', ' + e(p.height) + '" high' : '') + (p.clamps ? ', ' + e(p.clamps) + ' clamps' : '') + (p.ool ? ', curb out of level ' + e(p.ool) : '')).join('<br>')}<br>
+    ${s.pieces.map((p, j) => (j + 1) + '. ' + e(pieceName(p)) + (p.width ? ' ' + e(p.width) + '"' : '') + (p.type === 'notch' ? ', notch ' + e(p.notchH) + ' × ' + e(p.notchD) : '') + (p.type === 'step' ? ', ' + e(p.height) + '" high' : '') + (p.clamps ? ', ' + e(p.clamps) + ' clamps' : '') + (p.ool ? ', curb out of level ' + e(p.ool) : '') + (p.type === 'notch' && p.notchTop ? ', knee wall top ' + e(p.notchTop) + ' low ' + e(p.notchTopLow || 'left') : '') + (p.type === 'notch' && p.notchFace ? ', knee wall face ' + e(p.notchFace) + ' ' + e(p.notchFaceDir || 'out') : '')).join('<br>')}<br>
     Leans: left wall ${lean(s.leftLean, s.leftLeanDir)}, right wall ${lean(s.rightLean, s.rightLeanDir)}.${s.pieces.some(p => +p.ret) ? ' Corner measured to the ' + ({ center: 'glass centerline', inside: 'inside face of the glass', outside: 'outside face of the glass' })[s.measuredTo || 'center'] + '.' : ''}<br>
     Site: stairs ${e(s.stairs === '0' ? 'none' : s.stairs === '3' ? '3+ flights' : s.stairs + ' flight(s)')}${s.elevator ? ', elevator' : ''}${s.travel ? ', travel' : ''}${s.removeDispose ? ', remove & dispose' : ''}${+s.manHours ? ', ' + e(s.manHours) + ' extra man-hours' : ''}${s.labor !== '' ? ', labor entered by hand' : ''}.</p>
     <table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Glass piece</th><th>Block</th><th>Sqft</th></tr>${r.pieces.map(p => row(e(p.name), e(p.block), p.sqft)).join('')}</table>
@@ -1720,6 +1783,8 @@ else if (backend) { mcp = backend; loadLiveRates(); }
 else if (gas) { mcp = gas; loadLiveRates(); }
 else Promise.resolve(window.claude && window.claude.use ? window.claude.use('mcp') : null).catch(() => null).then(m => { mcp = m; if (mcp) loadLiveRates(); });
 $('photos').addEventListener('change', e => { photos = photos.concat(Array.from(e.target.files || [])); e.target.value = ''; showPhotos(); });
+$('rmFind').addEventListener('input', renderRatesMenu);
+$('rmReload').addEventListener('click', async () => { $('rmReload').disabled = true; $('rmReload').textContent = 'Loading…'; try { await loadLiveRates(); } finally { $('rmReload').disabled = false; $('rmReload').textContent = 'Reload from Sheets'; showRates(); render(); } });
 $('custView').addEventListener('change', e => { customerView = e.target.checked; document.body.classList.toggle('cv', customerView); render(); });
 const ro = new ResizeObserver(() => { if (last && !last.error) draw(last.showers[S.active], S.showers[S.active]); });
 ro.observe($('fig'));
