@@ -37,6 +37,7 @@ input,select,button{font:inherit;font-size:16px;color:inherit}
 .hrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
 .hbtn{min-height:44px;padding:8px 14px;border:1px solid #fff;border-radius:8px;background:transparent;color:#fff;cursor:pointer;font-weight:600}
 .hbtn[data-arm]{background:#fff;color:#0f6fa6}
+#ratesBox{margin-top:14px}#ratesBox>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:15px}#ratesBox>summary::-webkit-details-marker{display:none}#ratesBox>summary::after{content:'▾';font-size:18px}#ratesBox[open]>summary::after{content:'▴'}#ratesDiff{padding:8px 4px}
 .rmenu{position:relative}.rmenu>summary{list-style:none;display:inline-flex;align-items:center}.rmenu>summary::-webkit-details-marker{display:none}
 .rpanel{position:fixed;left:50%;transform:translateX(-50%);top:136px;z-index:50;width:min(94vw,520px);max-height:70vh;overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .rpanel h4{margin:12px 0 4px;font-size:14px}.rpanel .rr{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}.rpanel .rr b{white-space:nowrap}.rpanel .prov{color:var(--red);font-size:12px}
@@ -943,9 +944,11 @@ function priceJob(job, rates, priceList, variance) {
     Object.keys(s).forEach(function (k) { merged[k] = s[k]; });
     merged.fees = Object.assign({}, job.fees || {}, s.fees || {});
     var r = priceShower(merged, rates, priceList, variance);
+    // A shower with no opening width or height yet isn't priced: it adds nothing to the job total.
+    var measured = !!(s.opening && parseInches(s.opening.width) > 0 && parseInches(s.opening.height) > 0) || !s.opening;
     return {
-      label: s.label + (s.option ? ', ' + s.option : ''), bath: s.label, option: s.option || null,
-      result: r, total: r.sell.totalRounded, enduroshield: r.enduroshield ? r.enduroshield.sell : 0,
+      label: s.label + (s.option ? ', ' + s.option : ''), bath: s.label, option: s.option || null, measured: measured,
+      result: r, total: measured ? r.sell.totalRounded : 0, enduroshield: measured && r.enduroshield ? r.enduroshield.sell : 0,
       adds: r.adds
     };
   });
@@ -1093,8 +1096,8 @@ function showRates() {
   const s = rateSource, when = s.kind === 'none' ? 'no rates yet' : s.kind === 'built-in' ? 'built-in rates of ' + s.asOf : (s.kind === 'live' ? 'live rates from Google Sheets' : 'Google Sheets rates saved ' + s.asOf);
   $('ratesLine').textContent = 'Using ' + when + ' · engine ' + SHOWER_ENGINE_VERSION;
   $('ratesSum').textContent = s.diffs.length ? `Rates: ${s.diffs.length} change${s.diffs.length > 1 ? 's' : ''} in Sheets since ${baseLabel()}` : 'Rates: ' + when + (s.kind === 'live' ? ', no changes since ' + baseLabel() : '');
-  $('ratesDiff').innerHTML = (s.note ? `<p>${esc(s.note)}</p>` : '') + s.diffs.slice(0, 40).map(d => `<div>${esc(d.what)}: ${esc(d.was)} → <b>${esc(d.now)}</b></div>`).join('');
-  $('ratesBox').open = s.diffs.length > 0;
+  $('ratesDiff').innerHTML = (s.note ? `<p>${esc(s.note)}</p>` : '') + s.diffs.slice(0, 60).map(d => `<div>${esc(d.what)}: ${d.was === '(none)' ? '<i>new</i> ' : esc(d.was) + ' → '}<b>${esc(d.now)}</b></div>`).join('');
+  $('ratesBox').open = false;   // a dropdown: closed until tapped
   renderRatesMenu();
 }
 const RATE_GROUPS = [['glass.3/8.', 'Glass 3/8"'], ['glass.1/2.', 'Glass 1/2"'], ['glass.1/4.', 'Glass 1/4"'], ['fab.3/8.', 'Fabrication 3/8"'], ['fab.1/2.', 'Fabrication 1/2"'], ['fab.1/4.', 'Fabrication 1/4"'],
@@ -1432,7 +1435,7 @@ function render() {
   let fl = r.checks.concat(jobLevel);
   const unmeasured = !String(s.width || '').trim() || !String(s.height || '').trim();
   if (unmeasured) { $('price').textContent = '—'; $('endu').textContent = ''; fl = [{ level: 'yellow', msg: 'Enter the opening width and height to price this shower.' }]; }
-  if (rateSource.diffs.length) fl.push({ level: 'yellow', msg: `Priced with ${rateSource.diffs.length} rate change(s) from Google Sheets; see Rates below` });
+  if (rateSource.diffs.length) fl.push({ level: 'yellow', msg: `Priced with ${rateSource.diffs.length} rate change(s) from Google Sheets; tap "Rates" at the bottom to see them` });
   $('flags').innerHTML = fl.length ? fl.map(c => `<div class="flag ${c.level}">${c.level === 'red' ? 'Stop: ' : 'Check: '}${esc(c.msg)}</div>`).join('')
     : '<div class="flag ok">No flags on this shower.</div>';
   const m = r.markups, rows = [
@@ -1453,10 +1456,11 @@ function render() {
   $('hw').innerHTML = r.hardware.bom.map(b => `<tr><td>${esc(b.label)} ${esc(b.part)}</td><td class="n">${b.qty} @ ${usd2(tru ? b.trulite : b.cost)}</td><td class="n">${usd2(b.qty * (tru ? b.trulite : b.cost))}</td></tr>`).join('') +
     (tru ? `<tr class="sum"><td>Trulite hardware prices (FHC list ${usd2(r.hardware.list)})</td><td></td><td class="n">${usd2(r.hardware.calc)}</td></tr>`
       : `<tr class="sum"><td>FHC list + ${(r.hardware.variance.pct * 100).toFixed(1)}% (${esc(r.hardware.variance.group)})</td><td class="n">${usd2(r.hardware.list)}</td><td class="n">${usd2(r.hardware.calc)}</td></tr>`);
+  if (unmeasured) { $('breakdown').innerHTML = ''; $('fab').innerHTML = ''; $('hw').innerHTML = ''; }
   $('totals').innerHTML = res.showers.length > 1 || res.totals.length > 1 ? res.totals.map(t =>
     `<div><span>${esc(t.label)}</span><b>${usd(t.without)}</b></div><div><span>with Enduroshield</span><b>${usd(t.with)}</b></div>`).join('') : '';
   $('barShower').textContent = sh.label + ' ' + (unmeasured ? '—' : usd(sh.total));
-  $('barTotal').textContent = res.totals[0] ? 'Job ' + usd(res.totals[0].without) : '';
+  $('barTotal').textContent = res.showers.some(l => l.measured) && res.totals[0] ? 'Job ' + usd(res.totals[0].without) : 'Job —';
   draw(sh, s);
   r.pieces.forEach((p, i) => {
     const el = $('p' + i + '_clamps'), a = p.clamps == null ? '–' : p.clamps;
