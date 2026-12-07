@@ -520,8 +520,7 @@ function priceShower(job, rates, priceList, variance) {
   if (job.customerType !== 'contractor' && job.customerType !== 'homeowner') red('Homeowner or contractor not chosen');
   var hinge = job.hinge || R('default.hinge');
   if (/^pivot$/i.test(hinge)) hinge = 'PAT01';
-  // Patriot pivots (Trulite package 634/635/631): each pivot is a corner cut-out on the door, billed at the corner notch rate
-  // (test job 184671, 12/6/26: two pivots cost $5.00 more pre-surcharge than two hinge notches, $15.00 each).
+  // Patriot pivots (Trulite packages 634/635/631)
   var pivot = hinge === 'PAT01' || hinge === 'PAT90';
   var clamp = job.clamp || R('default.clamp');
   var handle = job.handle || R('default.handle');
@@ -751,8 +750,9 @@ function priceShower(job, rates, priceList, variance) {
         fabLine(p.name, 'Clamp notch', p.clamps, F('clamp_notch'));
       }
     } else if (p.kind === 'door') {
-      if (pivot) fabLine(p.name, 'Pivot cut-out (corner notch)', 2, F('corner_notch'));
-      else fabLine(p.name, 'Hinge notch', 2, F('hinge_notch'));
+      // Pivots: Trulite's builder prices each pivot as a $15 corner cut-out, but the real invoice (Mowen, I26836693)
+      // billed them as 2 hinge notches at $12.50. The invoice is what AGM pays.
+      fabLine(p.name, pivot ? 'Hinge notch (pivot)' : 'Hinge notch', 2, F('hinge_notch'));
       fabLine(p.name, 'Hole < 1" (handle)', 2, F('hole_lt1'));
     } else {
       fabLine(p.name, 'Clamp notch', p.clamps, F('clamp_notch'));
