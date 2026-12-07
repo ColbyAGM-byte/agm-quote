@@ -479,10 +479,10 @@ var SLIDERS = {
   napa:       { name: 'Napa bypass (2 doors)', kit: 'NAPA180', doors: 2, add: 15 / 16, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 0, panelHoles: 0, confirmed: true },
   clearwater: { name: 'Clearwater slider', kit: 'CW78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 2, panelHoles: 2, stabilizer: true, handle: 'LH12', confirmed: true },
   crescent:   { name: 'Crescent slider', kit: 'CRE78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 2, panelHoles: 2, stabilizer: true, handle: 'LH12', confirmed: true },
-  serenity:   { name: 'Serenity slider', kit: 'SER78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 1, panelClamps: 4, panelHoles: 0 },
+  serenity:   { name: 'Serenity slider', kit: 'SER78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 1, panelClamps: 4, panelHoles: 0, panelClamp: 'SCU4' },
   denali:     { name: 'Denali slider', kit: 'DEN180', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 1, panelClamps: 2, panelHoles: 0, panelClamp: 'CSU4' },
   pacifica:   { name: 'Pacifica slider', kit: 'PSK84', doors: 1, add: 1.8125, hLess: 2.875, doorSmall: 2, doorBig: 0, panelClamps: 0, panelHoles: 2, handle: 'PHR8X8', confirmed: true },
-  hydroslide: { name: 'Hydroslide slider', kit: 'PSK84', doors: 1, add: 1.8125, hLess: 2.875, doorSmall: 2, doorBig: 0, panelClamps: 0, panelHoles: 2, handle: 'PHR8X8' }
+  hydroslide: { name: 'Hydroslide slider', kit: 'HYDK84', kitFor: function (w) { return w <= 60 ? 'HYDK60' : 'HYDK84'; }, doors: 1, add: 1.8125, hLess: 2.875, doorSmall: 2, doorBig: 0, panelClamps: 0, panelHoles: 2, handle: 'PHR8X8' }
 };
 
 // Replaces the layout's pieces with the slider's glass: Napa = 2 doors splitting the opening; the others =
@@ -781,7 +781,7 @@ function priceShower(job, rates, priceList, variance) {
   var wallHingeDoors = doors.length - g2gHinges.length;
   var cornerClamp = function (x) { return x.angle === 90 ? 'SFC90' : x.angle === 135 ? (x.slip ? 'SFC135' : 'CBU135') : 'CBU180'; };
   var bom = SL ? [
-    { part: SL.kit, qty: 1, label: SL.name + ' kit' },
+    { part: SL.kitFor ? SL.kitFor(W) : SL.kit, qty: 1, label: SL.name + ' kit' },
     { part: job.handle || SL.handle, qty: (job.handle || SL.handle) ? 1 : 0, label: 'Handle' },
     { part: SL.panelClamp || clamp, qty: clampsTotal, label: 'Clamp' },
     { part: 'SUCD38', qty: L.sliderMount === 'channel' && SL.doors === 1 ? 1 : 0, label: 'U-channel (fixed panel)' },
