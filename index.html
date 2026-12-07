@@ -106,7 +106,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 
 <header class="top">
   <div><h1>AGM Shower Quote</h1><small id="ratesLine"></small></div>
-  <div class="hrow"><label class="tgl"><input type="checkbox" id="custView"> Customer view</label><button class="hbtn" id="newJob" type="button">New job</button></div>
+  <div class="hrow"><label class="tgl"><input type="checkbox" id="custView"> Customer view</label><button class="hbtn" id="undoBtn" type="button" disabled>Undo</button><button class="hbtn" id="newJob" type="button">New job</button></div>
 </header>
 
 <main class="wrap">
@@ -1073,7 +1073,7 @@ function showRates() {
   $('ratesDiff').innerHTML = (s.note ? `<p>${esc(s.note)}</p>` : '') + s.diffs.slice(0, 40).map(d => `<div>${esc(d.what)}: ${esc(d.was)} → <b>${esc(d.now)}</b></div>`).join('');
   $('ratesBox').open = s.diffs.length > 0;
 }
-$('j_finish').innerHTML = FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+$('j_finish').innerHTML = '<option value="">Pick a finish</option>' + FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
 $('j_glass').innerHTML = GLASS.map(g => `<option value="${g}">3/8" ${g === 'pavia' ? 'pavia (frosted)' : g}</option>`).join('');
 
 const P0 = (type, extra) => Object.assign({ type, ret: '0', width: '', hingeSide: 'left', notchH: '', notchD: '', height: '', clamps: '', ool: '', oolLow: 'left' }, extra || {});
@@ -1103,7 +1103,23 @@ const blankJob = () => ({ name: '', job: '', address: '', email: '', folder: nul
 if (!S || !S.showers || !S.showers.length || S.example) S = blankJob();
 S.showers.forEach(migrate);
 let customerView = false;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* no storage: still works */ } };
+// Undo: every saved change keeps the state before it (typing in one field within a second counts as one change).
+const hist = []; const keyOf = x => JSON.stringify(Object.assign({}, x, { active: 0 }));   // switching tabs isn't a change
+let curState = JSON.stringify(S), curKey = keyOf(S), histAt = 0;
+const updUndo = () => { const b = document.getElementById('undoBtn'); if (b) { b.disabled = !hist.length; b.textContent = hist.length ? 'Undo (' + hist.length + ')' : 'Undo'; } };
+const save = () => {
+  const now = JSON.stringify(S), k = keyOf(S);
+  if (k !== curKey) { if (!hist.length || Date.now() - histAt > 1000) { hist.push(curState); if (hist.length > 60) hist.shift(); } histAt = Date.now(); curKey = k; updUndo(); }
+  curState = now;
+  try { localStorage.setItem(KEY, now); } catch (e) { /* no storage: still works */ }
+};
+function undo() {
+  if (!hist.length) return;
+  S = JSON.parse(hist.pop()); curState = JSON.stringify(S); curKey = keyOf(S); histAt = 0;
+  try { localStorage.setItem(KEY, curState); } catch (e) { /* ok */ }
+  if (S.active >= S.showers.length) S.active = 0;
+  setJob(); renderTabs(); renderShower(); render(); updUndo();
+}
 
 // Field entries the way they're written on a measure sheet: 57-13/16, 57 13/16, 57.8125, 1/4 low left, 3/8" L, 1/8 out.
 // Returns { n, side, lean } or null if the number can't be read. Words never stop the price.
@@ -1166,26 +1182,29 @@ function renderTabs() {
 }
 let openPiece = 0;
 const NICE = v => String(v || '').trim();
-function pieceSummary(p) {
+function pieceSummary(p, auto) {
   const bits = [];
   if (p.type === 'door') bits.push('hinged ' + p.hingeSide);
   if (NICE(p.width)) bits.push(NICE(p.width) + '" wide'); else if (p.type !== 'door' && !+p.ret && p.type !== 'gap') bits.push('fills the rest');
   if (p.type === 'notch' && (p.notchH || p.notchD)) bits.push('notch ' + NICE(p.notchH) + ' × ' + NICE(p.notchD));
   if (p.type === 'step' && p.height) bits.push(NICE(p.height) + '" tall');
   if (NICE(p.ool)) bits.push('curb ' + NICE(p.ool) + ' low ' + (p.oolLow || 'left'));
+  if (p.type !== 'door' && p.type !== 'gap') { if (NICE(p.clamps)) bits.push(NICE(p.clamps) + ' clamps (set)'); else if (auto != null) bits.push(auto + ' clamps'); }
   return bits.join(' · ');
 }
 function pieceCard(p, i, n, auto) {
   const ret = +p.ret, isDoor = p.type === 'door', isGap = p.type === 'gap';
   if (i !== openPiece) return `<div class="pc closed" data-open="${i}" role="button" tabindex="0" aria-label="Edit ${esc(pieceName(p))}">
-      <div class="row"><b>${i + 1} · ${esc(pieceName(p))}</b><span class="sum">${esc(pieceSummary(p))}</span></div></div>`;
+      <div class="row"><b>${i + 1} · ${esc(pieceName(p))}</b><span class="pcb">
+      <button type="button" class="btn sm" data-pa="left:${i}" aria-label="Move ${esc(pieceName(p))} left" ${i ? '' : 'disabled'}>◀</button>
+      <button type="button" class="btn sm" data-pa="right:${i}" aria-label="Move ${esc(pieceName(p))} right" ${i < n - 1 ? '' : 'disabled'}>▶</button></span></div>
+      <div class="sum">${esc(pieceSummary(p, auto))}</div></div>`;
   const wLabel = isGap ? 'Gap width (opening)' : ret ? 'Return width' : isDoor ? 'Door width' : 'Width (blank = fills the rest)';
-  const more = isGap ? '' : `<details ${p.clamps || +p.clip || +p.radius ? 'open' : ''}><summary>More: clamps, corners</summary><div class="grid">
+  const more = isGap ? '' : `<details ${+p.clip || +p.radius ? 'open' : ''}><summary>More: corners${ret === 90 || ret === 135 ? ', corner joint' : ''}</summary><div class="grid">
       ${ret === 90 && !isDoor ? `<label class="f">Corner joint<select id="p${i}_junction" data-p="${i}.junction"><option value="square">front panel overlaps (standard)</option><option value="mitre">mitred</option></select></label>` : ''}
       ${ret === 135 && !isDoor ? `<label class="f">Corner clamp<select id="p${i}_cornerClamp" data-p="${i}.cornerClamp"><option value="sfc">SFC135 slip-fit (standard)</option><option value="cbu">CBU135 pair (2 holes each panel)</option></select></label>` : ''}
-      ${isDoor ? '' : pf(i, 'clamps', 'Clamps', `inputmode="numeric" placeholder="auto${auto !== undefined ? ' ' + auto : ''}"`)}
       ${pf(i, 'clip', 'Clipped corners', 'inputmode="numeric" placeholder="0"')}${pf(i, 'radius', 'Radius corners', 'inputmode="numeric" placeholder="0"')}
-    </div><p class="note">Clamps are counted for you; enter a number only to change it. One clipped or radius corner is a Shape charge; two corners, or a corner on a leaning or out-of-level piece, is one CNC/DXF cut.</p></details>`;
+    </div><p class="note">One clipped or radius corner is a Shape charge; two corners, or a corner on a leaning or out-of-level piece, is one CNC/DXF cut.</p></details>`;
   return `<div class="pc open"><div class="row"><b>${i + 1} · ${esc(pieceName(p))}</b><span class="pcb">
       <button type="button" class="btn sm" data-pa="left:${i}" aria-label="Move left" ${i ? '' : 'disabled'}>◀</button>
       <button type="button" class="btn sm" data-pa="right:${i}" aria-label="Move right" ${i < n - 1 ? '' : 'disabled'}>▶</button>
@@ -1199,6 +1218,7 @@ function pieceCard(p, i, n, auto) {
       ${p.type === 'step' ? pf(i, 'height', 'Height (from its base)', 'data-dim placeholder="44"') : ''}
       ${isGap ? '' : pf(i, 'ool', 'Curb out of level', 'data-dim placeholder="0"')}
       ${isGap ? '' : `<label class="f">Curb is low on<select id="p${i}_oolLow" data-p="${i}.oolLow"><option value="left">left side</option><option value="right">right side</option></select></label>`}
+      ${isDoor || isGap ? '' : pf(i, 'clamps', `Clamps (auto ${auto !== undefined && auto !== null ? auto : '–'}; type a number to change)`, `inputmode="numeric" placeholder="auto${auto !== undefined && auto !== null ? ' ' + auto : ''}"`)}
     </div>${more}</div>`;
 }
 let step = 'measure';
@@ -1213,7 +1233,8 @@ function renderShower() {
   const autoClamps = res ? res.result.pieces.map(p => p.clamps) : [];
   if (openPiece >= s.pieces.length) openPiece = s.pieces.length - 1;
   const measure = `
-    <div class="grid">${field('label', 'Name (as on paperwork)')}${field('option', 'Option (blank if none)', 'placeholder="option #1"')}</div>
+    <div class="grid">${field('label', 'Name (as on paperwork)')}${field('option', 'Option (blank if none)', 'placeholder="option #1"')}
+      <label class="f">Finish (whole job)<select data-j="finish"><option value=""${S.finish ? '' : ' selected'}>Pick a finish</option>${FINISHES.map(([v, t]) => `<option value="${v}"${(S.finish || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
     <h3>Opening</h3>
     <div class="grid">
       ${field('width', 'Width at the curb', 'data-dim placeholder="57-13/16"')}
@@ -1229,7 +1250,7 @@ function renderShower() {
     </div>
     <p class="note">Measured at the bottom; the tops are worked out from the leans.</p>
     <h3>Glass, left to right</h3>
-    <p class="note">As you face the shower. A return is any piece not in line at 180°.</p>
+    <p class="note">As you face the shower. A return is any piece not in line at 180°. Use ◀ ▶ on any piece to change the order; the sizes you entered move with it.</p>
     ${s.pieces.map((p, i) => pieceCard(p, i, s.pieces.length, autoClamps[i])).join('')}
     <p class="note" style="margin-top:10px">Add a piece on the right end:</p>
     <div class="seg" style="margin-top:6px"><button type="button" data-pa="add:door">+ Door</button><button type="button" data-pa="add:panel">+ Panel</button><button type="button" data-pa="add:notch">+ Notch panel</button><button type="button" data-pa="add:step">+ Step panel</button><button type="button" data-pa="add:gap">+ Gap</button></div>
@@ -1375,7 +1396,12 @@ function render() {
   $('barShower').textContent = sh.label + ' ' + (unmeasured ? '—' : usd(sh.total));
   $('barTotal').textContent = res.totals[0] ? 'Job ' + usd(res.totals[0].without) : '';
   draw(sh, s);
-  r.pieces.forEach((p, i) => { const el = $('p' + i + '_clamps'); if (el) el.placeholder = 'auto ' + (p.clamps == null ? '' : p.clamps); });
+  r.pieces.forEach((p, i) => {
+    const el = $('p' + i + '_clamps'), a = p.clamps == null ? '–' : p.clamps;
+    if (el) { el.placeholder = 'auto ' + a; const lb = el.parentElement.firstChild; if (lb && lb.nodeType === 3) lb.textContent = 'Clamps (auto ' + a + '; type a number to change)'; }
+    const card = document.querySelector('#showerForm .pc.closed[data-open="' + i + '"] .sum'), pc = S.showers[S.active].pieces[i];
+    if (card && pc) card.textContent = pieceSummary(pc, p.clamps);
+  });
   const reds = fl.filter(c => c.level === 'red').length;
   $('stepBadge').hidden = !reds; $('stepBadge').textContent = reds;
   $('jobSum').textContent = [S.name, jobTitle()].filter(Boolean).join(' · ');
@@ -1407,7 +1433,7 @@ function setJob() {
 }
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.j) { S[t.dataset.j] = t.value; S.example = false; }
+  if (t.dataset.j) { S[t.dataset.j] = t.value; S.example = false; for (const el of document.querySelectorAll('[data-j="' + t.dataset.j + '"]')) if (el !== t) el.value = t.value; }
   else if (t.dataset.p) {
     const [i, k] = t.dataset.p.split('.'), pc = S.showers[S.active].pieces[+i];
     pc[k] = t.value; S.example = false;
@@ -1428,7 +1454,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => { if (e.target.dataset.j || e.target.dataset.s || e.target.dataset.p) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 document.addEventListener('click', e => {
-  const op = e.target.closest('[data-open]');
+  const op = e.target.closest('[data-pa]') ? null : e.target.closest('[data-open]');
   if (op) { openPiece = +op.dataset.open; renderShower(); const c = $('showerForm').querySelector('.pc.open'); if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   const dp = e.target.closest('#drawing [data-pi]');
   if (dp) { openPiece = +dp.dataset.pi; setStep('measure'); renderShower(); const c = $('showerForm').querySelector('.pc.open'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
@@ -1461,6 +1487,7 @@ document.addEventListener('click', e => {
     S.showers.splice(S.active + 1, 0, c); S.active++; renderTabs(); renderShower();
   } else if (b.id === 'delShower') {
     if (S.showers.length > 1) { S.showers.splice(S.active, 1); S.active = Math.max(0, S.active - 1); renderTabs(); renderShower(); }
+  } else if (b.id === 'undoBtn') { undo(); return;
   } else if (b.id === 'newJob') {
     if (b.dataset.arm) { S = blankJob(); openPiece = 0; setStep('measure'); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
     else { b.dataset.arm = 1; b.textContent = 'Tap again to clear'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'New job'; }, 4000); return; }
