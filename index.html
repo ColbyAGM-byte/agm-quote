@@ -904,6 +904,14 @@ function priceShower(job, rates, priceList, variance) {
   fees.forEach(function (f) { if (f.overridden) yellow(f.label + ' changed from standard: $' + f.amount); });
   var adds = fees.filter(function (f) { return f.key === 'fee.remove_dispose'; });
   fees = fees.filter(function (f) { return f.key !== 'fee.remove_dispose'; });
+  // Heavy glass: remind Colby to add a helper (extra help is never added on its own; Colby 12/7/26)
+  var lbPerSqft = { '1/4': 3.27, '3/8': 4.91, '1/2': 6.54 };
+  var helperLb = R.has('labor.helper_check_lb') ? R('labor.helper_check_lb') : 90;
+  var heavy = pieces.filter(function (p) { return p.raw && p.raw.w * p.raw.h / 144 * (lbPerSqft[p.t] || 4.91) >= helperLb; });
+  if (heavy.length && !(job.fees && job.fees.extraManHours) && !(job.fees && job.fees.supplyOnly)) {
+    yellow('Heavy glass: ' + heavy.map(function (p) { return p.name + ' about ' + Math.round(p.raw.w * p.raw.h / 144 * (lbPerSqft[p.t] || 4.91)) + ' lb'; }).join(', ') +
+      '. Add a helper? Enter extra men/hours on the Extras tab.');
+  }
   var laborTotal = labor.reduce(function (a, l) { return a + l.amount; }, 0);
   var feeTotal = fees.reduce(function (a, l) { return a + l.amount; }, 0);
   var sell = money(glassSell + hwSell + tax + laborTotal + feeTotal);
