@@ -594,6 +594,10 @@ function priceShower(job, rates, priceList, variance) {
   W += faceAdj * corners;
   var gaps = endGap(main[0], 'left') + endGap(main[main.length - 1], 'right');
   for (var j = 1; j < main.length; j++) gaps += jointGap(main[j - 1], main[j]);
+  // A lone fixed panel (no door, no return): usually one end is free, so only 1/16 comes off in total, as Trulite does.
+  // When it meets a wall at both ends, 1/16 comes off each end (Colby 12/10/26).
+  var lonePanel = all.length === 1 && !isDoor(main[0]) && !isGap(main[0]);
+  if (lonePanel && !L.loneBothWalls) gaps = R('size.clamp_gap');
   var given = function (p) { return p.width !== undefined && p.width !== '' && p.width !== null; };
   var panelsIn = main.filter(function (p) { return !isDoor(p) && !isGap(p); });
   main.filter(isGap).forEach(function (p) { if (!given(p)) red('Enter the gap width'); });
@@ -602,6 +606,14 @@ function priceShower(job, rates, priceList, variance) {
   main.forEach(function (p) {
     if (given(p)) p.wIn = inch(p.width);
     else if (isDoor(p) && panelsIn.length && saloonDoors.indexOf(p) < 0) p.wIn = R('default.door_width');
+  });
+  // A door beside a knee-wall step panel takes its own gaps (hinge 1/4 + strike 3/16) off its entered width,
+  // and the step panel loses only its 1/16 at the wall, as Trulite does (Colby 12/10/26).
+  main.forEach(function (p, k) {
+    if (!isDoor(p) || p.slider || !given(p) || saloonDoors.indexOf(p) >= 0) return;
+    if ((main[k - 1] && main[k - 1].type === 'step') || (main[k + 1] && main[k + 1].type === 'step')) {
+      p.wIn -= doorGap(p, 'left') + doorGap(p, 'right'); p.gapsOffDoor = true;
+    }
   });
   var open = main.filter(function (p) { return p.wIn === undefined; });
   if (saloonDoors.length && open.some(function (p) { return !isDoor(p); })) red('Saloon doors share the space left over: enter the width of every panel');
@@ -1219,7 +1231,7 @@ const blankish = v => v === '' || v === undefined || v === null;
 function toEngine(s) {
   const o = { label: s.label, option: s.option || undefined, opening: { width: dimN(s.width), height: dimN(s.height) },
     layout: {
-      leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', supportBar: !!s.supportBar, header: !!s.header, slider: s.slider || undefined, sliderMount: s.sliderMount || 'clamps',
+      leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', loneBothWalls: !!s.loneBothWalls, supportBar: !!s.supportBar, header: !!s.header, slider: s.slider || undefined, sliderMount: s.sliderMount || 'clamps',
       pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : dimN(p.width), hingeSide: p.hingeSide,
         notch: p.type === 'notch' ? { height: dimN(p.notchH), depth: dimN(p.notchD) } : undefined,
         notchOut: p.type === 'notch' && (dimN(p.notchTop) || dimN(p.notchFace)) ? { top: dimN(p.notchTop), topLow: p.notchTopLow || 'left', face: dimN(p.notchFace), faceDir: p.notchFaceDir || 'out' } : undefined,
@@ -1337,6 +1349,7 @@ function renderShower() {
       ${field('height', 'Height', 'data-dim placeholder="80"')}
       <label class="f">Door type<select id="s_slider" data-s="slider"><option value="">Hinged (frameless)</option><option value="saloon">Saloon doors (pair)</option><option value="napa">NAPA bypass</option><option value="clearwater">Clearwater single slider</option><option value="crescent">Crescent single slider</option><option value="serenity">Serenity single slider</option><option value="denali">Denali single slider</option><option value="pacifica">Pacifica single slider</option><option value="hydroslide">Hydroslide single slider</option></select></label>
       ${s.slider && s.slider !== 'napa' ? `<label class="f">Fixed panel held by<select id="s_sliderMount" data-s="sliderMount"><option value="clamps">clamps</option><option value="channel">u-channel</option></select></label>` : ''}
+      ${s.pieces.length === 1 && s.pieces[0].type !== 'door' ? `<label class="chk" style="grid-column:1/-1"><input type="checkbox" id="s_loneBothWalls" data-s="loneBothWalls"> Panel meets a wall at both ends (usually one end is free)</label>` : ''}
       ${s.pieces.some(p => +p.ret) ? `<label class="f">At the corner, measured to<select id="s_measuredTo" data-s="measuredTo"><option value="center">glass centerline (standard)</option><option value="inside">inside face of glass</option><option value="outside">outside face of glass</option></select></label>` : ''}
     </div>
     <h3>Glass, left to right</h3>
