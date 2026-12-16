@@ -963,7 +963,8 @@ function priceShower(job, rates, priceList, variance) {
       }
     } else if (p.kind === 'door') {
       // Pivots: Trulite's builder prices each pivot as a $15 corner cut-out, but the real invoice (Mowen, I26836693)
-      // billed them as 2 hinge notches at $12.50. The invoice is what AGM pays.
+      // billed them as 2 hinge notches at $12.50. The invoice is what AGM pays. Trulite confirmed (12/16/26): the builder
+      // is wrong, the invoice is right; their IT will fix the builder.
       fabLine(p.name, pivot ? 'Hinge notch (pivot)' : 'Hinge notch', 2, F('hinge_notch'));
       fabLine(p.name, 'Hole < 1" (handle)', 2, F('hole_lt1'));
     } else {
@@ -1119,14 +1120,15 @@ function priceShower(job, rates, priceList, variance) {
     if (halfHinge.length) tru.push('door hinged off a 1/2" panel (Trulite cut 3 of 8 of these 1/8-1/4" wider)');
     if (saloonDoors.length) tru.push('saloon doors (one Trulite design so far)');
     if (SL && !SL.confirmed) tru.push(SL.name + ' (no real order yet)');
-    if (pivot) tru.push('pivot hinges');
-    if (L.header && !SL) tru.push('header');
+    // Pivots and headers are proven (12/16/26): header with hinges matched Trulite to the cent; pivots differ only by the
+    // builder's pivot cut-out charge, which Trulite confirmed is a bug in the builder (invoices bill the hinge notch).
     // Mitres are proven: 90° matched Trulite to the cent (12/16/26), 135° too (12/6/26). Clips and radii aren't yet.
     if (pieces.some(function (p) { return p.corners.clip || p.corners.radius; })) tru.push('clipped or radius corners');
   }
   // Trulite builder trap (12/16/26): a new 90° corner defaults to "No Overlap - Miter", and switching it to an
   // overlap leaves the mitre charge on both edges until the corner is opened and saved again.
   if (pieces.some(function (p) { return p.ret === 90 && p.kind !== 'door' && !p.mitreL && !p.mitreR; })) checks.push({ level: 'yellow', check: 'trulite-corner', msg: 'In Trulite, a 90° corner starts as a mitre. After setting it to overlap, open the corner and Save it again, or the mitre charge stays.' });
+  if (pivot) checks.push({ level: 'yellow', check: 'trulite-pivot', msg: "Trulite's builder overcharges pivot cut-outs until Trulite fixes it (confirmed 12/16/26). The invoice bills the normal hinge notch, as the engine does." });
   if (!A.package && hwSource !== 'Trulite price table') tru.push('hardware priced from FHC list + finish average, not Trulite prices');
   if (R.has('check.trulite_above') && sell > R('check.trulite_above')) tru.push('a big shower (over $' + R('check.trulite_above') + '), where a few percent is real money');
   if (tru.length) checks.push({ level: 'yellow', check: 'trulite', msg: 'Check in Trulite before quoting: ' + tru.join('; ') });
