@@ -989,6 +989,23 @@ function priceShower(job, rates, priceList, variance) {
     endu = { sqft: eSq, raw: money(raw), base: money(base), sell: dollarsUp(base * m.enduroshield) };
   }
 
+  // ---------- "Check in Trulite": layouts and prices the engine has too little Trulite data on (Colby 12/16/26).
+  // A shower priced from Trulite's own numbers (actuals) needs no check for what those numbers cover.
+  var tru = [];
+  if (!A.glass) {
+    if (pieces.some(function (p) { return p.kind === 'step'; })) tru.push('step panel on a knee wall (most size misses are step panels)');
+    var halfHinge = pieces.filter(function (p) { return p.kind === 'door' && p.hingeOff && pieces.some(function (q) { return q.hingePanel && q.kind !== 'door' && q.t === '1/2' && p.t !== '1/2'; }); });
+    if (halfHinge.length) tru.push('door hinged off a 1/2" panel (Trulite cut 3 of 8 of these 1/8-1/4" wider)');
+    if (saloonDoors.length) tru.push('saloon doors (one Trulite design so far)');
+    if (SL && !SL.confirmed) tru.push(SL.name + ' (no real order yet)');
+    if (pivot) tru.push('pivot hinges');
+    if (L.header && !SL) tru.push('header');
+    if (pieces.some(function (p) { return p.corners.clip || p.corners.radius || p.mitreL || p.mitreR; })) tru.push('clipped, radius or mitred glass');
+  }
+  if (!A.package && hwSource !== 'Trulite price table') tru.push('hardware priced from FHC list + finish average, not Trulite prices');
+  if (R.has('check.trulite_above') && sell > R('check.trulite_above')) tru.push('a big shower (over $' + R('check.trulite_above') + '), where a few percent is real money');
+  if (tru.length) checks.push({ level: 'yellow', check: 'trulite', msg: 'Check in Trulite before quoting: ' + tru.join('; ') });
+
   return {
     version: SHOWER_ENGINE_VERSION,
     config: L.legacyConfig || pieces.map(function (p) { return (p.ret ? p.ret + '° return ' : '') + ({ door: 'door', panel: 'panel', notch: 'notch panel', step: 'step panel' })[p.kind]; }).join(' · '),
@@ -1064,7 +1081,7 @@ function priceJob(job, rates, priceList, variance) {
   }
 
   var checks = [];
-  lines.forEach(function (l) { l.result.checks.forEach(function (c) { checks.push({ level: c.level, msg: l.label + ': ' + c.msg }); }); });
+  lines.forEach(function (l) { l.result.checks.forEach(function (c) { checks.push({ level: c.level, check: c.check, msg: l.label + ': ' + c.msg }); }); });
   if (!job.customer || !job.customer.name) checks.push({ level: 'yellow', msg: 'No customer name' });
   return {
     customer: job.customer || {}, quoteNumber: job.quoteNumber || '',
@@ -2328,7 +2345,7 @@ function render() {
   const unmeasured = !String(s.width || '').trim() || !String(s.height || '').trim();
   if (unmeasured) { $('price').textContent = '—'; $('endu').textContent = ''; fl = [{ level: 'yellow', msg: 'Enter the opening width and height to price this shower.' }]; }
   if (rateSource.diffs.length) fl.push({ level: 'yellow', msg: `Priced with ${rateSource.diffs.length} rate change(s) from Google Sheets; tap "Rates" at the bottom to see them` });
-  $('flags').innerHTML = fl.length ? fl.map(c => `<div class="flag ${c.level}">${c.level === 'red' ? 'Stop: ' : 'Check: '}${esc(c.msg)}</div>`).join('')
+  $('flags').innerHTML = fl.length ? fl.map(c => `<div class="flag ${c.level}">${c.level === 'red' ? 'Stop: ' : c.check === 'trulite' ? '' : 'Check: '}${esc(c.msg)}</div>`).join('')
     : '<div class="flag ok">No flags on this shower.</div>';
   const m = r.markups, rows = [
     ['Glass + fab cost', usd2(r.cost.glassFab), '× ' + m.glassFab, usd2(r.sell.glass)],
@@ -2665,6 +2682,7 @@ function propBuild(p, withSig) {
 function propChecks(p, built) {
   const c = proposalChecklist(p, built), errs = c.errors.slice(), notes = c.notes.slice();
   last.checks.filter(x => x.level === 'red').forEach(x => errs.push('Price: ' + x.msg));
+  last.checks.filter(x => x.check === 'trulite').forEach(x => notes.push(x.msg));
   if (!mySignature()) errs.push('Your signature is not set up on this phone (tap "Set up my signature" below)');
   if (!p.showers.length) errs.push('No measured shower to put on the proposal');
   if (custSigned && !signedFor(p)) notes.push('The proposal changed after the customer signed: the signature is left off. Have them sign again if needed.');
