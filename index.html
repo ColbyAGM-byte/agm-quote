@@ -731,6 +731,12 @@ function priceShower(job, rates, priceList, variance) {
   all.forEach(function (p, k) {
     if (p.type !== 'door' || p.slider) return;
     var hp = p.hingeSide === 'right' ? all[k + 1] : all[k - 1];
+    // A pivot door turns on pivots at the top and bottom, not on the glass beside it (Extreme 501, Hudson MST header designs).
+    // With no header there's no wall for the top pivot: Trulite's designs used a glass-mount top pivot (PATGS02) and transom glass.
+    if (pivot) {
+      if (hp && hp.type !== 'door' && hp.type !== 'gap' && !L.header) yellow('Pivot door with glass on its pivot side and no header: there is no wall for the top pivot (PAT90). Trulite designs used a glass-mount top pivot (PATGS02) with glass above. Price the top pivot in Trulite.');
+      return;
+    }
     if (hp && hp.type !== 'door' && hp.type !== 'gap' && (hp.channel === 'wall' || hp.channel === 'full')) {
       hp.channelRefused = true;
       yellow('A door hinges off the ' + (hp.ret ? 'return ' : '') + 'panel set to U-channel: U-channel can\'t carry a door, so that panel is priced with heavy-duty wall clamps (BFC90), not U-channel.');
@@ -934,7 +940,8 @@ function priceShower(job, rates, priceList, variance) {
     if (a2.kind === 'gap' || b2.kind === 'gap') continue;
     var angle = (a2.ret ? a2.ret : 0) || (b2.ret ? b2.ret : 0);
     if (a2.ret && b2.ret) angle = 0;
-    var doorHere = (a2.kind === 'door' && a2.hingeSide === 'right') ? a2 : (b2.kind === 'door' && b2.hingeSide === 'left') ? b2 : null;
+    // A pivot door never hangs off the glass beside it (pivots top and bottom): no glass-to-glass hinge, no hinge panel
+    var doorHere = pivot ? null : (a2.kind === 'door' && a2.hingeSide === 'right') ? a2 : (b2.kind === 'door' && b2.hingeSide === 'left') ? b2 : null;
     // A door hinged off a step panel: the bottom hinge is below the glass, on the knee wall (wall-mount), the top hinge is glass-to-glass
     // (Trulite design 182959, Bay Tree 2nd MST option 2: CLN180 x1 + CLNF1 x1 on that door).
     if (doorHere) { var hp = doorHere === a2 ? b2 : a2; joints.push({ type: 'hinge', angle: angle || 180, door: doorHere, panel: hp, kneeWall: hp.kind === 'step' }); hp.hingePanel = true; doorHere.hingeOff = hp.kind; }
