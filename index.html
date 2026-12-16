@@ -139,6 +139,16 @@ tr.sum td{font-weight:600;border-bottom:0}
 .tot b{white-space:nowrap}
 .cost{display:block}
 body.cv .cost{display:none}
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
+.sheetin{max-width:760px;margin:0 auto;padding:16px max(4vw,16px) 60px}
+.sheet textarea,label.pt textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;line-height:1.4;resize:vertical}
+label.pt{margin-top:10px}
+.psh{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.psh h3{font-size:17px}
+.psh .row{margin-bottom:4px}
+.psh .price2{font-weight:600}
+#sigPad{width:100%;height:auto;aspect-ratio:3/1;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none;margin:8px 0}
+.flag.ok2{background:var(--panel);color:var(--mute)}
 .bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);font-size:15px;z-index:5}
 .bar b{font-family:"Inter Tight",Inter,sans-serif;font-size:20px;white-space:nowrap}
 @media(min-width:960px){.bar{display:none}}
@@ -155,7 +165,8 @@ body.cv .cost{display:none}
     </div>
     <div class="tot" id="totals"></div>
     <div class="row" style="margin-top:12px;justify-content:flex-start">
-      <button class="btn primary" id="saveBtn" type="button">Save to job folder</button>
+      <button class="btn primary" id="propBtn" type="button">Proposal</button>
+      <button class="btn" id="saveBtn" type="button">Save to job folder</button>
       <button class="btn" id="draftBtn" type="button">Gmail draft</button>
       <button class="btn" id="copyBtn" type="button">Copy summary</button>
     </div>
@@ -171,9 +182,11 @@ body.cv .cost{display:none}
     <div class="grid" style="margin-top:8px">
       <label class="f">Customer<input id="j_name" data-j="name" autocomplete="off"></label>
       <label class="f">Job name (homeowner / project)<input id="j_job" data-j="job" autocomplete="off"></label>
-      <label class="f">Address<input id="j_address" data-j="address" autocomplete="off"></label>
+      <label class="f">Job address (street, city)<input id="j_address" data-j="address" autocomplete="off"></label>
       <label class="f">Quote #<input id="j_quote" data-j="quoteNumber" inputmode="numeric" autocomplete="off"></label>
       <label class="f">Customer email<input id="j_email" data-j="email" type="email" inputmode="email" autocomplete="off"></label>
+      <label class="f">Customer phone<input id="j_phone" data-j="phone" type="tel" inputmode="tel" autocomplete="off"></label>
+      <label class="f">Customer address (if not the job)<input id="j_custAddress" data-j="custAddress" autocomplete="off"></label>
     </div>
     <h3>Customer type</h3>
     <div class="seg" data-seg="customerType"><button type="button" data-v="contractor">Contractor</button><button type="button" data-v="homeowner">Homeowner</button></div>
@@ -206,6 +219,40 @@ body.cv .cost{display:none}
 </section>
 </main>
 
+<div class="sheet" id="prop" hidden role="dialog" aria-modal="true" aria-labelledby="propH">
+  <div class="sheetin">
+    <div class="row"><h2 id="propH">Proposal</h2><button class="btn" id="propClose" type="button">Close</button></div>
+    <p class="note">Wording is drafted from the sizes. Change any line; your changes stay with the shower. Made on this phone, so it works without signal.</p>
+    <div class="grid" style="margin-top:10px">
+      <label class="f">Proposal date<input id="pp_date" type="date"></label>
+      <label class="tgl" style="color:var(--ink)"><input id="pp_totals" type="checkbox" style="accent-color:var(--blue)"> Bottom totals (only if asked)</label>
+    </div>
+    <div id="propShowers"></div>
+    <label class="f pt">Exclusions<textarea id="pp_excl" rows="2"></textarea></label>
+    <label class="f pt">Added to the note (optional)<textarea id="pp_note" rows="2"></textarea></label>
+    <h3 style="margin-top:16px">Pre-send checklist</h3>
+    <div class="flags" id="propCheck"></div>
+    <div class="row" style="justify-content:flex-start;margin-top:8px">
+      <button class="btn primary" id="ppView" type="button">View PDF</button>
+      <button class="btn" id="ppSign" type="button">Customer signs</button>
+      <button class="btn" id="ppSave" type="button">Save PDF to job folder</button>
+      <button class="btn" id="ppDraft" type="button">Gmail draft with PDF</button>
+    </div>
+    <p class="note" id="propMsg" role="status"></p>
+    <div id="sigBox" class="card" hidden style="margin-top:12px;background:var(--bg)">
+      <h3 id="sigTitle">Customer signature</h3>
+      <p class="note" id="sigNote">The customer signs with a finger. It goes on the Signature line, dated today: this accepts the proposal as shown.</p>
+      <canvas id="sigPad" width="900" height="300" aria-label="Signature pad"></canvas>
+      <label class="f" id="sigNameF">Customer name (printed)<input id="sigName" autocomplete="off"></label>
+      <div class="row" style="justify-content:flex-start;margin-top:8px">
+        <button class="btn primary" id="sigOk" type="button">Accept and sign</button>
+        <button class="btn" id="sigClear" type="button">Clear</button>
+        <button class="btn" id="sigCancel" type="button">Cancel</button>
+      </div>
+    </div>
+    <p class="note" id="mySigLine"></p>
+  </div>
+</div>
 <div class="bar" id="bar" role="button" tabindex="0" aria-label="Show the price"><span id="barShower"></span><b id="barTotal"></b></div>
 <div class="kp" id="kp" hidden aria-label="Fraction keypad">
   <div class="shown"><span id="kpLabel"></span><b id="kpVal"></b></div>
@@ -736,7 +783,7 @@ function priceShower(job, rates, priceList, variance) {
     var doorHere = (a2.kind === 'door' && a2.hingeSide === 'right') ? a2 : (b2.kind === 'door' && b2.hingeSide === 'left') ? b2 : null;
     // A door hinged off a step panel: the bottom hinge is below the glass, on the knee wall (wall-mount), the top hinge is glass-to-glass
     // (Trulite design 182959, Bay Tree 2nd MST option 2: CLN180 x1 + CLNF1 x1 on that door).
-    if (doorHere) { var hp = doorHere === a2 ? b2 : a2; joints.push({ type: 'hinge', angle: angle || 180, door: doorHere, panel: hp, kneeWall: hp.kind === 'step' }); hp.hingePanel = true; }
+    if (doorHere) { var hp = doorHere === a2 ? b2 : a2; joints.push({ type: 'hinge', angle: angle || 180, door: doorHere, panel: hp, kneeWall: hp.kind === 'step' }); hp.hingePanel = true; doorHere.hingeOff = hp.kind; }
     else if (a2.kind !== 'door' && b2.kind !== 'door') joints.push({ type: 'clamp', angle: angle || 180, a: a2, b: b2, slip: angle === 90 || (angle === 135 && !a2.cbuR) });
   }
   var minSq = R('supplier.trulite.min_sqft');
@@ -941,7 +988,7 @@ function priceShower(job, rates, priceList, variance) {
   return {
     version: SHOWER_ENGINE_VERSION,
     config: L.legacyConfig || pieces.map(function (p) { return (p.ret ? p.ret + '° return ' : '') + ({ door: 'door', panel: 'panel', notch: 'notch panel', step: 'step panel' })[p.kind]; }).join(' · '),
-    pieces: pieces.map(function (p) { return { name: p.name, kind: p.kind, ret: p.ret, hingeSide: p.hingeSide, notch: p.notch, notchOut: p.notchOut, t: p.t, corners: p.corners, mitre: p.mitreL || p.mitreR, raw: { w: money(p.raw.w), h: money(p.raw.h) }, block: p.w + ' x ' + p.h, w: p.w, h: p.h, sqft: p.sqft, shaped: p.shaped, clamps: p.clamps }; }),
+    pieces: pieces.map(function (p) { return { name: p.name, kind: p.kind, ret: p.ret, hingeSide: p.hingeSide, hingeOff: p.hingeOff, hingePanel: !!p.hingePanel, notch: p.notch, notchOut: p.notchOut, t: p.t, corners: p.corners, mitre: p.mitreL || p.mitreR, raw: { w: money(p.raw.w), h: money(p.raw.h) }, block: p.w + ' x ' + p.h, w: p.w, h: p.h, sqft: p.sqft, shaped: p.shaped, clamps: p.clamps }; }),
     glass: { thickness: t, type: gtype, sqft: money(sqft), rate: glassRate, amount: glass, mixed: pieces.some(function (p) { return p.t && p.t !== t; }) },
     fab: fab, fabTotal: fabTotal,
     glassFabCalc: glassFabCalc,
@@ -1026,6 +1073,793 @@ if (typeof module !== 'undefined') {
   module.exports = { buildVarianceTable: buildVarianceTable, buildPriceList: buildPriceList, priceShower: priceShower, priceJob: priceJob };
 }
 
+/**
+ * AGM Estimating — a small PDF writer for proposals, made on the phone with no connection.
+ *
+ * Plain JavaScript with no imports (same rules as core.js). Text uses the four standard
+ * PDF Times fonts, so nothing is embedded: Times has the same widths as Liberation Serif,
+ * the font the old ReportLab builder used, so lines break where they always have.
+ * Pictures are JPEGs, placed as they are (the logo, signatures drawn on the phone).
+ *
+ *   var doc = pdfDoc({ title: 'AGM Glass Proposal #98124', author: 'Active Glass & Mirror' });
+ *   var pg = doc.page();                         // 612 x 792 (letter)
+ *   pg.text(28.8, 700, 'Hello', 'B', 12);         // x, baseline y from the BOTTOM, font R/B/I/BI, size
+ *   pg.image(doc.jpeg(bytes), x, y, w, h);
+ *   doc.bytes() -> Uint8Array; doc.base64() -> string
+ */
+
+// FONT WIDTHS START
+var PDF_WIDTHS = {
+  'Times-Roman': [250,333,408,500,500,833,778,180,333,333,500,564,250,333,250,278,500,500,500,500,500,500,500,500,500,500,278,278,564,564,564,444,921,722,667,667,722,611,556,722,722,333,389,722,611,889,722,722,556,722,667,556,611,722,722,944,722,722,611,333,278,333,469,500,333,444,500,444,500,444,333,500,500,278,278,500,278,778,500,500,500,500,333,389,278,500,500,722,500,500,444,480,200,480,541,761,500,0,333,500,444,1000,500,500,333,1000,556,333,889,0,611,0,0,333,333,444,444,350,500,1000,333,980,389,333,722,0,444,722,250,333,500,500,500,500,200,500,333,760,276,500,564,333,760,333,400,564,300,300,333,500,453,250,333,300,310,500,750,750,750,444,722,722,722,722,722,722,889,667,611,611,611,611,333,333,333,333,722,722,722,722,722,722,722,564,722,722,722,722,722,722,556,500,444,444,444,444,444,444,667,444,444,444,444,444,278,278,278,278,500,500,500,500,500,500,500,564,500,500,500,500,500,500,500,500],
+  'Times-Bold': [250,333,555,500,500,1000,833,278,333,333,500,570,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,570,570,570,500,930,722,667,722,722,667,611,778,778,389,500,778,667,944,722,778,611,778,722,556,667,722,722,1000,722,722,667,333,278,333,581,500,333,500,556,444,556,444,333,500,556,278,333,556,278,833,556,500,556,556,444,389,333,556,500,722,500,500,444,394,220,394,520,761,500,0,333,500,500,1000,500,500,333,1000,556,333,1000,0,667,0,0,333,333,500,500,350,500,1000,333,1000,389,333,722,0,444,722,250,333,500,500,500,500,220,500,333,747,300,500,570,333,747,333,400,570,300,300,333,556,540,250,333,300,330,500,750,750,750,500,722,722,722,722,722,722,1000,722,667,667,667,667,389,389,389,389,722,722,778,778,778,778,778,570,778,722,722,722,722,722,611,556,500,500,500,500,500,500,722,444,444,444,444,444,278,278,278,278,500,556,500,500,500,500,500,570,500,556,556,556,556,500,556,500],
+  'Times-Italic': [250,333,420,500,500,833,778,214,333,333,500,675,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,675,675,675,500,920,611,611,667,722,611,611,722,722,333,444,667,556,833,667,722,611,722,611,500,556,722,611,833,611,556,556,389,278,389,422,500,333,500,500,444,500,444,278,500,500,278,278,444,278,722,500,500,500,500,389,389,278,500,444,667,444,444,389,400,275,400,541,761,500,0,333,500,556,889,500,500,333,1000,500,333,944,0,556,0,0,333,333,556,556,350,500,889,333,980,389,333,667,0,389,556,250,389,500,500,500,500,275,500,333,760,276,500,675,333,760,333,400,675,300,300,333,500,523,250,333,300,310,500,750,750,750,500,611,611,611,611,611,611,889,667,611,611,611,611,333,333,333,333,722,667,722,722,722,722,722,675,722,722,722,722,722,556,611,500,500,500,500,500,500,500,667,444,444,444,444,444,278,278,278,278,500,500,500,500,500,500,500,675,500,500,500,500,500,444,500,444],
+  'Times-BoldItalic': [250,389,555,500,500,833,778,278,333,333,500,570,250,333,250,278,500,500,500,500,500,500,500,500,500,500,333,333,570,570,570,500,832,667,667,667,722,667,667,722,778,389,500,667,611,889,722,722,611,722,667,556,611,722,667,889,667,611,611,333,278,333,570,500,333,500,500,444,500,444,333,500,556,278,278,500,278,778,556,500,500,500,389,389,278,556,444,667,500,444,389,348,220,348,570,761,500,0,333,500,500,1000,500,500,333,1000,556,333,944,0,611,0,0,333,333,500,500,350,500,1000,333,1000,389,333,722,0,389,611,250,389,500,500,500,500,220,500,333,747,266,500,606,333,747,333,400,570,300,300,333,576,500,250,333,300,300,500,750,750,750,500,667,667,667,667,667,667,944,667,667,667,667,667,389,389,389,389,722,722,722,722,722,722,722,570,722,722,722,722,722,611,611,500,500,500,500,500,500,500,722,444,444,444,444,444,278,278,278,278,500,556,500,500,500,500,500,570,500,556,556,556,556,444,500,444]
+};
+// FONT WIDTHS END
+
+var PDF_FONTS = { R: 'Times-Roman', B: 'Times-Bold', I: 'Times-Italic', BI: 'Times-BoldItalic' };
+
+// Unicode -> WinAnsi (cp1252) for the characters above 0x7F that differ from Latin-1.
+var PDF_CP1252 = { 0x20AC: 128, 0x201A: 130, 0x0192: 131, 0x201E: 132, 0x2026: 133, 0x2020: 134, 0x2021: 135, 0x02C6: 136,
+  0x2030: 137, 0x0160: 138, 0x2039: 139, 0x0152: 140, 0x017D: 142, 0x2018: 145, 0x2019: 146, 0x201C: 147, 0x201D: 148,
+  0x2022: 149, 0x2013: 150, 0x2014: 151, 0x02DC: 152, 0x2122: 153, 0x0161: 154, 0x203A: 155, 0x0153: 156, 0x017E: 158, 0x0178: 159 };
+
+/** Text -> WinAnsi codes; anything the fonts can't show becomes "?". */
+function pdfCodes(s) {
+  var out = [];
+  s = String(s == null ? '' : s);
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    if (c === 0x2032 || c === 0x2033) c = c === 0x2033 ? 0x22 : 0x27;   // prime marks
+    if (c === 0xA0) c = 0x20;
+    if (c >= 32 && c < 127) out.push(c);
+    else if (c >= 160 && c <= 255) out.push(c);
+    else if (PDF_CP1252[c]) out.push(PDF_CP1252[c]);
+    else if (c === 9 || c === 10 || c === 13) out.push(32);
+    else out.push(63);
+  }
+  return out;
+}
+
+/** Width in points of text in one of the fonts (R, B, I, BI or a full Times name). */
+function pdfWidth(s, font, size) {
+  var w = PDF_WIDTHS[PDF_FONTS[font] || font], codes = pdfCodes(s), t = 0;
+  for (var i = 0; i < codes.length; i++) t += w[codes[i] - 32] || 0;
+  return t * size / 1000;
+}
+
+/** JPEG size from its frame header. */
+function jpegSize(bytes) {
+  var i = 2;
+  while (i < bytes.length) {
+    if (bytes[i] !== 0xFF) { i++; continue; }
+    var m = bytes[i + 1];
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) {
+      return { h: (bytes[i + 5] << 8) | bytes[i + 6], w: (bytes[i + 7] << 8) | bytes[i + 8], comps: bytes[i + 9] };
+    }
+    i += 2 + ((bytes[i + 2] << 8) | bytes[i + 3]);
+  }
+  throw new Error('Not a JPEG');
+}
+
+function pdfBase64ToBytes(b64) {
+  if (typeof atob === 'function') {
+    var bin = atob(b64), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  return new Uint8Array(Buffer.from(b64, 'base64'));
+}
+function pdfBytesToBase64(bytes) {
+  if (typeof btoa === 'function') {
+    var s = '', CH = 0x8000;
+    for (var i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    return btoa(s);
+  }
+  return Buffer.from(bytes).toString('base64');
+}
+
+function pdfNum(n) { var s = (Math.round(n * 1000) / 1000).toFixed(3); return s.replace(/\.?0+$/, '') || '0'; }
+function pdfStr(codes) {
+  var s = '(';
+  for (var i = 0; i < codes.length; i++) {
+    var c = codes[i];
+    if (c === 40 || c === 41 || c === 92) s += '\\' + String.fromCharCode(c);
+    else if (c < 32 || c > 126) s += '\\' + ('00' + c.toString(8)).slice(-3);
+    else s += String.fromCharCode(c);
+  }
+  return s + ')';
+}
+function pdfInfoStr(s) { return pdfStr(pdfCodes(s)); }
+
+function pdfDoc(info) {
+  info = info || {};
+  var pages = [], images = [];
+  var W = info.width || 612, H = info.height || 792;
+
+  function page() {
+    var ops = [], used = {};
+    var pg = {
+      width: W, height: H,
+      /** text at x, baseline y (from the bottom of the page) */
+      /** text at x, baseline y; wordSpace (optional) is added to every space, as ReportLab does */
+      text: function (x, y, s, font, size, wordSpace) {
+        font = PDF_FONTS[font] ? font : 'R';
+        used[font] = 1;
+        var tw = wordSpace ? pdfNum(wordSpace) + ' Tw ' : '';
+        ops.push('BT /F' + font + ' ' + pdfNum(size) + ' Tf ' + tw + pdfNum(x) + ' ' + pdfNum(y) + ' Td ' + pdfStr(pdfCodes(s)) + ' Tj ' + (tw ? '0 Tw ' : '') + 'ET');   // Tw outlives ET: reset it
+        return pdfWidth(s, font, size) + (wordSpace || 0) * (s.split(' ').length - 1);
+      },
+      textRight: function (xRight, y, s, font, size) { return pg.text(xRight - pdfWidth(s, font, size), y, s, font, size); },
+      line: function (x1, y1, x2, y2, width) {
+        ops.push(pdfNum(width || 1) + ' w ' + pdfNum(x1) + ' ' + pdfNum(y1) + ' m ' + pdfNum(x2) + ' ' + pdfNum(y2) + ' l S');
+      },
+      /** rectangle from its lower-left corner; opts {fill: [r,g,b] 0-1, stroke: true, width} */
+      rect: function (x, y, w, h, opts) {
+        opts = opts || {};
+        var s = 'q ';
+        if (opts.fill) s += opts.fill.map(pdfNum).join(' ') + ' rg ';
+        s += pdfNum(opts.width || 1) + ' w ' + [x, y, w, h].map(pdfNum).join(' ') + ' re ';
+        s += opts.fill && opts.stroke ? 'B' : opts.fill ? 'f' : 'S';
+        ops.push(s + ' Q');
+      },
+      image: function (img, x, y, w, h) {
+        ops.push('q ' + [w, 0, 0, h, x, y].map(pdfNum).join(' ') + ' cm /Im' + img.n + ' Do Q');
+      },
+      _ops: ops, _fonts: used
+    };
+    pages.push(pg);
+    return pg;
+  }
+
+  /** A JPEG (Uint8Array or base64) to place with page.image(). */
+  function jpeg(data) {
+    var bytes = typeof data === 'string' ? pdfBase64ToBytes(data.replace(/^data:[^,]*,/, '')) : data;
+    var sz = jpegSize(bytes);
+    var img = { n: images.length + 1, bytes: bytes, w: sz.w, h: sz.h, comps: sz.comps };
+    images.push(img);
+    return img;
+  }
+
+  function bytes() {
+    var chunks = [], len = 0, offsets = [];
+    function put(s) {
+      if (typeof s === 'string') { var b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xFF; s = b; }
+      chunks.push(s); len += s.length;
+    }
+    var objs = [];   // [id, writer]
+    var nextId = 1;
+    function reserve() { return nextId++; }
+    var catalog = reserve(), pagesId = reserve(), infoId = reserve();
+    var fontIds = {};
+    Object.keys(PDF_FONTS).forEach(function (k) { fontIds[k] = reserve(); });
+    var imgIds = images.map(function () { return reserve(); });
+    var pageIds = pages.map(function () { return [reserve(), reserve()]; });
+
+    put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    function obj(id, body) { offsets[id] = len; put(id + ' 0 obj\n'); put(body); put('\nendobj\n'); }
+
+    obj(catalog, '<< /Type /Catalog /Pages ' + pagesId + ' 0 R >>');
+    obj(pagesId, '<< /Type /Pages /Count ' + pages.length + ' /Kids [' + pageIds.map(function (p) { return p[0] + ' 0 R'; }).join(' ') + '] >>');
+    var d = new Date(), pad = function (n) { return ('0' + n).slice(-2); };
+    var stamp = 'D:' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+    obj(infoId, '<< /Title ' + pdfInfoStr(info.title || '') + ' /Author ' + pdfInfoStr(info.author || '') +
+      ' /Producer (AGM Estimating) /CreationDate (' + (info.date || stamp) + ') >>');
+    Object.keys(PDF_FONTS).forEach(function (k) {
+      obj(fontIds[k], '<< /Type /Font /Subtype /Type1 /BaseFont /' + PDF_FONTS[k] + ' /Encoding /WinAnsiEncoding >>');
+    });
+    images.forEach(function (img, i) {
+      offsets[imgIds[i]] = len;
+      put(imgIds[i] + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + img.w + ' /Height ' + img.h +
+        ' /ColorSpace /' + (img.comps === 1 ? 'DeviceGray' : img.comps === 4 ? 'DeviceCMYK' : 'DeviceRGB') +
+        ' /BitsPerComponent 8 /Filter /DCTDecode /Length ' + img.bytes.length + ' >>\nstream\n');
+      put(img.bytes);
+      put('\nendstream\nendobj\n');
+    });
+    pages.forEach(function (pg, i) {
+      var content = pg._ops.join('\n');
+      var fontRes = Object.keys(PDF_FONTS).map(function (k) { return '/F' + k + ' ' + fontIds[k] + ' 0 R'; }).join(' ');
+      var imgRes = images.map(function (img, j) { return '/Im' + img.n + ' ' + imgIds[j] + ' 0 R'; }).join(' ');
+      obj(pageIds[i][0], '<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Contents ' + pageIds[i][1] +
+        ' 0 R /Resources << /Font << ' + fontRes + ' >>' + (imgRes ? ' /XObject << ' + imgRes + ' >>' : '') + ' >> >>');
+      var cb = pdfCodesRaw(content);
+      offsets[pageIds[i][1]] = len;
+      put(pageIds[i][1] + ' 0 obj\n<< /Length ' + cb.length + ' >>\nstream\n'); put(cb); put('\nendstream\nendobj\n');
+    });
+    var xref = len, n = nextId;
+    var x = 'xref\n0 ' + n + '\n0000000000 65535 f \n';
+    for (var id = 1; id < n; id++) x += ('0000000000' + offsets[id]).slice(-10) + ' 00000 n \n';
+    put(x + 'trailer\n<< /Size ' + n + ' /Root ' + catalog + ' 0 R /Info ' + infoId + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    var out = new Uint8Array(len), at = 0;
+    chunks.forEach(function (c) { out.set(c, at); at += c.length; });
+    return out;
+  }
+
+  return { page: page, jpeg: jpeg, bytes: bytes, base64: function () { return pdfBytesToBase64(bytes()); }, pages: pages };
+}
+
+/** content streams are already ASCII (non-ASCII text is octal-escaped) */
+function pdfCodesRaw(s) { var b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xFF; return b; }
+
+if (typeof module !== 'undefined') {
+  module.exports = { pdfDoc: pdfDoc, pdfWidth: pdfWidth, pdfCodes: pdfCodes, jpegSize: jpegSize, pdfBase64ToBytes: pdfBase64ToBytes, pdfBytesToBase64: pdfBytesToBase64 };
+}
+
+/**
+ * AGM Estimating — the customer proposal PDF and its pre-send checklist.
+ *
+ * A JavaScript port of AGM_Proposal_Builder.py (the ReportLab builder used in the
+ * "[EST] Shower doors" Claude project, 12/8/26), so the phone makes the same proposal
+ * Colby has been sending: same layout, wording, page breaks and price lines. Needs core/pdf.js.
+ * Shared by every scope: the scope text comes in ready-made (showers/proposal.js writes it).
+ *
+ * proposal = {
+ *   quote: '98124',                       // blank -> checklist note, never invented
+ *   date: '2026-12-10',                   // optional, default today
+ *   customer: { name, address, phone, email },
+ *   job: { name, street, city },
+ *   showers: [{
+ *     label: 'Master',                    // omit on a single-shower proposal
+ *     type: 'frameless',                  // frameless | semi-frameless | framed | slider | panel-only | door
+ *     has_door: true,
+ *     scope: 'Furnish & install (1) frameless shower door & panel per the attached drawing. ...',
+ *     glass: '3/8” clear tempered', finish: 'brushed nickel',
+ *     hardware: 'wall mount hinges, clamps, back-to-back 8” c-pull handle, all sweeps & seals included',
+ *     extra: '', extra_bold: false,       // optional extra scope line
+ *     price: 2014,                        // rounded-up sell price
+ *     enduroshield: 269,                  // null when not offered -> set es_reason
+ *     adds: [{ label: 'ADD for removal & disposal of existing shower', price: 180 }],
+ *     door_width: 28, block_width: 30     // optional, lets the checklist catch block size on the proposal
+ *   }],
+ *   totals: false,                        // true -> totals without / with Enduro Shield (only when Colby asks)
+ *   option_totals: [{ label, without, with }],
+ *   exclusions: null, note: null, note_extra: ''
+ * }
+ * assets = {
+ *   logo: JPEG (Uint8Array or base64),           // AGM logo, from the proposal template
+ *   signature: JPEG,                             // Colby's authorized signature (optional)
+ *   accepted: { signature: JPEG, name, date }    // the customer's signature, signed on the phone (optional)
+ * }
+ */
+
+var PROP = {
+  W: 612, H: 792, L: 28.8, R: 581.4, COL: 100.8, TEXT_R: 578.0, BOTTOM_P1: 728, BOTTOM_PN: 730, START1: 273, START_N: 41,
+  EXCLUSIONS: 'Blocking, electrical, painting, off hour installation.',
+  NOTE: 'Finish on all hardware varies from different manufacturers and may not always match other fixtures; ' +
+    'we at Active Glass & Mirror strive to match all hardware as close as possible. Heavy shower units are ' +
+    'prone to water misting around hinge side of door and can potentially collect on the floor. This is not ' +
+    'a leak and is standard with daily use. A bath mat is recommended to prevent slippage. Due to weight of wall ' +
+    'mounted doors and delicate tile, Active Glass & Mirror cannot assume the liability of broken or stress ' +
+    'cracked tile.',
+  INTRO: 'We are pleased to confirm our Quotation for the following scope of materials to be furnished and installed ' +
+    'at the above mentioned project. Please be sure to read inclusions, exclusions, and terms of Proposal.',
+  ES_LABEL: 'ADD FOR ENDURO SHIELD COATING',
+  TERMS_7: [
+    'All materials guaranteed to be as specified. All work to be completed in a workmanlike manner according to standard practices. Any alteration or deviation from above spec’s involving extra costs',
+    'will be executed only upon written orders, and will be an extra charge over and above the estimate. All agreements contingent upon strikes, accidents, or delays beyond our control Owners to carry',
+    'fire, tornado, and other necessary insurance. Our workers are fully covered by Workman’s Compensation Insurance.'
+  ],
+  ACCEPT_7: [
+    'I (Purchaser) understand that signing this proposal creates a binding contract upon the terms stated herein. The above prices, specifications and conditions',
+    'are satisfactory and hereby accepted. You are authorized to do the above outlined work as specified.'
+  ],
+  LEGAL_7B: [
+    'By signing this proposal, I agree to timely pay all sums due under this contract. I understand that if I should fail to pay any sums due under this contract that Active Glass & Mirror may',
+    'file and action in the appropriate court to enforce collection of the amount due. Should Active Glass & Mirror be forced to resort to legal action to collect amounts due, I expressly agree,',
+    'as evidenced by my signature, to pay all costs and attorney’s fees associated with collecting the debt owed under this contract to the extent allowed by the court of applicable law.'
+  ],
+  ENTIRE_7B: 'This agreement represents the entire agreement between the parties and may be modified by a writing signed by both parties.',
+  ADDRESS: '8040 Moss Creek Rd Myrtle Beach, SC 29588',
+  PHONES: 'Office (843) 650-2468 Fax (843) 650-4468',
+  // Liberation Serif ascent/descent (per point of size), as ReportLab measured them for line spacing
+  ASC: { R: 0.693359375, B: 0.67724609375 }, DESC: 0.2158203125
+};
+
+function propMoney(x) {
+  var n = Math.round(Number(x) * 100) / 100, neg = n < 0; n = Math.abs(n);
+  var whole = Math.floor(n), cents = Math.round((n - whole) * 100);
+  return (neg ? '-' : '') + '$' + String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + ('0' + cents).slice(-2);
+}
+
+function propDate(iso) {
+  var d;
+  if (iso) { var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(iso); }
+  else d = new Date();
+  var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return days[d.getDay()] + ', ' + months[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+}
+
+/** template "top" (distance from the page top to the text box top) -> baseline y from the bottom */
+function propB(top, size) { return PROP.H - top - 0.784 * size; }
+
+/**
+ * Rich text (runs of {t, f: 'R'|'B', s: size} and {br: true}) wrapped to a width the way
+ * ReportLab's Paragraph does it (greedy, autoLeading "max"), so lines break as before.
+ * Returns { lines: [{ items: [{x, t, f, s}], fs, asc, desc }], h } where h is the block height.
+ */
+function propWrap(runs, size, leading, width) {
+  var lines = [], cur = null;
+  function newLine() { cur = { items: [], w: 0, words: 0, spaceNext: 0, gap: false }; lines.push(cur); }
+  newLine();
+  runs.forEach(function (r) {
+    if (r.br) { newLine(); return; }
+    var f = r.f || 'R', s = r.s || size;
+    String(r.t).split(/( +)/).forEach(function (p) {
+      if (p === '') return;
+      if (/^ +$/.test(p)) { if (cur.items.length) { cur.spaceNext = pdfWidth(' ', f, s); cur.gap = true; } return; }
+      var w = pdfWidth(p, f, s);
+      if (cur.items.length && !cur.gap) {
+        // continues the word before it (a bold label run straight into text): keep the word together
+        var start = cur.wordIdx, wordW = cur.w - cur.items[start].x + w;
+        if (start > 0 && cur.items[start].x + wordW > cur.limit + 1e-8) {
+          var moved = cur.items.splice(start), shift = moved[0].x, prev = cur;
+          prev.w = moved[0].x - moved[0].sp; prev.words--;
+          newLine();
+          moved.forEach(function (it, k) { it.x -= shift; if (!k) it.sp = 0; cur.items.push(it); });
+          cur.w = moved[moved.length - 1].x + pdfWidth(moved[moved.length - 1].t, moved[moved.length - 1].f, moved[moved.length - 1].s);
+          cur.wordIdx = 0; cur.words = 1;
+        }
+        cur.items.push({ x: cur.w, t: p, f: f, s: s, sp: 0 }); cur.w += w;
+      } else {
+        var sp = cur.items.length ? cur.spaceNext : 0;
+        // ReportLab lets each space shrink 5% before it breaks the line (rl_settings.spaceShrinkage)
+        var limit = width + 0.05 * pdfWidth(' ', f, s) * cur.words;
+        if (cur.items.length && cur.w + sp + w > limit + 1e-8) { newLine(); sp = 0; limit = width; }
+        cur.wordIdx = cur.items.length; cur.words++; cur.limit = limit;
+        cur.items.push({ x: cur.w + sp, t: p, f: f, s: s, sp: sp }); cur.w += sp + w;
+      }
+      cur.gap = false; cur.spaceNext = 0;
+    });
+  });
+  // ReportLab treats one plain run as a "simple" paragraph: lines a flat max(leading, ascent + descent) apart.
+  // An "&" (an entity in its markup), a second font or a line break makes it a fragment paragraph: per-line ascent/descent.
+  var simple = runs.length === 1 && !/[&<>]/.test(runs[0].t);
+  var h = 0;
+  lines.forEach(function (l) {
+    var fs = 0, asc = 0;
+    l.items.forEach(function (it) { fs = Math.max(fs, it.s); asc = Math.max(asc, (PROP.ASC[it.f] || PROP.ASC.R) * it.s); });
+    if (!l.items.length) { fs = size; asc = PROP.ASC.R * size; }
+    l.fs = fs; l.ascRaw = asc; l.descRaw = PROP.DESC * fs;
+    l.asc = Math.max(5 / 6 * leading, asc); l.desc = Math.max(leading / 6, l.descRaw);
+    l.adv = simple ? Math.max(leading, l.ascRaw + l.descRaw) : 0;
+    h += Math.max(l.ascRaw + l.descRaw, leading);
+  });
+  return { lines: lines, h: h, width: width };
+}
+
+/** Draw wrapped text with its top at `top` (distance from the page top), left edge x. */
+function propDrawWrap(pg, wrap, x, top, collect) {
+  var y = PROP.H - top - wrap.lines[0].fs;   // ReportLab: first baseline one font size below the top
+  wrap.lines.forEach(function (l, i) {
+    if (i) y -= l.adv || wrap.lines[i - 1].desc + l.asc;
+    // one text run per font, with real spaces, so the PDF's text copies and searches cleanly
+    // a line that runs past the width (allowed by the 5% space shrink) has its spaces squeezed
+    var nSp = l.items.filter(function (it) { return it.sp; }).length;
+    var ws = l.w > wrap.width + 1e-8 && nSp ? (wrap.width - l.w) / nSp : 0, k = 0;
+    var chunks = [];
+    l.items.forEach(function (it) {
+      if (it.sp) k++;
+      it.dx = it.x + ws * k;
+      var c = chunks[chunks.length - 1];
+      if (c && c.f === it.f && c.s === it.s) c.t += (it.sp ? ' ' : '') + it.t;
+      else { if (c && it.sp) c.t += ' '; chunks.push({ x: it.dx, t: it.t, f: it.f, s: it.s }); }
+    });
+    chunks.forEach(function (c) { pg.text(x + c.x, y, c.t, c.f, c.s, ws); });
+    if (collect) collect.push(chunks.map(function (c) { return c.t; }).join(''));
+  });
+}
+
+function propFitFont(text, font, size, width, min) {
+  min = min || 8;
+  while (size > min && pdfWidth(text, font, size) > width) size -= 0.5;
+  return size;
+}
+
+function propPriceGroups(p) {
+  var groups = [];
+  var single = p.showers.length === 1 && !p.showers[0].label;
+  p.showers.forEach(function (s) {
+    var g = [];
+    g.push([single ? spellDollars(s.price) : s.label, propMoney(s.price)]);
+    if (s.enduroshield) g.push([PROP.ES_LABEL, propMoney(s.enduroshield)]);
+    (s.adds || []).forEach(function (a) { g.push([a.label, propMoney(a.price)]); });
+    groups.push(g);
+  });
+  if (p.totals) {
+    var inc = p.showers.filter(function (s) { return !s.exclude_from_totals; });
+    var tot = inc.reduce(function (a, s) { return a + s.price; }, 0);
+    var totEs = tot + inc.reduce(function (a, s) { return a + (s.enduroshield || 0); }, 0);
+    groups.push([['TOTAL WITHOUT ENDURO SHIELD COATING', propMoney(tot)], ['TOTAL WITH ENDURO SHIELD COATING', propMoney(totEs)]]);
+  }
+  (p.option_totals || []).forEach(function (o) {
+    groups.push([[o.label + ' WITHOUT ENDURO SHIELD', propMoney(o.without)], [o.label + ' WITH ENDURO SHIELD', propMoney(o['with'])]]);
+  });
+  return groups;
+}
+
+/**
+ * Build the proposal PDF. Returns { doc, pages, text } — text is every line drawn,
+ * for the checklist's rendered-text sweep.
+ */
+function buildProposalPdf(p, assets) {
+  assets = assets || {};
+  var L = PROP.L, H = PROP.H, text = [];
+  var doc = pdfDoc({ title: 'AGM Glass Proposal' + (p.quote ? ' #' + p.quote : ''), author: 'Active Glass & Mirror' });
+  var logo = assets.logo ? doc.jpeg(assets.logo) : null;
+  var sig = assets.signature ? doc.jpeg(assets.signature) : null;
+  var acc = assets.accepted && assets.accepted.signature ? doc.jpeg(assets.accepted.signature) : null;
+  var pg;
+  function T(x, y, s, f, size) { text.push(s); return pg.text(x, y, s, f, size); }
+
+  // ---- blocks: { h, gap, draw(top) }
+  var multi = p.showers.length > 1 || p.showers.some(function (s) { return s.label; });
+  var blocks = p.showers.map(function (s, i) {
+    var runs = [];
+    var head = multi && s.label;
+    if (head) runs.push({ t: s.label + ':', f: 'B', s: 14 }, { t: ' ' });
+    runs.push({ t: s.scope || '' }, { br: true });
+    var gfh = [];
+    if (s.glass) gfh.push(['Glass:', String(s.glass).replace(/\.$/, '')]);
+    if (s.finish) gfh.push(['Finish:', String(s.finish).replace(/\.$/, '')]);
+    if (s.hardware) gfh.push(['Hardware:', String(s.hardware).replace(/\.$/, '')]);
+    gfh.forEach(function (x, j) { runs.push({ t: (j ? ' ' : '') + x[0], f: 'B' }, { t: ' ' + x[1] + '.' }); });
+    if (s.extra) runs.push({ br: true }, { t: s.extra, f: s.extra_bold ? 'B' : 'R' });
+    var w = propWrap(runs, 11, 12.65, PROP.TEXT_R - PROP.COL);
+    return { h: w.h, gap: i === p.showers.length - 1 ? 12 : 13, name: 'scope' + i, draw: function (top) {
+      if (i === 0) T(L, H - top - (head ? 14 : 11), 'Scope:', 'B', 11);
+      propDrawWrap(pg, w, PROP.COL, top, text);
+    } };
+  });
+  var ex = propWrap([{ t: p.exclusions || PROP.EXCLUSIONS }], 11, 12.65, PROP.TEXT_R - PROP.COL);
+  blocks.push({ h: ex.h, gap: 12, name: 'exclusions', draw: function (top) {
+    T(L, H - top - 11, 'Exclusions:', 'B', 11); propDrawWrap(pg, ex, PROP.COL, top, text);
+  } });
+  var noteTxt = (p.note || PROP.NOTE) + (p.note_extra ? ' ' + p.note_extra : '');
+  var nt = propWrap([{ t: noteTxt, s: 10 }], 10, 11.5, 580.7 - PROP.COL);
+  blocks.push({ h: nt.h + 6, gap: 8, name: 'note', draw: function (top) {
+    T(31.6, H - top - 10, 'Note:', 'B', 11); propDrawWrap(pg, nt, PROP.COL, top, text);
+    var y = H - top - nt.h - 4; pg.line(L, y, 578.7, y, 0.6);
+  } });
+
+  var TERMS_H = 657 - 482;
+  var terms = { h: TERMS_H, gap: 34, draw: function (top) {
+    var o = top - 484;
+    pg.rect(L, H - (495.7 + o), 288.9 - L, 13.8, { fill: [1, 1, 0] });
+    T(L, propB(484 + o, 12), 'Terms: 50% Deposit, Balance due upon Completion.', 'BI', 12);
+    [497, 505, 513].forEach(function (t, k) { T(L, propB(t + o, 6.96), PROP.TERMS_7[k], 'R', 6.96); });
+    T(L, propB(521.7 + o, 12), 'Acceptance of Proposal', 'BI', 12);
+    T(148.5, propB(525.6 + o, 6.96), PROP.ACCEPT_7[0], 'R', 6.96);
+    T(L, propB(535 + o, 6.96), PROP.ACCEPT_7[1], 'R', 6.96);
+    [551, 559, 567].forEach(function (t, k) { T(L, propB(t + o, 6.96), PROP.LEGAL_7B[k], 'B', 6.96); });
+    T(L, propB(583 + o, 6.96), PROP.ENTIRE_7B, 'B', 6.96);
+    T(424.9, propB(591 + o, 9), 'Authorized Signature:', 'R', 9);
+    if (sig) pg.image(sig, 426.3, H - (632.5 + o), 90, 32.2);
+    var lineY = propB(633.6 + o, 6.96);
+    var lead = 'Signature ______________________________________________ Date ___________';
+    T(L, lineY, lead, 'R', 6.96);
+    T(388.9, lineY, '______', 'R', 6.96);
+    T(409.8, lineY, '________________________________________', 'B', 6.96);
+    T(403.0, propB(641.7 + o, 6.96), 'Note: This Proposal may be withdrawn by us', 'R', 6.96);
+    T(428.5, propB(649.7 + o, 6.96), 'if not accepted within__30__ days', 'R', 6.96);
+    if (assets.accepted) {
+      // the customer's signature, signed on the phone: on the Signature line, date on the Date line
+      var a = assets.accepted, sx = L + pdfWidth('Signature ', 'R', 6.96);
+      if (acc) {
+        var maxW = pdfWidth('______________________________________________', 'R', 6.96), sh = 30, sw = sh * acc.w / acc.h;
+        if (sw > maxW) { sw = maxW; sh = sw * acc.h / acc.w; }
+        pg.image(acc, sx + 4, lineY + 1, sw, sh);
+      }
+      var dx = L + pdfWidth('Signature ______________________________________________ Date ', 'R', 6.96);
+      if (a.date) T(dx + 2, lineY + 2, a.date, 'R', 9);
+      T(L, propB(641.7 + o, 6.96), 'Accepted' + (a.name ? ' by ' + a.name : '') + (a.when ? ', signed on ' + a.when : '') + '.', 'R', 6.96);
+    }
+  } };
+
+  var groups = propPriceGroups(p), LINE = 14, GAP = 28;
+  var prices = { h: groups.reduce(function (a, g) { return a + g.length * LINE; }, 0) + GAP * (groups.length - 1), draw: function (top) {
+    var t = top;
+    groups.forEach(function (g) {
+      g.forEach(function (x) {
+        var label = x[0], ptxt = x[1], size = 12, base = propB(t, size);
+        T(L, base, label, 'B', size);
+        var start = L + pdfWidth(label + ' ', 'B', size), end = PROP.R - pdfWidth(' ' + ptxt, 'B', size), dw = pdfWidth('-', 'B', size);
+        var n = Math.max(3, Math.floor((end - start) / dw));
+        pg.text(start, base, new Array(n + 1).join('-'), 'B', size);
+        text.push(label + ' ' + ptxt);
+        pg.textRight(PROP.R, base, ptxt, 'B', size);
+        t += LINE;
+      });
+      t += GAP;
+    });
+  } };
+
+  // ---- page furniture
+  function header() {
+    if (logo) pg.image(logo, 30.3, H - 129.1, 183.0, 81.6);
+    T(391.4, propB(113.4, 20), ('Quote # ' + (p.quote || '')).replace(/\s+$/, ''), 'B', 20);
+    var dl = 'Date: ';
+    T(L, propB(147, 11), 'Date:', 'B', 11);
+    T(L + pdfWidth(dl, 'B', 11), propB(147, 11), propDate(p.date), 'R', 11);
+    var cu = p.customer || {};
+    pg.rect(23.4, H - 227.4, 243.3 - 23.4, 227.4 - 166.6, { width: 1 });
+    var boxw = 243.3 - 31.0 - 2;
+    [[172, 'Customer:', 12, cu.name, 12], [186, 'Address:', 10, cu.address, 10], [198, 'Phone:', 12, cu.phone, 11], [211, 'Email:', 12, cu.email, 12]]
+      .forEach(function (r) {
+        var v = r[3] || '', lsize = r[2];
+        var vsize = propFitFont(v, 'R', r[4], boxw - pdfWidth(r[1] + ' ', 'B', lsize));
+        var base = propB(r[0], Math.max(lsize, vsize));
+        T(31.0, base, r[1], 'B', lsize);
+        if (v) T(31.0 + pdfWidth(r[1] + ' ', 'B', lsize), base, v, 'R', vsize);
+      });
+    var jb = p.job || {};
+    T(352.9, propB(172, 11), 'Job:', 'B', 11);
+    [[172, 'name'], [184, 'street'], [197, 'city']].forEach(function (r) {
+      var v = jb[r[1]] || ''; if (!v) return;
+      var s = propFitFont(v, 'R', 11, PROP.W - 388.9 - 20);
+      T(388.9, propB(r[0], s), v, 'R', s);
+    });
+    var intro = propWrap([{ t: PROP.INTRO }], 11, 12.9, 500);
+    // ReportLab drew the intro with its bottom at 235 + h - 2 from the top
+    propDrawWrap(pg, intro, L, 235 - 2, text);
+  }
+  var page = 0;
+  function footer() {
+    if (page === 1) { T(L, propB(744, 12), PROP.ADDRESS, 'R', 12); pg.textRight(571.3, propB(744, 12), PROP.PHONES, 'R', 12); text.push(PROP.PHONES); }
+    else pg.textRight(583.2, propB(746, 10), String(page), 'R', 10);
+  }
+  function newPage() { if (pg) footer(); pg = doc.page(); page++; }
+
+  // ---- pagination (same rules as the Python builder)
+  function total(bs) { return bs.reduce(function (a, b) { return a + b.h + b.gap; }, 0); }
+  var onePage = PROP.START1 + total(blocks) + terms.h + terms.gap + prices.h <= PROP.BOTTOM_P1;
+  newPage(); header();
+  var top = PROP.START1;
+  function limit() { return page === 1 ? PROP.BOTTOM_P1 : PROP.BOTTOM_PN; }
+  function breakPage() { newPage(); top = PROP.START_N; }
+  blocks.forEach(function (b) {
+    if (top + b.h > limit()) breakPage();
+    b.draw(top); top += b.h + b.gap;
+  });
+  if (!onePage && (page === 1 || top + terms.h > limit())) breakPage();
+  else top += 4;
+  terms.draw(top); top += terms.h + terms.gap;
+  if (top + prices.h > limit()) { breakPage(); top += 10; }
+  prices.draw(top);
+  footer();
+  return { doc: doc, pages: page, text: text };
+}
+
+/** Pre-send checklist. Returns { errors: [...], notes: [...] }. Pass the built result to sweep the rendered text too. */
+function proposalChecklist(p, built) {
+  var errs = [], warns = [];
+  function E(m) { errs.push(m); } function W(m) { warns.push(m); }
+  if (!String(p.quote || '').trim()) W('Quote # is blank (left for Colby, never invented)');
+  var cu = p.customer || {};
+  if (!cu.name) E('Customer name is blank');
+  ['address', 'phone', 'email'].forEach(function (k) { if (!cu[k]) W('Customer ' + k + ' is blank (OK if unknown: the label is left bare)'); });
+  if (!(p.job && p.job.street)) W('Job street address is blank');
+  var multi = p.showers.length > 1;
+  p.showers.forEach(function (s, i) {
+    var tag = s.label || 'shower ' + (i + 1), sc = s.scope || '', low = sc.toLowerCase();
+    var typ = String(s.type || 'frameless').toLowerCase();
+    var hasDoor = s.has_door !== undefined ? s.has_door : typ !== 'panel-only';
+    var hw = String(s.hardware || '').toLowerCase();
+    if (multi && !s.label) E(tag + ': multi-shower proposals need a room label on every shower');
+    if (!s.finish) E(tag + ': no finish (never quote without a finish)');
+    if (!s.glass) E(tag + ': no glass spec');
+    if (!(s.price > 0)) E(tag + ': no price');
+    else if (Math.abs(s.price - Math.ceil(s.price)) > 1e-9) E(tag + ': price ' + s.price + ' is not rounded UP to a whole dollar');
+    var es = s.enduroshield;
+    if ((es === null || es === undefined) && !s.es_reason) W(tag + ': no Enduroshield ADD line (standing default); say why if intentional, e.g. bronze glass');
+    if (es && Math.abs(es - Math.ceil(es)) > 1e-9) E(tag + ': Enduroshield ' + es + ' not rounded up');
+    if (/bronze/i.test(s.glass || '') && es) E(tag + ': Enduroshield is not available on bronze glass');
+    if (hasDoor && typ !== 'slider' && !/bypass|sliding/.test(low) && !/hinged on the (left|right|outer)|off the fixed panel|pivot/.test(low)) E(tag + ': door hinge side not stated ("hinged on the left/right side looking from outside the shower")');
+    if (typ === 'panel-only' && !/anchored on the (left|right)/.test(low)) E(tag + ': panel-only scope must state the anchored side');
+    if (typ === 'panel-only' && /sweeps/.test(hw)) E(tag + ': panel-only shower must not say "all sweeps & seals included"');
+    if (hasDoor && typ !== 'door' && typ !== 'framed' && hw.indexOf('sweeps & seals included') < 0) W(tag + ': door line usually ends "all sweeps & seals included"');
+    if (typ === 'door' && /shower/.test((sc + ' ' + hw).toLowerCase())) W(tag + ': non-shower door job: drop shower wording');
+    var dw = s.door_width, bw = s.block_width;
+    if (dw && bw && dw !== bw && new RegExp('door to be ' + bw + '\\s*("|”|\'\'|inch)').test(sc)) E(tag + ': proposal shows block width ' + bw + '" instead of the door width ' + dw + '"');
+    if (/if contractor/.test(low)) E(tag + ': "If contractor..." text in scope');
+  });
+  if (built) {
+    var txt = built.text.join('\n');
+    [[/if contractor, list information/i, 'template note "If contractor, list information below" must never appear'],
+      [/\(nominal/i, 'no "(nominal, as measured on site)" qualifier'],
+      [/\bdollars\b/i, 'spelled-out price must not end with "Dollars"'],
+      [/\[[^\]]*\]/, 'leftover [bracket] template placeholder'],
+      [/\bblock size\b/i, 'internal "block size" wording on a customer document'],
+      [/\b(CBW38|CBW12|CJSSD38|CJSSD12|CJSH38|CES38|CES12|CUB38|CBWD38|C135DJ)\b/, 'gasket part numbers are installer notes, never on the proposal'],
+      [/\b(SBK1W|support bar)\b/i, 'support bar is never installed or quoted on glass-to-glass showers'],
+      [/\bgap\b/i, 'Trulite "Gap" piece mentioned: state the door opening width instead'],
+      [/thru-glass knob/i, 'use "single-sided knob" for SC4502-style knobs'],
+      [/\breversed?\b|\breversible\b/i, 'never state sliding panels can be reversed'],
+      [/enduro\s*shield[^\n]*included/i, 'Enduroshield is always a separate ADD, never "included"'],
+      [/x{2,}|\$X/, 'placeholder amount']
+    ].forEach(function (f) { var m = txt.match(f[0]); if (m) E('Proposal text: ' + f[1] + ' (found "' + m[0].slice(0, 40) + '")'); });
+    p.showers.forEach(function (s) {
+      if (s.price > 0 && txt.indexOf(propMoney(s.price)) < 0) E('Proposal text: price ' + propMoney(s.price) + ' not found');
+      if (s.enduroshield && txt.indexOf(propMoney(s.enduroshield)) < 0) E('Proposal text: Enduroshield ' + propMoney(s.enduroshield) + ' not found');
+    });
+    if (p.showers.length === 1 && !p.showers[0].label && txt.replace(/\n/g, ' ').indexOf(spellDollars(p.showers[0].price)) < 0) E('Proposal text: spelled-out price does not match the number');
+    if (txt.indexOf('Terms: 50% Deposit') < 0) E('Proposal text: terms block missing');
+  }
+  return { errors: errs, notes: warns };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { buildProposalPdf: buildProposalPdf, proposalChecklist: proposalChecklist, propWrap: propWrap, propMoney: propMoney, propDate: propDate, PROP: PROP };
+}
+
+/**
+ * Shower proposal wording: turns the app's priced job into the proposal input that core/proposal.js draws.
+ * Wording follows the Core Rules "Proposal Formatting" section and the proposals Colby has sent
+ * (Kona 98124, Singleton 98131 ...). It is a first draft: the app shows every line so Colby can change it
+ * before the PDF is made, and his changes are kept with the shower.
+ *
+ * Shared-scope JS like the rest (no modules). Needs core.js (formatInches, dollarsUp).
+ */
+
+var PROPOSAL_FINISH = { CH: 'polished chrome', BN: 'brushed nickel', MBL: 'matte black', SB: 'satin brass', BBRZ: 'brushed bronze',
+  ORB: 'oil rubbed bronze', PN: 'polished nickel', BS: 'brushed stainless', BG: 'brushed gold' };
+var PROPOSAL_HINGE = { CLNF1: 'wall mount hinges', CLN02: 'offset wall mount hinges', PASF1: 'heavy-duty wall mount hinges', PAT01: 'pivot hinges' };
+var PROPOSAL_HANDLE = { PHR8X8: 'back-to-back 8” c-pull handle' };
+var PROPOSAL_SLIDER = {
+  napa: { name: 'Napa series bypass (sliding)', bypass: true, hardware: 'header track & rollers, finger pull' },
+  clearwater: { name: 'Clearwater series sliding' }, crescent: { name: 'Crescent series sliding' },
+  serenity: { name: 'Serenity series sliding' }, denali: { name: 'Denali series sliding' },
+  pacifica: { name: 'Pacifica series sliding' }, hydroslide: { name: 'Hydroslide series sliding' }
+};
+
+/** 28 -> 28”, 29.625 -> 29-5/8” (nominal sizes as entered, never block sizes). */
+function propIn(x) { return formatInches(x) + '”'; }
+/** A true angle goes out as the nearest standard one (Core Rules): 131 -> 135, 92 -> 90. */
+function propAngle(a) { a = Number(a) || 0; return Math.abs(a - 135) < Math.abs(a - 90) ? 135 : 90; }
+function propList(items) {
+  if (items.length < 2) return items.join('');
+  return items.slice(0, -1).join(', ') + ' & ' + items[items.length - 1];
+}
+
+/**
+ * One shower's proposal entry.
+ *   input   the shower as handed to priceJob (toEngine output): layout.pieces, opening, layout.slider, header ...
+ *   line    priceJob(...).showers[i]: { label, total, enduroshield, adds, result }
+ *   job     { finish, glass: { thickness, type }, hinge, clamp, handle }  (whole-job choices; the shower can override)
+ *   single  true when this is the only shower on the proposal (no label, price spelled out)
+ */
+function proposalShower(input, line, job, single) {
+  job = job || {};
+  var L = input.layout || {}, all = (L.pieces || []).map(function (p, i) { return Object.assign({ i: i }, p); });
+  var res = line.result || {}, rp = res.pieces || [];
+  var glassPieces = all.filter(function (p) { return p.type !== 'gap'; });
+  var doors = all.filter(function (p) { return p.type === 'door'; });
+  var others = glassPieces.filter(function (p) { return p.type !== 'door'; });
+  var H = input.opening && input.opening.height;
+  var height = H ? 'height to be ' + propIn(H) : 'height to be ___';
+  var t = (input.glass && input.glass.thickness) || (job.glass && job.glass.thickness) || '3/8';
+  var gtype = (input.glass && input.glass.type) || (job.glass && job.glass.type) || 'clear';
+  var clamp = input.clamp || job.clamp, hinge = input.hinge || job.hinge, handle = input.handle || job.handle;
+  var finishCode = input.finish || job.finish;
+  var clamps = clamp === 'CBU6' ? 'offset leg clamps' : 'clamps';
+  var out = { type: 'frameless', has_door: doors.length > 0, glass: t + '” ' + gtype + ' tempered',
+    finish: PROPOSAL_FINISH[finishCode] || String(finishCode || '').toLowerCase() };
+  if (!single) out.label = line.label;
+
+  function name(p) {
+    var r = +p.ret ? propAngle(p.ret) + '-degree return ' : '';
+    if (p.type === 'notch') return r ? 'notched ' + r + 'panel' : 'notched panel';
+    if (p.type === 'step') return r ? r + 'step panel' : 'step panel';
+    return r ? r + 'panel' : 'inline panel';
+  }
+  // the side a wall-anchored panel meets the wall: nothing beside it on that side
+  function wallSide(p) {
+    var left = all[p.i - 1], right = all[p.i + 1];
+    if (!left && right) return 'left';
+    if (!right && left) return 'right';
+    return '';
+  }
+  function width(p) {
+    if (p.width) return propIn(p.width);
+    var r = rp[p.i];
+    return r && r.raw && r.raw.w ? propIn(Math.round(r.raw.w * 8) / 8) : '___';
+  }
+
+  var slider = L.slider && PROPOSAL_SLIDER[L.slider];
+  if (slider) {
+    out.type = 'slider';
+    out.has_door = true;
+    if (slider.bypass) {
+      out.scope = 'Furnish & install (1) frameless ' + slider.name + ' shower door per the attached drawing. ' + height.charAt(0).toUpperCase() + height.slice(1) + '.';
+      out.hardware = slider.hardware + ', all sweeps & seals included';
+    } else {
+      var door = doors[0] || {}, panelFirst = all.length && all[0].type !== 'door';
+      out.scope = 'Furnish & install (1) frameless ' + slider.name + ' shower door & fixed panel per the attached drawing. Sliding door to be ' +
+        (door.width ? propIn(door.width) : '___') + ' wide, fixed panel anchored on the ' + (panelFirst ? 'left' : 'right') +
+        ' side looking from outside the shower, ' + height + '.';
+      out.hardware = 'track & rollers, ' + (L.sliderMount === 'channel' ? 'u-channel, ' : clamps + ', ') + 'pull handle, all sweeps & seals included';
+    }
+  } else if (!doors.length) {
+    // Panel only: count the anchor panel, describe the returns, state the door opening (Core Rules)
+    out.type = 'panel-only';
+    var anchor = others.filter(function (p) { return !+p.ret; })[0] || others[0] || { i: 0 };
+    var rest = others.filter(function (p) { return p !== anchor; }).map(name);
+    var gap = all.filter(function (p) { return p.type === 'gap'; })[0];
+    var side = wallSide(anchor) || (anchor.i === 0 ? 'left' : 'right');
+    out.scope = 'Furnish & install (1) frameless shower panel' + (rest.length ? ' with ' + propList(rest) : '') +
+      ' only (no door) per the attached drawing. Panel to be anchored on the ' + side + ' side looking from outside the shower, ' +
+      (gap && gap.width ? 'with a ' + propIn(gap.width) + ' door opening, ' : (gap ? 'with a ___ door opening, ' : 'panel to be ' + width(anchor) + ' wide, ')) + height + '.';
+    out.hardware = clamps;
+  } else {
+    var saloon = doors.length === 2 && doors[1].i === doors[0].i + 1 && doors[0].hingeSide !== 'right' && doors[1].hingeSide === 'right';
+    var d = doors[0], dr = rp[d.i] || {};
+    var offGlass = doors.filter(function (x) { return rp[x.i] && rp[x.i].hingeOff; }).length;
+    var parts = others.map(name);
+    if (parts.length === 1 && parts[0] === 'inline panel') parts = ['panel'];
+    var what = saloon ? '(1) pair of frameless saloon shower doors' : '(1) frameless shower door' + (+d.ret ? ' on the ' + propAngle(d.ret) + '-degree return' : '');
+    var s = 'Furnish & install ' + what + (parts.length ? (parts.length === 1 ? ' & ' : ', ') + propList(parts) : '') + ' per the attached drawing. ';
+    if (saloon) {
+      s += 'Shower doors to be hinged on the outer sides looking from outside the shower, meeting in the middle, each door to be ' + width(d) + ' wide, ';
+    } else {
+      s += 'Shower door to be hinged on the ' + (d.hingeSide === 'right' ? 'right' : 'left') + ' side' + (dr.hingeOff ? ' (off the fixed panel)' : '') +
+        ' looking from outside the shower, door to be ' + (glassPieces.length === 1 ? 'full width' : width(d) + ' wide') + ', ';
+    }
+    out.scope = s + height + '.';
+    // Glass: a panel a door hinges off is 1/2" (engine); say so (Core Rules)
+    var hp = rp.filter(function (p) { return p.hingePanel && p.kind !== 'door'; })[0];
+    var dt = (dr.t || t);
+    if (hp && hp.t && hp.t !== dt) out.glass = dt + '” ' + gtype + ' tempered door, ' + hp.t + '” ' + gtype + ' tempered hinge panel';
+    else if (dt !== t) out.glass = dt + '” ' + gtype + ' tempered';
+    var hw = [];
+    if (offGlass === doors.length) hw.push('glass-to-glass hinges');
+    else { hw.push(PROPOSAL_HINGE[hinge] || 'wall mount hinges'); if (offGlass) hw.push('glass-to-glass hinges'); }
+    if (L.header) hw.push('header');
+    if (others.length) hw.push(clamps);
+    var hd = PROPOSAL_HANDLE[handle] || PROPOSAL_HANDLE.PHR8X8;
+    hw.push(doors.length > 1 ? '(' + doors.length + ') ' + hd.replace('handle', 'handles') : hd);
+    hw.push('all sweeps & seals included');
+    out.hardware = hw.join(', ');
+  }
+
+  out.price = line.total;
+  var es = line.enduroshield;
+  if (es > 0) out.enduroshield = es;
+  else { out.enduroshield = null; out.es_reason = input.enduroshield === false ? 'Enduroshield turned off for this shower' : 'no Enduroshield price'; }
+  out.adds = (line.adds || []).map(function (f) {
+    return { label: f.key === 'fee.remove_dispose' ? 'ADD for removal & disposal of existing shower' : 'ADD ' + f.label, price: dollarsUp(f.amount) };
+  });
+  return out;
+}
+
+/**
+ * The whole proposal input for core/proposal.js.
+ *   app     { name, job, address (job street, city), custAddress, phone, email, quoteNumber, date }
+ *   inputs  the showers as handed to priceJob, in order;  priced  priceJob(...) result;  job  whole-job choices
+ *   edits   optional per-shower wording Colby changed: [{ scope, glass, finish, hardware }, ...]
+ * Only measured showers are included.
+ */
+function proposalFromJob(app, inputs, priced, job, edits) {
+  var idx = priced.showers.map(function (l, i) { return i; }).filter(function (i) { return priced.showers[i].measured; });
+  var single = idx.length === 1;
+  var addr = String(app.address || '').split(',');
+  var showers = idx.map(function (i) {
+    var s = proposalShower(inputs[i], priced.showers[i], job, single);
+    var e = edits && edits[i];
+    if (e) ['scope', 'glass', 'finish', 'hardware'].forEach(function (k) { if (e[k] !== undefined && e[k] !== null && e[k] !== '') s[k] = e[k]; });
+    return s;
+  });
+  return {
+    quote: String(app.quoteNumber || '').trim(),
+    date: app.date || undefined,
+    customer: { name: app.name || '', address: app.custAddress || '', phone: app.phone || '', email: app.email || '' },
+    job: { name: app.job || '', street: addr[0].trim(), city: addr.slice(1).join(',').trim() },
+    showers: showers,
+    totals: !!app.totals
+  };
+}
+
+if (typeof module !== 'undefined') module.exports = { proposalShower: proposalShower, proposalFromJob: proposalFromJob, propAngle: propAngle };
+
 </script>
 <script>
 // Reads the rates from the Google Sheets tabs (as the Sheets connector returns them:
@@ -1103,7 +1937,7 @@ if (typeof module !== 'undefined') module.exports = { AGM_SHEETS: AGM_SHEETS, sh
 
 </script>
 <script>
-var AGM_RATES = null; var AGM_PUBLIC = true; var AGM_DEPLOYMENT = 'AKfycbx4qcht13XhloNaRSwDscrEuHLeNiCXl5M_qpPDrQnuptA6ZjWIC7HN4fxSGO-IS10rpQ';
+var AGM_RATES = null; var AGM_PUBLIC = true; var AGM_DEPLOYMENT = 'AKfycbx4qcht13XhloNaRSwDscrEuHLeNiCXl5M_qpPDrQnuptA6ZjWIC7HN4fxSGO-IS10rpQ'; var AGM_LOGO = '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'; var AGM_SIGNATURE = null;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 <script>
@@ -1606,7 +2440,7 @@ document.addEventListener('click', e => {
     if (S.showers.length > 1) { S.showers.splice(S.active, 1); S.active = Math.max(0, S.active - 1); renderTabs(); renderShower(); }
   } else if (b.id === 'undoBtn') { undo(); return;
   } else if (b.id === 'newJob') {
-    if (b.dataset.arm) { S = blankJob(); openPiece = 0; setStep('measure'); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
+    if (b.dataset.arm) { S = blankJob(); custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) { /* ok */ } openPiece = 0; setStep('measure'); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
     else { b.dataset.arm = 1; b.textContent = 'Tap again to clear'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'New job'; }, 4000); return; }
   } else if (b.id === 'copyBtn') {
     const txt = summary(), box = $('copyBox');
@@ -1796,6 +2630,239 @@ async function makeDraft(b) {
   } catch (e) { msg(why(e, GMAIL) + (e.code === 'server_unavailable' || e.code === 'upstream_error' ? ' Check Gmail drafts before trying again.' : ''), false); }
   b.disabled = false;
 }
+// ---------- on-site proposal: drafted from the sizes, made as a PDF on the phone (works offline), signed on screen,
+// saved to the job folder and attached to a Gmail draft. Layout = AGM_Proposal_Builder.py (core/proposal.js).
+const SIGNED_KEY = 'agm-quote-signed-v1', MYSIG_KEY = 'agm-my-signature-v1', OUTBOX_KEY = 'agm-quote-outbox-v1';
+let custSigned = null, propLast = null;
+try { custSigned = JSON.parse(localStorage.getItem(SIGNED_KEY)); } catch (e) { custSigned = null; }
+const pmsg = (t, ok) => { const m = $('propMsg'); m.textContent = t; m.style.color = ok === false ? 'var(--red)' : ''; };
+const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const mySignature = () => { if (window.AGM_SIGNATURE) return AGM_SIGNATURE; try { return localStorage.getItem(MYSIG_KEY) || null; } catch (e) { return null; } };
+const jobDefaults = () => ({ finish: S.finish, glass: { thickness: S.thick || '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp });
+function propJob() {
+  if (!last || last.error) return null;
+  const app = { name: S.name, job: S.job, address: S.address, custAddress: S.custAddress, phone: S.phone, email: S.email, quoteNumber: S.quoteNumber, date: S.propDate || todayIso(), totals: !!S.propTotals };
+  const p = proposalFromJob(app, S.showers.map(toEngine), last, jobDefaults(), S.showers.map(s => s.propEdit || null));
+  if (String(S.propExcl || '').trim()) p.exclusions = S.propExcl.trim();
+  if (String(S.propNote || '').trim()) p.note_extra = S.propNote.trim();
+  if (p.totals) p.totals = last.totals.map(t => ({ label: t.label, without: t.without, with: t.with }));
+  return p;
+}
+const propHash = p => JSON.stringify(Object.assign({}, p, { date: '' }));
+const signedFor = p => custSigned && p && custSigned.hash === propHash(p) ? custSigned : null;
+function propBuild(p, withSig) {
+  const acc = withSig && signedFor(p);
+  return buildProposalPdf(p, { logo: AGM_LOGO, signature: mySignature(), accepted: acc ? { signature: acc.sig, name: acc.name, date: acc.date, when: acc.when } : null });
+}
+function propChecks(p, built) {
+  const c = proposalChecklist(p, built), errs = c.errors.slice(), notes = c.notes.slice();
+  last.checks.filter(x => x.level === 'red').forEach(x => errs.push('Price: ' + x.msg));
+  if (!mySignature()) errs.push('Your signature is not set up on this phone (tap "Set up my signature" below)');
+  if (!p.showers.length) errs.push('No measured shower to put on the proposal');
+  if (custSigned && !signedFor(p)) notes.push('The proposal changed after the customer signed: the signature is left off. Have them sign again if needed.');
+  return { errs, notes };
+}
+function propFileName(p, isSigned) {
+  return ['Proposal', p.quote, S.name || S.job].filter(Boolean).join(' ').replace(/[\/\\:]/g, '-') + (isSigned ? ' SIGNED' : '') + '.pdf';
+}
+const autoSize = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
+function renderProposal(full) {
+  if (!last || last.error) { pmsg(last && last.error ? last.error : 'Price the job first.', false); return; }
+  const p = propJob(); propLast = p;
+  if (full) {
+    $('pp_date').value = S.propDate || todayIso(); $('pp_totals').checked = !!S.propTotals;
+    $('pp_excl').value = S.propExcl || ''; $('pp_excl').placeholder = PROP.EXCLUSIONS; $('pp_note').value = S.propNote || '';
+    const box = $('propShowers'); box.innerHTML = '';
+    const drafts = S.showers.map((s, i) => last.showers[i].measured ? proposalShower(toEngine(s), last.showers[i], jobDefaults(), p.showers.length === 1) : null);
+    S.showers.forEach((s, i) => {
+      const d = drafts[i];
+      const div = document.createElement('div'); div.className = 'psh';
+      if (!d) { div.innerHTML = `<p class="note">${esc(last.showers[i].label)}: not measured yet, left off the proposal.</p>`; box.append(div); return; }
+      const ed = s.propEdit || {};
+      div.innerHTML = `<div class="row"><h3>${esc(p.showers.length > 1 ? last.showers[i].label : 'Scope')}</h3><span class="price2">${usd(d.price)}${d.enduroshield ? ' · ADD Enduroshield ' + usd(d.enduroshield) : ''}${d.adds.map(a => ' · ' + usd(a.price) + ' ADD').join('')}</span></div>` +
+        [['scope', 'Scope'], ['glass', 'Glass'], ['finish', 'Finish'], ['hardware', 'Hardware']].map(([k, l]) =>
+          `<label class="f pt">${l}${ed[k] ? ' (changed)' : ''}<textarea data-pe="${i}.${k}" rows="${k === 'scope' ? 4 : 2}">${esc(ed[k] || d[k] || '')}</textarea></label>`).join('') +
+        (Object.keys(ed).length ? `<button class="btn sm" type="button" data-pr="${i}" style="margin-top:6px">Back to the drafted wording</button>` : '');
+      box.append(div);
+    });
+    box.querySelectorAll('textarea').forEach(autoSize);
+  }
+  const built = propBuild(p, true), ck = propChecks(p, built);
+  $('propCheck').innerHTML = ck.errs.map(e => `<div class="flag red">Fix: ${esc(e)}</div>`).join('') + ck.notes.map(e => `<div class="flag yellow">Check: ${esc(e)}</div>`).join('') +
+    (ck.errs.length ? '' : `<div class="flag ok2">Ready: ${built.pages} page${built.pages > 1 ? 's' : ''}${signedFor(p) ? ', signed by ' + esc(signedFor(p).name || 'the customer') : ''}.</div>`);
+  $('ppSign').textContent = signedFor(p) ? 'Signed ✓ (sign again)' : 'Customer signs';
+  $('mySigLine').innerHTML = window.AGM_SIGNATURE ? '' : (mySignature() ? 'Your signature is saved on this phone. ' : '') + '<button class="btn sm" type="button" id="mySigBtn">' + (mySignature() ? 'Redo my signature' : 'Set up my signature') + '</button>';
+  return { p, built, ck };
+}
+function openProposal() {
+  if (!last || last.error) { msg(last && last.error ? last.error : 'Price the job first.', false); return; }
+  $('prop').hidden = false; document.body.style.overflow = 'hidden'; pmsg(''); $('sigBox').hidden = true;
+  renderProposal(true); $('prop').scrollTop = 0;
+}
+function closeProposal() { $('prop').hidden = true; document.body.style.overflow = ''; }
+function pdfOf(withSig) {
+  const r = renderProposal(false);
+  if (!r) return null;
+  if (r.ck.errs.length) { pmsg('Fix the checklist first: ' + r.ck.errs[0], false); return null; }
+  const built = withSig ? r.built : propBuild(r.p, false);
+  return { p: r.p, b64: built.doc.base64(), bytes: built.doc.bytes(), signed: !!(withSig && signedFor(r.p)) };
+}
+// ---------- signature pad (customer, or Colby's own once on the public app)
+let sigMode = 'customer', sigInk = false;
+const pad = () => $('sigPad'), pctx = () => pad().getContext('2d');
+function sigReset() { const c = pad(), x = pctx(); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.strokeStyle = '#10202f'; x.lineWidth = 5; x.lineCap = x.lineJoin = 'round'; sigInk = false; }
+function sigOpen(mode) {
+  sigMode = mode; $('sigBox').hidden = false; sigReset();
+  $('sigTitle').textContent = mode === 'me' ? 'Your signature (Authorized Signature)' : 'Customer signature';
+  $('sigNote').textContent = mode === 'me' ? 'Sign once; it is kept on this phone only and goes on every proposal.' : 'The customer signs with a finger. It goes on the Signature line, dated today: this accepts the proposal as shown.';
+  $('sigNameF').hidden = mode === 'me'; $('sigOk').textContent = mode === 'me' ? 'Save my signature' : 'Accept and sign';
+  if (mode === 'customer') $('sigName').value = (custSigned && custSigned.name) || '';
+  $('sigBox').scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+(() => {
+  let down = false, lx = 0, ly = 0;
+  const at = e => { const c = pad(), r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  pad().addEventListener('pointerdown', e => { down = true; [lx, ly] = at(e); pad().setPointerCapture(e.pointerId); const x = pctx(); x.beginPath(); x.arc(lx, ly, 2.5, 0, 7); x.fillStyle = '#10202f'; x.fill(); sigInk = true; e.preventDefault(); });
+  pad().addEventListener('pointermove', e => { if (!down) return; const [nx, ny] = at(e), x = pctx(); x.beginPath(); x.moveTo(lx, ly); x.lineTo(nx, ny); x.stroke(); lx = nx; ly = ny; sigInk = true; e.preventDefault(); });
+  const up = () => { down = false; };
+  pad().addEventListener('pointerup', up); pad().addEventListener('pointercancel', up);
+})();
+function sigImage() {
+  // crop to the ink so the signature fills its line on the PDF
+  const c = pad(), d = pctx().getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) { const i = (y * c.width + x) * 4; if (d[i] < 160) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+  if (x1 <= x0) return null;
+  const m = 12; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(c.width, x1 + m); y1 = Math.min(c.height, y1 + m);
+  const o = document.createElement('canvas'); o.width = x1 - x0; o.height = y1 - y0;
+  const ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, o.width, o.height); ox.drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return o.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
+function sigOk() {
+  const img = sigInk ? sigImage() : null;
+  if (!img) { pmsg('Sign in the white box first.', false); return; }
+  if (sigMode === 'me') {
+    try { localStorage.setItem(MYSIG_KEY, img); } catch (e) { pmsg('This phone would not keep the signature (private browsing?).', false); return; }
+    $('sigBox').hidden = true; pmsg('Your signature is saved on this phone.'); renderProposal(false); return;
+  }
+  const p = propJob(), now = new Date();
+  const name = $('sigName').value.trim();
+  if (!name) { pmsg('Type the customer\'s name under the signature.', false); $('sigName').focus(); return; }
+  custSigned = { hash: propHash(p), sig: img, name, date: now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }),
+    when: now.toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) };
+  try { localStorage.setItem(SIGNED_KEY, JSON.stringify(custSigned)); } catch (e) { /* kept for this visit */ }
+  $('sigBox').hidden = true; renderProposal(false);
+  pmsg('Signed by ' + name + '. Save the PDF to the job folder; it is named SIGNED.');
+}
+// ---------- view, save, draft (and an outbox for no signal)
+function viewPdf() {
+  const f = pdfOf(true); if (!f) return;
+  const url = URL.createObjectURL(new Blob([f.bytes], { type: 'application/pdf' }));
+  const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.download = propFileName(f.p, f.signed);
+  pmsg(f.signed ? 'Signed copy. ' : ''); a.textContent = 'Open ' + a.download; $('propMsg').append(a);
+  try { window.open(url, '_blank'); } catch (e) { /* the link is there */ }
+}
+const offline = e => !navigator.onLine || (e && e.code === 'server_unavailable');
+function outbox() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY)) || []; } catch (e) { return []; } }
+function setOutbox(list) { try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(list)); } catch (e) { pmsg('This phone is out of room to hold it: try again with signal.', false); } }
+async function sendItem(it) {
+  if (it.kind === 'file') return mcp.callTool(DRIVE, 'create_file', it.input);
+  return mcp.callTool(GMAIL, 'create_draft', it.input);
+}
+async function flushOutbox() {
+  const list = outbox(); if (!list.length || !mcp || !navigator.onLine) return;
+  const left = [];
+  for (const it of list) { try { await sendItem(it); } catch (e) { left.push(it); } }
+  setOutbox(left);
+  const done = list.length - left.length;
+  if (done) msg(done + ' proposal item' + (done > 1 ? 's' : '') + ' saved while offline went up' + (left.length ? '; ' + left.length + ' still waiting.' : '.'));
+}
+window.addEventListener('online', () => flushOutbox());
+async function propFolder() {
+  if (S.folder) return S.folder;
+  if (!String(S.name || S.job || '').trim()) throw { code: 'bad_request', message: 'Enter the customer or job name first.' };
+  const found = await findFolders();
+  const exact = S.quoteNumber ? found.filter(f => f.title.startsWith(String(S.quoteNumber).trim() + ' ')) : [];
+  if (exact.length === 1) { S.folder = exact[0]; save(); setJob(); return S.folder; }
+  throw { code: 'bad_request', message: 'Pick the job folder first: close this, tap "Save to job folder" and choose or create it.' };
+}
+async function savePdf(b) {
+  if (!mcp) { pmsg('Saving needs the AGM Quote app or the Claude app.', false); return; }
+  const f = pdfOf(true); if (!f) return;
+  b.disabled = true;
+  let item = null;
+  try {
+    if (!S.folder && offline()) throw { code: 'server_unavailable', message: 'no signal' };
+    pmsg('Saving the proposal PDF…');
+    const folder = await propFolder();
+    item = { kind: 'file', input: { title: propFileName(f.p, f.signed), parentId: folder.id, contentMimeType: 'application/pdf', disableConversionToGoogleType: true, base64Content: f.b64 } };
+    if (offline()) throw { code: 'server_unavailable' };
+    const r = await sendItem(item);
+    pmsg('Saved ' + item.input.title + ' to ' + folder.title + '. ');
+    const a = link(r.payload && r.payload.viewUrl, 'Open PDF'); if (a) $('propMsg').append(a);
+  } catch (e) {
+    if (offline(e) && item) { setOutbox(outbox().concat([item])); pmsg('No signal: the PDF is kept on this phone and goes to ' + S.folder.title + ' when signal is back (open the app).'); }
+    else if (offline(e)) pmsg('No signal and no job folder picked yet. "View PDF" still works; save once you have signal.', false);
+    else pmsg(why(e, DRIVE), false);
+  }
+  b.disabled = false;
+}
+async function draftPdf(b) {
+  if (!mcp) { pmsg('Drafting needs the AGM Quote app or the Claude app.', false); return; }
+  const f = pdfOf(true); if (!f) return;
+  const to = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(S.email || '') ? [S.email.trim()] : undefined;
+  const who = String(S.name || '').trim();
+  const body = (who ? 'Hi ' + who + ',\n\n' : 'Hello,\n\n') +
+    (f.signed ? 'Attached is the signed proposal for the shower glass' + (jobTitle() ? ' at ' + jobTitle() : '') + '. Thank you for choosing us.'
+      : 'Attached is our proposal for the shower glass' + (jobTitle() ? ' at ' + jobTitle() : '') + '. To accept, sign and return it, or reply to this email.') +
+    '\n\nThank you,\nAGM Glass (Active Glass & Mirror)';
+  const item = { kind: 'draft', input: { to, subject: 'Proposal' + (f.p.quote ? ' #' + f.p.quote : '') + (jobTitle() ? ' – ' + jobTitle() : ''), body, includeSignature: true,
+    attachments: [{ content: f.b64, filename: propFileName(f.p, f.signed), mimeType: 'application/pdf' }] } };
+  b.disabled = true;
+  try {
+    if (offline()) throw { code: 'server_unavailable' };
+    pmsg('Creating the Gmail draft…');
+    const r = await sendItem(item);
+    const noAttach = backend && r.payload && r.payload.attached === undefined;
+    pmsg('Draft saved in Gmail' + (to ? ' to ' + to[0] : ' (no customer email: add the recipient)') + (noAttach ? '. The PDF did NOT attach: the Apps Script needs redeploying (see README).' : ' with the PDF attached. Review it there before sending.'), noAttach ? false : undefined);
+    const a = link(r.payload && r.payload.viewUrl, ' Open draft'); if (a) $('propMsg').append(a);
+  } catch (e) {
+    if (offline(e)) { setOutbox(outbox().concat([item])); pmsg('No signal: the draft is kept on this phone and goes to Gmail when signal is back (open the app).'); }
+    else pmsg(why(e, GMAIL) + ' Check Gmail drafts before trying again.', false);
+  }
+  b.disabled = false;
+}
+$('propBtn').addEventListener('click', openProposal);
+$('propClose').addEventListener('click', closeProposal);
+$('ppView').addEventListener('click', viewPdf);
+$('ppSign').addEventListener('click', () => { if (pdfOf(false)) sigOpen('customer'); });
+$('ppSave').addEventListener('click', e => savePdf(e.currentTarget));
+$('ppDraft').addEventListener('click', e => draftPdf(e.currentTarget));
+$('sigOk').addEventListener('click', sigOk);
+$('sigClear').addEventListener('click', sigReset);
+$('sigCancel').addEventListener('click', () => { $('sigBox').hidden = true; });
+$('prop').addEventListener('click', e => {
+  if (e.target.id === 'mySigBtn') sigOpen('me');
+  const r = e.target.closest('[data-pr]');
+  if (r) { delete S.showers[+r.dataset.pr].propEdit; save(); renderProposal(true); }
+});
+$('prop').addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.pe) {
+    const [i, k] = t.dataset.pe.split('.'), s = S.showers[+i];
+    const d = proposalShower(toEngine(s), last.showers[+i], jobDefaults(), propLast && propLast.showers.length === 1);
+    s.propEdit = Object.assign({}, s.propEdit);
+    if (t.value.trim() && t.value.trim() !== d[k]) s.propEdit[k] = t.value.trim(); else delete s.propEdit[k];
+    if (!Object.keys(s.propEdit).length) delete s.propEdit;
+    autoSize(t);
+  } else if (t.id === 'pp_date') S.propDate = t.value;
+  else if (t.id === 'pp_totals') S.propTotals = t.checked;
+  else if (t.id === 'pp_excl') S.propExcl = t.value;
+  else if (t.id === 'pp_note') S.propNote = t.value;
+  else return;
+  save(); renderProposal(false);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('prop').hidden) closeProposal(); });
 const noKey = () => msg(backend && backend.missing ? 'This app is missing its key. Open the link from your "AGM Quote app link" email, then add it to your home screen again.' : 'Saving needs the AGM Quote app or the Claude app.', false);
 $('saveBtn').addEventListener('click', e => mcp ? saveJob(e.currentTarget) : noKey());
 $('draftBtn').addEventListener('click', e => mcp ? makeDraft(e.currentTarget) : noKey());
@@ -1833,9 +2900,9 @@ const gas = window.google && google.script && google.script.run ? {
     .api(tool, input))
 } : null;
 if (backend && backend.missing) { noKey(); }
-else if (backend) { mcp = backend; loadLiveRates(); }
-else if (gas) { mcp = gas; loadLiveRates(); }
-else Promise.resolve(window.claude && window.claude.use ? window.claude.use('mcp') : null).catch(() => null).then(m => { mcp = m; if (mcp) loadLiveRates(); });
+else if (backend) { mcp = backend; loadLiveRates(); flushOutbox(); }
+else if (gas) { mcp = gas; loadLiveRates(); flushOutbox(); }
+else Promise.resolve(window.claude && window.claude.use ? window.claude.use('mcp') : null).catch(() => null).then(m => { mcp = m; if (mcp) { loadLiveRates(); flushOutbox(); } });
 $('photos').addEventListener('change', e => { photos = photos.concat(Array.from(e.target.files || [])); e.target.value = ''; showPhotos(); });
 $('rmFind').addEventListener('input', renderRatesMenu);
 $('rmReload').addEventListener('click', async () => { $('rmReload').disabled = true; $('rmReload').textContent = 'Loading…'; try { await loadLiveRates(); } finally { $('rmReload').disabled = false; $('rmReload').textContent = 'Reload from Sheets'; showRates(); render(); } });
