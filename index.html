@@ -2796,12 +2796,24 @@ function sigOk() {
   pmsg('Signed by ' + name + '. Save the PDF to the job folder; it is named SIGNED.');
 }
 // ---------- view, save, draft (and an outbox for no signal)
-function viewPdf() {
+async function viewPdf(e) {
   const f = pdfOf(true); if (!f) return;
-  const url = URL.createObjectURL(new Blob([f.bytes], { type: 'application/pdf' }));
-  const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.download = propFileName(f.p, f.signed);
-  pmsg(f.signed ? 'Signed copy. ' : ''); a.textContent = 'Open ' + a.download; $('propMsg').append(a);
-  try { window.open(url, '_blank'); } catch (e) { /* the link is there */ }
+  const name = propFileName(f.p, f.signed), blob = new Blob([f.bytes], { type: 'application/pdf' });
+  // In the Claude app a page can't open a tab or download: hand the file over through the downloads capability
+  if (window.claude && window.claude.use && !window.AGM_PUBLIC) {
+    const btn = e && e.currentTarget; if (btn) btn.disabled = true;
+    try {
+      const dl = await window.claude.use('downloads');
+      if (dl) { await dl.save({ filename: name, data: blob }); pmsg('Saved ' + name + ' to this device.'); return; }
+    } catch (err) {
+      if (err && err.code === 'declined') { pmsg(''); return; }
+      if (err && err.code === 'host_unavailable') { pmsg('This app can\'t save files: the preview above is the proposal. Save it to the job folder instead.', false); return; }
+    } finally { if (btn) btn.disabled = false; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.download = name;
+  pmsg(f.signed ? 'Signed copy. ' : ''); a.textContent = 'Open ' + name; $('propMsg').append(a);
+  try { window.open(url, '_blank'); } catch (err) { /* the link is there */ }
 }
 const offline = e => !navigator.onLine || (e && e.code === 'server_unavailable');
 function outbox() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY)) || []; } catch (e) { return []; } }
@@ -2875,7 +2887,7 @@ async function draftPdf(b) {
 }
 $('propBtn').addEventListener('click', openProposal);
 $('propClose').addEventListener('click', closeProposal);
-$('ppView').addEventListener('click', viewPdf);
+$('ppView').addEventListener('click', e => viewPdf(e));
 $('ppSign').addEventListener('click', () => { if (pdfOf(false)) sigOpen('customer'); });
 $('ppSave').addEventListener('click', e => savePdf(e.currentTarget));
 $('ppDraft').addEventListener('click', e => draftPdf(e.currentTarget));
