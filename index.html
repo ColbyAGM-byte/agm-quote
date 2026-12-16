@@ -840,7 +840,11 @@ function priceShower(job, rates, priceList, variance) {
   all.forEach(function (p) {
     p.lean = p.leanL + p.leanR;
     var hinged = isDoor(p) && !p.slider;
-    p.leanW = hinged ? Math.max(0, p.hingeSide === 'right' ? p.leanR : p.leanL) : Math.max(0, p.leanL) + Math.max(0, p.leanR);
+    // A door hinged off glass has no wall on its hinge side: it grows for the wall on its latch side instead
+    // (Colby 12/16/26; Trulite did this on Conti 319, invoice I26802451 cut 24-1/4 from 24, and Saratoga Roberts bath 5).
+    var hingeEnd = p.hingeSide === 'right' ? p === all[all.length - 1] : p === all[0];
+    p.leanW = hinged ? Math.max(0, hingeEnd ? (p.hingeSide === 'right' ? p.leanR : p.leanL) : (p.hingeSide === 'right' ? p.leanL : p.leanR))
+      : Math.max(0, p.leanL) + Math.max(0, p.leanR);
   });
   // ---------- block sizes
   var counts = {};
