@@ -726,15 +726,19 @@ function priceShower(job, rates, priceList, variance) {
   if (L.pieces.some(function (p, i) { return p.ret && i > main[0].index && i < main[main.length - 1].index; })) red('A return can only be at either end of the shower');
   if (!main.length) red('The shower needs at least one piece in line');
   var all = leftRet.concat(main).concat(rightRet);
+  // Transom over a pivot door (entered): { width, height, left/right: '' (auto) | 'glass' | 'wall', ceiling: true/false }
+  var TR = L.transom || {};
+  var transomIn = !SL && inch(TR.width) > 0 && inch(TR.height) > 0;
   // A panel a door hinges off always takes heavy-duty (BFC90) wall clamps, never U-channel: the channel isn't stable
   // enough to carry a door (Colby 12/16/26). It's priced as a clamped panel whatever "Held by" says.
   all.forEach(function (p, k) {
     if (p.type !== 'door' || p.slider) return;
     var hp = p.hingeSide === 'right' ? all[k + 1] : all[k - 1];
     // A pivot door turns on pivots at the top and bottom, not on the glass beside it (Extreme 501, Hudson MST header designs).
-    // With no header there's no wall for the top pivot: Trulite's designs used a glass-mount top pivot (PATGS02) and transom glass.
+    // With no header there's no wall for the top pivot: it mounts in a glass transom above the door with a PATGS02
+    // (Colby 12/16/26; Hudson SO164454, Heritage Milburn SO154500). The transom's size depends on the shower: it's entered.
     if (pivot) {
-      if (hp && hp.type !== 'door' && hp.type !== 'gap' && !L.header) yellow('Pivot door with glass on its pivot side and no header: there is no wall for the top pivot (PAT90). Trulite designs used a glass-mount top pivot (PATGS02) with glass above. Price the top pivot in Trulite.');
+      if (hp && hp.type !== 'door' && hp.type !== 'gap' && !L.header && !transomIn) red('Pivot door with glass on its pivot side and no header: the top pivot (PATGS02) mounts in a glass transom over the door. Enter the transom size.');
       return;
     }
     if (hp && hp.type !== 'door' && hp.type !== 'gap' && (hp.channel === 'wall' || hp.channel === 'full')) {
@@ -958,6 +962,28 @@ function priceShower(job, rates, priceList, variance) {
     if (!p.clampsEntered) p.clamps = p.bfc + p.autoFloor;
   });
   if (pieces.some(function (p) { return p.t !== t; })) yellow('Door hinges off glass: that panel is priced in 1/2" glass. Trulite will want a support bar to save it; it is not priced unless noted.');
+  // ---------- transom over a pivot door (Colby 12/16/26: PATGS02 top pivot in a glass transom; size depends on the shower).
+  // From the two Trulite orders with one: 1/2" glass (PATGS02 is for 1/2"), clamped glass-to-glass (CBU180) to the glass
+  // beside it and with wall clamps to a wall or the ceiling, one PATGS02 notch. Hudson SO164454: 32 x 10 over a 32 x 82
+  // door between two panels, CBU180 x2. Heritage Milburn SO154500: 30 x 24 up to the ceiling, BGC180 x4 + BCU4 x2.
+  // Clamps per side: 1 up to 12" tall, 2 over that; 2 on the ceiling.
+  var transom = null;
+  if (transomIn) {
+    var tDoor = pieces.filter(function (p) { return p.kind === 'door' && !p.slider; })[0];
+    var sideOf = function (v, n) { return v === 'glass' || v === 'wall' ? v : glassN(n) ? 'glass' : 'wall'; };
+    var tl = sideOf(TR.left, tDoor && tDoor.leftN), tr = sideOf(TR.right, tDoor && tDoor.rightN);
+    var perSide = inch(TR.height) <= 12 ? 1 : 2;
+    var g2gT = (tl === 'glass' ? perSide : 0) + (tr === 'glass' ? perSide : 0);
+    var wallT = (tl === 'wall' ? perSide : 0) + (tr === 'wall' ? perSide : 0) + (TR.ceiling ? 2 : 0);
+    transom = { name: 'Transom', kind: 'transom', ret: 0, index: pieces.length, slider: false, t: '1/2',
+      raw: { w: inch(TR.width), h: inch(TR.height) }, measH: inch(TR.height), shaped: false, leanEdges: 0, mitreL: false, mitreR: false,
+      corners: { clip: 0, radius: 0 }, notch: null, clamps: wallT, joints: g2gT, g2gClamps: g2gT, wallSides: 0 };
+    // each glass-to-glass clamp is drilled through the transom and the panel beside it
+    if (tDoor) [['left', tl, tDoor.leftN], ['right', tr, tDoor.rightN]].forEach(function (x) { if (x[1] === 'glass' && glassN(x[2])) x[2].transomHoles = (x[2].transomHoles || 0) + perSide; });
+    pieces.push(transom);
+    if (!pivot) yellow('A transom is entered but the door is not on pivots: the transom is priced as glass and clamps only.');
+    yellow('Transom: sizes and clamps follow the two Trulite orders with one (Hudson, Milburn). Check the Trulite price.');
+  }
   pieces.forEach(function (p) {
     if (p.kind === 'gap') { p.w = round(p.raw.w); p.h = 0; p.sqft = 0; return; }
     // A radius corner is cut and polished on CNC from a blank 1/4" bigger each way, and Trulite bills the blank
@@ -966,7 +992,7 @@ function priceShower(job, rates, priceList, variance) {
     p.w = round(p.raw.w + blank); p.h = round(p.raw.h + blank);
     p.sqft = Math.max(Math.round(p.w * p.h / 144 * 100) / 100, minSq); // Trulite bills each piece to 2 decimals
     if (p.leanEdges > 1) yellow(p.name + ' has more than one out-of-square edge: check the Trulite cut sheet');
-    if (p.kind !== 'door' && p.kind !== 'gap' && !p.slider && !p.channel && p.clamps + (p.joints || 0) < R('default.min_clamps')) red(p.name + ' has fewer than ' + R('default.min_clamps') + ' anchors');
+    if (p.kind !== 'door' && p.kind !== 'gap' && p.kind !== 'transom' && !p.slider && !p.channel && p.clamps + (p.joints || 0) < R('default.min_clamps')) red(p.name + ' has fewer than ' + R('default.min_clamps') + ' anchors');
   });
 
   // ---------- glass + fabrication (Trulite rates for this thickness)
@@ -1016,6 +1042,11 @@ function priceShower(job, rates, priceList, variance) {
       if (p.extraHingeNotches) fabLine(p.name, 'Hinge notch (glass-to-glass hinge)', p.extraHingeNotches, F('hinge_notch'));
       if (p.g2g90 && R.has('fab.' + p.t + '.g2g90_cutout_extra')) fabLine(p.name, '90° glass-to-glass hinge cutout extra', p.g2g90, F('g2g90_cutout_extra'));
       if (holesFor[p.name]) fabLine(p.name, 'Hole < 1" (glass-to-glass clamp)', holesFor[p.name], F('hole_lt1'));
+      if (p.transomHoles) fabLine(p.name, 'Hole < 1" (transom clamp)', p.transomHoles, F('hole_lt1'));
+      if (p.kind === 'transom') {
+        fabLine(p.name, 'Hole < 1" (glass-to-glass clamp)', p.g2gClamps, F('hole_lt1'));
+        if (pivot) fabLine(p.name, 'Hinge notch (PATGS02 top pivot)', 1, F('hinge_notch'));
+      }
     }
     // A radius corner is always CNC Fab on real orders (Harvey, Wood 8/26), though the builder showed a Shape for one alone.
     // Trulite builder (test job 184671, 12/6/26): one clipped corner on its own is a plain Shape charge (Fisher door SO11461906 too).
@@ -1047,8 +1078,12 @@ function priceShower(job, rates, priceList, variance) {
     { part: 'CWSF1', qty: SL.stabilizer && pieces.some(function (p) { return p.slider && p.kind !== 'door' && p.raw.w > 36.25; }) ? 1 : 0, label: 'Fixed panel stabilizer bracket' }
   ] : [
     // Pivots: under a header, PAT01 top and bottom plus an HAB1 adapter block for the top one; with no header, PAT90 wall-mount top + PAT01 bottom.
-    { part: pivot ? 'PAT01' : hinge, qty: (pivot ? (L.header ? 2 : 1) : 2) * wallHingeDoors + (pivot ? 0 : kneeWallHinges), label: pivot ? 'Pivot hinge' : 'Hinge' },
-    { part: 'PAT90', qty: pivot && !L.header ? wallHingeDoors : 0, label: 'Pivot hinge, top wall mount' },
+    // With a transom (no header): PATGS02 top pivot in the transom + PATGS01 bottom pivot (Colby 12/16/26).
+    { part: pivot ? 'PAT01' : hinge, qty: (pivot ? (L.header ? 2 : 1) : 2) * wallHingeDoors + (pivot ? 0 : kneeWallHinges) - (pivot && transom && !L.header ? 1 : 0), label: pivot ? 'Pivot hinge' : 'Hinge' },
+    { part: 'PAT90', qty: pivot && !L.header ? wallHingeDoors - (transom ? 1 : 0) : 0, label: 'Pivot hinge, top wall mount' },
+    { part: 'PATGS02', qty: pivot && transom && !L.header ? 1 : 0, label: 'Pivot top mount, in the transom' },
+    { part: 'PATGS01', qty: pivot && transom && !L.header ? 1 : 0, label: 'Pivot hinge, bottom (Grande)' },
+    { part: 'CBU180', qty: transom ? transom.g2gClamps : 0, label: 'Transom glass-to-glass clamp' },
     { part: 'HAB1', qty: pivot && L.header ? wallHingeDoors : 0, label: 'Pivot adapter block (header)' },
     { part: 'CLN180', qty: g2gQty(180), label: 'Glass-to-glass hinge 180°' },
     { part: 'CLN90', qty: g2gQty(90), label: 'Glass-to-glass hinge 90°' },
@@ -2299,6 +2334,7 @@ function toEngine(s) {
   const o = { label: s.label, option: s.option || undefined, opening: { width: dimN(s.width), height: dimN(s.height) },
     layout: {
       leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', loneBothWalls: !!s.loneBothWalls, supportBar: !!s.supportBar, header: !!s.header, slider: s.slider || undefined, sliderMount: s.sliderMount || 'clamps',
+      transom: S.hinge === 'PAT01' && !s.slider && dimN(s.transomW) > 0 && dimN(s.transomH) > 0 ? { width: dimN(s.transomW), height: dimN(s.transomH), left: s.transomL || '', right: s.transomR || '', ceiling: !!s.transomCeil } : undefined,
       pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : dimN(p.width), hingeSide: p.hingeSide,
         notch: p.type === 'notch' ? { height: dimN(p.notchH), depth: dimN(p.notchD) } : undefined,
         notchOut: p.type === 'notch' && (dimN(p.notchTop) || dimN(p.notchFace)) ? { top: dimN(p.notchTop), topLow: p.notchTopLow || 'left', face: dimN(p.notchFace), faceDir: p.notchFaceDir || 'out' } : undefined,
@@ -2479,7 +2515,12 @@ function renderShower() {
     <label class="chk"><input type="checkbox" id="s_travel" data-s="travel"> Travel (far Conway, Aynor, Loris, NC)</label>
     <label class="chk"><input type="checkbox" id="s_removeDispose" data-s="removeDispose"> Remove &amp; dispose existing shower</label>
     ${isBasco(s) ? '' : `<label class="chk"><input type="checkbox" id="s_header" data-s="header"> Header across the top (adds PHK95, $90 labor; glass shorter under it)</label>
-    <label class="chk"><input type="checkbox" id="s_supportBar" data-s="supportBar"> Support bar needed (only when noted on the paperwork)</label>`}
+    <label class="chk"><input type="checkbox" id="s_supportBar" data-s="supportBar"> Support bar needed (only when noted on the paperwork)</label>
+    ${S.hinge === 'PAT01' && !s.slider ? `<details ${s.transomW ? 'open' : ''}><summary>Transom over the pivot door (no header)</summary>
+      <div class="grid">${field('transomW', 'Transom width', 'inputmode="decimal" placeholder="none"')}${field('transomH', 'Transom height', 'inputmode="decimal"')}
+      <label class="f">Left side<select id="s_transomL" data-s="transomL"><option value="">Auto (from the pieces)</option><option value="glass">Glass (CBU180)</option><option value="wall">Wall (clamps)</option></select></label><label class="f">Right side<select id="s_transomR" data-s="transomR"><option value="">Auto (from the pieces)</option><option value="glass">Glass (CBU180)</option><option value="wall">Wall (clamps)</option></select></label></div>
+      <label class="chk"><input type="checkbox" id="s_transomCeil" data-s="transomCeil"> Top clamped to the ceiling</label>
+      <p class="note">With glass on the pivot side and no header, the top pivot (PATGS02) mounts in a 1/2" transom; PATGS01 bottom pivot. Size depends on the shower.</p></details>` : ''}`}
     <details ${s.labor !== '' && s.labor != null ? 'open' : ''}><summary>Change the labor</summary>
       <div class="grid">${field('labor', 'Labor $ (blank = standard)', 'inputmode="numeric" placeholder="standard"')}</div></details>
     ${isBasco(s) ? '' : `<details ${s.actGlass ? 'open' : ''}><summary>Trulite prices (when you have them)</summary>
@@ -2655,7 +2696,7 @@ function setJob() {
 }
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.j) { S[t.dataset.j] = t.value; S.example = false; if (t.dataset.j === 'thick') fillGlass(); for (const el of document.querySelectorAll('[data-j="' + t.dataset.j + '"]')) if (el !== t) el.value = t.value; }
+  if (t.dataset.j) { S[t.dataset.j] = t.value; S.example = false; if (t.dataset.j === 'thick') fillGlass(); for (const el of document.querySelectorAll('[data-j="' + t.dataset.j + '"]')) if (el !== t) el.value = t.value; if (t.dataset.j === 'hinge' && S.showers[S.active]) renderShower(); }
   else if (t.dataset.p) {
     const [i, k] = t.dataset.p.split('.'), pc = S.showers[S.active].pieces[+i];
     pc[k] = t.value; S.example = false;
