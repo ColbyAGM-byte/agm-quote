@@ -1175,27 +1175,31 @@ function priceShower(job, rates, priceList, variance) {
   var setup = !doors.length ? 'clamp_only' : hinge === 'PASF1' ? 'pasf1' : (hinge === 'CLN02' || clamp === 'CBU6') ? 'offset' : 'standard';
   var v = variance.lookup('FHC', finish, setup);
   if (v.fallback && v.pct > variance.floor) yellow('No hardware history for ' + finish + ' ' + setup + ': used ' + v.group);
-  var hardwareCalc = money(hwList * (1 + v.pct));
-  // Trulite's own hardware prices (read off package prices on a test job), part by part: exact for a Trulite package.
-  // A part with no Trulite price in this finish (a different handle, most often) is FHC list x the finish's running
-  // variance, and the rest keep their Trulite prices (12/16/26; it used to drop every part to FHC list x variance).
-  var hwSource = 'FHC list x variance';
-  if (priceList.trulite && bom.length && finish) {
-    var tHave = bom.filter(function (b) { return priceList.trulite(b.part, finish); });
-    if (tHave.length) {
-      hardwareCalc = money(bom.reduce(function (a, b) {
-        var tp = priceList.trulite(b.part, finish);
-        if (tp) { b.trulite = tp.price; return a + b.qty * tp.price; }
-        return a + b.amount * (1 + v.pct);
-      }, 0));
-      hwSource = tHave.length === bom.length ? 'Trulite price table' : 'Trulite price table + FHC list x variance';
-    }
-    // a handle Trulite doesn't sell is ordered from FHC (Colby 12/16/26: offer it anyway); say so, not "no Trulite price"
-    var fhcOnly = function (part) { var h = handleInfo(part); return !!(h && h.fhc); };
-    var fhcOrder = bom.filter(function (b) { return !priceList.trulite(b.part, finish) && fhcOnly(b.part); }).map(function (b) { return b.part; });
-    var miss = bom.filter(function (b) { return !priceList.trulite(b.part, finish) && !fhcOnly(b.part); }).map(function (b) { return b.part; });
-    if (fhcOrder.length) checks.push({ level: 'yellow', check: 'fhc-order', msg: 'Order ' + fhcOrder.join(', ') + ' from FHC: Trulite doesn\'t sell ' + (fhcOrder.length > 1 ? 'them' : 'it') + '. Priced at FHC list + finish average.' });
-    if (miss.length && priceList.truliteCount && priceList.truliteCount()) yellow('No Trulite price for ' + miss.join(', ') + ' in ' + finish + ': ' + (tHave.length ? 'those parts' : 'hardware') + ' priced at FHC list x variance');
+  // Trulite's own hardware prices (read off its builder catalog), part by part: exact for a Trulite package.
+  // A handle Trulite doesn't sell (at all, or in this finish) is bought from FHC: FHC list x (1 + hardware.fhc_handle_markup),
+  // which covers FHC's freight; Trulite ships free (Colby 12/16/26: FHC x 2). Any other part with no Trulite price is
+  // FHC list x the finish's running variance.
+  var truLoaded = !!(priceList.trulite && priceList.truliteCount && priceList.truliteCount());
+  var truP = function (part) { return priceList.trulite && finish ? priceList.trulite(part, finish) : null; };
+  var handleUp = R.has('hardware.fhc_handle_markup') ? R('hardware.fhc_handle_markup') : null;
+  var fhcBuy = function (part) { var h = handleInfo(part); return !!h && !truP(part) && (h.fhc || truLoaded); };
+  bom.forEach(function (b) {
+    var tp = truP(b.part);
+    if (tp) b.trulite = tp.price;
+    else if (handleUp != null && finish && fhcBuy(b.part)) b.fhcUp = handleUp;
+    b.unit = tp ? tp.price : money(b.cost * (1 + (b.fhcUp != null ? b.fhcUp : v.pct)));
+  });
+  var hardwareCalc = money(bom.reduce(function (a, b) { return a + (b.trulite != null ? b.qty * b.trulite : b.amount * (1 + (b.fhcUp != null ? b.fhcUp : v.pct))); }, 0));
+  var tHave = bom.filter(function (b) { return b.trulite != null; }), hUp = bom.filter(function (b) { return b.fhcUp != null; });
+  var vPart = bom.filter(function (b) { return b.trulite == null && b.fhcUp == null; });
+  var hwSource = [tHave.length && 'Trulite price table', vPart.length && 'FHC list x variance', hUp.length && 'FHC handle markup'].filter(Boolean).join(' + ') || 'FHC list x variance';
+  if (finish) {
+    // a handle bought from FHC (Colby 12/16/26: offer it anyway): say so, not "no Trulite price"
+    var fhcOrder = bom.filter(function (b) { return b.trulite == null && fhcBuy(b.part); }).map(function (b) { return b.part; });
+    var miss = bom.filter(function (b) { return b.trulite == null && !fhcBuy(b.part); }).map(function (b) { return b.part; });
+    var upTxt = handleUp != null ? 'FHC list x ' + (1 + handleUp) + ' (covers freight)' : 'FHC list + finish average';
+    if (fhcOrder.length) checks.push({ level: 'yellow', check: 'fhc-order', msg: 'Order ' + fhcOrder.join(', ') + ' from FHC: Trulite doesn\'t sell ' + (fhcOrder.length > 1 ? 'them' : 'it') + (fhcOrder.every(function (x) { return handleInfo(x).fhc; }) ? '' : ' in ' + finish) + '. Priced at ' + upTxt + '.' });
+    if (miss.length && truLoaded) yellow('No Trulite price for ' + miss.join(', ') + ' in ' + finish + ': ' + (tHave.length ? 'those parts' : 'hardware') + ' priced at FHC list x variance');
   }
 
   // ---------- costs: Trulite actuals win when known (Colby rounds each up to the dollar)
@@ -1277,8 +1281,8 @@ function priceShower(job, rates, priceList, variance) {
   if (pieces.some(function (p) { return p.ret === 90 && p.kind !== 'door' && !p.mitreL && !p.mitreR; })) checks.push({ level: 'yellow', check: 'trulite-corner', msg: 'In Trulite, a 90° corner starts as a mitre. After setting it to overlap, open the corner and Save it again, or the mitre charge stays.' });
   if (pivot) checks.push({ level: 'yellow', check: 'trulite-pivot', msg: "Trulite's builder overcharges pivot cut-outs until Trulite fixes it (confirmed 12/16/26). The invoice bills the normal hinge notch, as the engine does." });
   // parts ordered from FHC (a handle Trulite doesn't sell) have nothing to check in Trulite
-  var truCheck = bom.filter(function (b) { return b.trulite == null && !(handleInfo(b.part) || {}).fhc; }).map(function (b) { return b.part; });
-  if (!A.package && hwSource !== 'Trulite price table' && truCheck.length) tru.push(hwSource === 'FHC list x variance' ? 'hardware priced from FHC list + finish average, not Trulite prices' : 'some hardware (' + truCheck.join(', ') + ') priced from FHC list + finish average, not Trulite prices');
+  var truCheck = vPart.filter(function (b) { return !fhcBuy(b.part); }).map(function (b) { return b.part; });
+  if (!A.package && truCheck.length) tru.push(!tHave.length ? 'hardware priced from FHC list + finish average, not Trulite prices' : 'some hardware (' + truCheck.join(', ') + ') priced from FHC list + finish average, not Trulite prices');
   if (R.has('check.trulite_above') && sell > R('check.trulite_above')) tru.push('a big shower (over $' + R('check.trulite_above') + '), where a few percent is real money');
   if (tru.length) checks.push({ level: 'yellow', check: 'trulite', msg: 'Check in Trulite before quoting: ' + tru.join('; ') });
 
@@ -2735,14 +2739,18 @@ function render() {
     `<tr class="sum"><td>Glass + fab + ${R.get('supplier.trulite.surcharge') * 100}% surcharge</td><td></td><td class="n">${usd2(r.glassFabCalc)}</td></tr>`;
   if (B) $('fab').innerHTML = r.pieces.map(p => `<tr><td>${esc(p.name)}</td><td class="n">${p.w} × ${p.h}</td><td class="n">${p.sqft} sqft</td></tr>`).join('') +
     `<tr class="sum"><td>Enduroshield sizes only: Basco supplies the glass</td><td></td><td class="n">${r.glass.sqft} sqft</td></tr>`;
-  // Hardware: Trulite's price per part where it has one; the rest FHC list + the finish's variance (12/16/26)
+  // Hardware: Trulite's price per part where it has one; a handle bought from FHC at FHC list x 2 (freight); the rest
+  // FHC list + the finish's variance (12/16/26)
   const vp = r.hardware.variance.pct, vTxt = `FHC list + ${(vp * 100).toFixed(1)}% (${esc(r.hardware.variance.group)})`;
-  const tAny = /^Trulite price table/.test(r.hardware.source), fhcParts = r.hardware.bom.filter(b => b.trulite == null).map(b => b.part);
-  const each = b => b.trulite != null ? b.trulite : b.cost * (tAny ? 1 + vp : 1);
+  const tAny = /^Trulite price table/.test(r.hardware.source), up = b => b.fhcUp != null;
+  const fhcParts = r.hardware.bom.filter(b => b.trulite == null && !up(b)).map(b => b.part), upParts = r.hardware.bom.filter(up);
+  const upTxt = upParts.length ? esc(upParts.map(b => b.part).join(', ')) + ' from FHC at list x ' + (1 + upParts[0].fhcUp) + ' (freight)' : '';
+  const each = b => b.unit != null ? b.unit : b.trulite != null ? b.trulite : b.cost * (1 + vp);
+  const tag = b => b.trulite != null ? '' : up(b) ? ' (FHC x ' + (1 + b.fhcUp) + ')' : tAny || upParts.length ? ' (FHC + ' + (vp * 100).toFixed(0) + '%)' : '';
   if (B) $('hw').innerHTML = `<tr><td>Basco package${B.quoteRef ? ', myStro ' + esc(B.quoteRef) : ''}</td><td class="n">${usd2(B.packagePrice)}</td><td class="n">${usd(B.cost)}</td></tr>`;
-  else $('hw').innerHTML = r.hardware.bom.map(b => `<tr><td>${esc(b.label)} ${esc(b.part)}${tAny && b.trulite == null ? ' (FHC + ' + (vp * 100).toFixed(0) + '%)' : ''}</td><td class="n">${b.qty} @ ${usd2(each(b))}</td><td class="n">${usd2(b.qty * each(b))}</td></tr>`).join('') +
-    (tAny ? `<tr class="sum"><td>Trulite hardware prices${fhcParts.length ? '; ' + esc(fhcParts.join(', ')) + ' at ' + vTxt : ''} (FHC list ${usd2(r.hardware.list)})</td><td></td><td class="n">${usd2(r.hardware.calc)}</td></tr>`
-      : `<tr class="sum"><td>${vTxt}</td><td class="n">${usd2(r.hardware.list)}</td><td class="n">${usd2(r.hardware.calc)}</td></tr>`);
+  else $('hw').innerHTML = r.hardware.bom.map(b => `<tr><td>${esc(b.label)} ${esc(b.part)}${tag(b)}</td><td class="n">${b.qty} @ ${usd2(each(b))}</td><td class="n">${usd2(b.qty * each(b))}</td></tr>`).join('') +
+    (tAny ? `<tr class="sum"><td>Trulite hardware prices${fhcParts.length ? '; ' + esc(fhcParts.join(', ')) + ' at ' + vTxt : ''}${upTxt ? '; ' + upTxt : ''} (FHC list ${usd2(r.hardware.list)})</td><td></td><td class="n">${usd2(r.hardware.calc)}</td></tr>`
+      : `<tr class="sum"><td>${vTxt}${upTxt ? '; ' + upTxt : ''}</td><td class="n">${usd2(r.hardware.list)}</td><td class="n">${usd2(r.hardware.calc)}</td></tr>`);
   if (unmeasured) { $('breakdown').innerHTML = ''; $('fab').innerHTML = ''; $('hw').innerHTML = ''; }
   $('totals').innerHTML = res.showers.length > 1 || res.totals.length > 1 ? res.totals.map(t =>
     `<div><span>${esc(t.label)}</span><b>${usd(t.without)}</b></div><div><span>with Enduroshield</span><b>${usd(t.with)}</b></div>`).join('') : '';
@@ -3023,7 +3031,7 @@ function estimateHtml(stamp) {
     <table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Glass piece</th><th>Block</th><th>Sqft</th></tr>${r.pieces.map(p => row(e(p.name), e(p.block), p.sqft)).join('')}</table>
     <p><b>Glass + fab (${r.cost.fromActuals ? 'Trulite price' : 'calculated'}):</b></p>
     <table border="1" cellpadding="4" style="border-collapse:collapse">${(r.glass.lines && r.glass.lines.length > 1 ? r.glass.lines : [{ thickness: r.glass.thickness, sqft: r.glass.sqft, rate: r.glass.rate, amount: r.glass.amount }]).map(g => row('Glass ' + e(g.thickness) + '" ' + e(g.sqft) + ' sqft @ ' + usd2(g.rate), usd2(g.amount))).join('')}${r.fab.map(f => row(e(f.piece + ': ' + f.item + ' ' + f.qty + ' @ ' + usd2(f.rate)), usd2(f.amount))).join('')}${row('<b>Glass + fab + surcharge (calculated)</b>', usd2(r.glassFabCalc))}${r.cost.fromActuals ? row('<b>Trulite glass price used</b>', usd2(r.cost.glassFab)) : ''}</table>
-    <p><b>Hardware (${r.hardware.source === 'Trulite price table' ? 'Trulite hardware prices' : /^Trulite price table/.test(r.hardware.source) ? 'Trulite hardware prices, ' + e(r.hardware.bom.filter(b => b.trulite == null).map(b => b.part).join(', ')) + ' at FHC list + ' + (r.hardware.variance.pct * 100).toFixed(1) + '%' : 'FHC list + ' + (r.hardware.variance.pct * 100).toFixed(1) + '% ' + e(r.hardware.variance.group)}${r.cost.fromActuals ? '; Trulite package price used' : ''}):</b></p>
+    <p><b>Hardware (${r.hardware.source === 'Trulite price table' ? 'Trulite hardware prices' : /^Trulite price table/.test(r.hardware.source) ? 'Trulite hardware prices' + [r.hardware.bom.filter(b => b.trulite == null && b.fhcUp == null), r.hardware.bom.filter(b => b.fhcUp != null)].map((l, i) => l.length ? ', ' + e(l.map(b => b.part).join(', ')) + (i ? ' from FHC at list x ' + (1 + l[0].fhcUp) : ' at FHC list + ' + (r.hardware.variance.pct * 100).toFixed(1) + '%') : '').join('') : 'FHC list + ' + (r.hardware.variance.pct * 100).toFixed(1) + '% ' + e(r.hardware.variance.group)}${r.cost.fromActuals ? '; Trulite package price used' : ''}):</b></p>
     <table border="1" cellpadding="4" style="border-collapse:collapse">${r.hardware.bom.map(x => row(e(x.label + ' ' + x.part + ' × ' + x.qty), usd2(x.amount))).join('')}${row('<b>Hardware cost</b>', usd2(r.cost.hardware))}</table>
     <p><b>Price:</b></p>
     <table border="1" cellpadding="4" style="border-collapse:collapse">${row('Glass + fab ' + usd2(r.cost.glassFab) + ' × ' + m.glassFab, usd2(r.sell.glass))}${row('Hardware ' + usd2(r.cost.hardware) + ' × ' + m.hardware, usd2(r.sell.hardware))}${row('Sales tax', usd2(r.sell.tax))}${r.sell.labor.map(l => row(e(l.label), usd2(l.amount))).join('')}${r.sell.fees.map(f => row(e(f.label), usd2(f.amount))).join('')}${row('<b>Shower total</b>', '<b>' + usd(sh.total) + '</b>')}${r.enduroshield ? row('Enduroshield ADD ' + r.enduroshield.sqft + ' sqft', usd(sh.enduroshield)) : ''}${r.adds.map(a => row(e(a.label), usd(a.amount))).join('')}</table>
