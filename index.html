@@ -894,11 +894,11 @@ function priceShower(job, rates, priceList, variance) {
     // Trulite's auto clamps on a notch panel: the curb leg and the wall edge above the notch, none on the notch itself (test job 12/6/26)
     var auto = walls * wallClamps(tall) + floorClamps(floorW);
     // AGM's own count for an in-line fixed panel on one wall (Colby 12/16/26): 24" wide or less, 3 clamps; over 34" wide, 4;
-    // 24-34" wide and 84" tall or more, 4; otherwise 3. Saved designs: 33 of 37 such panels match (Trulite's auto count: 9).
+    // 24-34" wide and taller than 84", 4; otherwise 3. Saved designs: 35 of 37 such panels match (Trulite's auto count: 9).
     // Not under a header, not over 96" tall (those keep Trulite's count), not notch, step, return or slider panels.
     if (p.kind === 'panel' && !p.ret && !p.slider && !src.channel && !L.header && walls === 1 && tall + JGH <= 96) {
       var pw = p.raw.w, ph = tall + JGH;
-      auto = pw <= 24 ? 3 : pw > 34 ? 4 : ph >= 84 ? 4 : 3;
+      auto = pw <= 24 ? 3 : pw > 34 ? 4 : ph > 84 ? 4 : 3;
     }
     p.wallSides = walls; p.autoFloor = floorClamps(floorW); p.clampsEntered = src.clamps !== undefined && src.clamps !== '' && src.clamps !== null;
     p.clamps = src.clamps !== undefined && src.clamps !== '' && src.clamps !== null ? Number(src.clamps) : (L.legacyClamps && L.legacyClamps[p.index] !== undefined ? L.legacyClamps[p.index] : auto);
@@ -930,7 +930,10 @@ function priceShower(job, rates, priceList, variance) {
   if (pieces.some(function (p) { return p.t !== t; })) yellow('Door hinges off glass: that panel is priced in 1/2" glass. Trulite will want a support bar to save it; it is not priced unless noted.');
   pieces.forEach(function (p) {
     if (p.kind === 'gap') { p.w = round(p.raw.w); p.h = 0; p.sqft = 0; return; }
-    p.w = round(p.raw.w); p.h = round(p.raw.h);
+    // A radius corner is cut and polished on CNC from a blank 1/4" bigger each way, and Trulite bills the blank
+    // (Harvey SO11308723, Wood SO11327030; the glass arrives at the size ordered, Colby 12/16/26).
+    var blank = p.corners.radius ? R('size.cnc_blank') : 0;
+    p.w = round(p.raw.w + blank); p.h = round(p.raw.h + blank);
     p.sqft = Math.max(Math.round(p.w * p.h / 144 * 100) / 100, minSq); // Trulite bills each piece to 2 decimals
     if (p.leanEdges > 1) yellow(p.name + ' has more than one out-of-square edge: check the Trulite cut sheet');
     if (p.kind !== 'door' && p.kind !== 'gap' && !p.slider && p.clamps + (p.joints || 0) < R('default.min_clamps')) red(p.name + ' has fewer than ' + R('default.min_clamps') + ' anchors');
@@ -954,7 +957,7 @@ function priceShower(job, rates, priceList, variance) {
   glassPieces.forEach(function (p) {
     var F = function (k) { return R('fab.' + p.t + '.' + k); };
     var mitreIn = ((p.mitreL ? 1 : 0) + (p.mitreR ? 1 : 0)) * p.h;
-    fabLine(p.name, 'Polish (in)', 2 * (p.w + p.h) - mitreIn, F('polish'));
+    if (!p.corners.radius) fabLine(p.name, 'Polish (in)', 2 * (p.w + p.h) - mitreIn, F('polish'));   // CNC cut and polish: no polish line
     if (mitreIn) fabLine(p.name, 'Mitre (in)', mitreIn, F('mitre'));
     if (p.slider) {
       // slider glass: roller / kit holes and handle or towel-bar holes, no notches
@@ -984,12 +987,13 @@ function priceShower(job, rates, priceList, variance) {
       if (p.g2g90 && R.has('fab.' + p.t + '.g2g90_cutout_extra')) fabLine(p.name, '90° glass-to-glass hinge cutout extra', p.g2g90, F('g2g90_cutout_extra'));
       if (holesFor[p.name]) fabLine(p.name, 'Hole < 1" (glass-to-glass clamp)', holesFor[p.name], F('hole_lt1'));
     }
-    // Trulite builder (test job 184671, 12/6/26): one clipped or radius corner on its own is a plain Shape charge.
+    // A radius corner is always CNC Fab on real orders (Harvey, Wood 8/26), though the builder showed a Shape for one alone.
+    // Trulite builder (test job 184671, 12/6/26): one clipped corner on its own is a plain Shape charge (Fisher door SO11461906 too).
     // Two corners, or a corner plus an out-of-square edge, is a CNC cut (lettered Shape code): CNC/DXF in place of Shape.
     // Any number of out-of-square edges with no corner is still one Shape.
     var nCorners = p.corners.clip + p.corners.radius;
     var cornerTxt = [p.corners.clip ? p.corners.clip + ' clipped' : '', p.corners.radius ? p.corners.radius + ' radius' : ''].filter(Boolean).join(', ') + ' corner' + (nCorners > 1 ? 's' : '');
-    if (nCorners > 1 || (nCorners && p.shaped)) fabLine(p.name, 'CNC/DXF (' + cornerTxt + (p.shaped ? ' + out of square' : '') + ')', 1, F('cnc'));
+    if (nCorners > 1 || (nCorners && p.shaped) || p.corners.radius) fabLine(p.name, 'CNC/DXF (' + cornerTxt + (p.shaped ? ' + out of square' : '') + ')', 1, F('cnc'));
     else if (nCorners) fabLine(p.name, 'Shape (' + cornerTxt + ')', 1, F('shape'));
     else if (p.shaped) fabLine(p.name, 'Shape', 1, F('shape'));
   });
@@ -1123,13 +1127,12 @@ function priceShower(job, rates, priceList, variance) {
   var tru = [];
   if (!A.glass) {
     if (pieces.some(function (p) { return p.kind === 'step'; })) tru.push('step panel on a knee wall (most size misses are step panels)');
-    var halfHinge = pieces.filter(function (p) { return p.kind === 'door' && p.hingeOff && pieces.some(function (q) { return q.hingePanel && q.kind !== 'door' && q.t === '1/2' && p.t !== '1/2'; }); });
-    if (halfHinge.length) tru.push('door hinged off a 1/2" panel (Trulite cut 3 of 8 of these 1/8-1/4" wider)');
-    if (saloonDoors.length) tru.push('saloon doors (one Trulite design so far)');
+    // Saloon doors and doors hinged off a 1/2" panel are proven (12/16/26): GSB Bay Tree 2nd MST (SO11470621) and
+    // Saratoga Roberts bath 9 (SO11446966) matched their Trulite confirmations to the cent, cut to the design.
     if (SL && !SL.confirmed) tru.push(SL.name + ' (no real order yet)');
     // Pivots and headers are proven (12/16/26): header with hinges matched Trulite to the cent; pivots differ only by the
     // builder's pivot cut-out charge, which Trulite confirmed is a bug in the builder (invoices bill the hinge notch).
-    // Mitres are proven: 90° matched Trulite to the cent (12/16/26), 135° too (12/6/26). Clips and radii aren't yet.
+    // Mitres are proven: 90° matched Trulite to the cent (12/16/26), 135° too (12/6/26). Clips and radii: two orders each so far.
     if (pieces.some(function (p) { return p.corners.clip || p.corners.radius; })) tru.push('clipped or radius corners');
   }
   // Trulite builder trap (12/16/26): a new 90° corner defaults to "No Overlap - Miter", and switching it to an
