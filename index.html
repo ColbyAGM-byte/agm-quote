@@ -893,6 +893,13 @@ function priceShower(job, rates, priceList, variance) {
     var floorW = p.notch ? p.raw.w - p.notch.depth : p.raw.w;
     // Trulite's auto clamps on a notch panel: the curb leg and the wall edge above the notch, none on the notch itself (test job 12/6/26)
     var auto = walls * wallClamps(tall) + floorClamps(floorW);
+    // AGM's own count for an in-line fixed panel on one wall (Colby 12/16/26): 24" wide or less, 3 clamps; over 34" wide, 4;
+    // 24-34" wide and 84" tall or more, 4; otherwise 3. Saved designs: 33 of 37 such panels match (Trulite's auto count: 9).
+    // Not under a header, not over 96" tall (those keep Trulite's count), not notch, step, return or slider panels.
+    if (p.kind === 'panel' && !p.ret && !p.slider && !src.channel && !L.header && walls === 1 && tall + JGH <= 96) {
+      var pw = p.raw.w, ph = tall + JGH;
+      auto = pw <= 24 ? 3 : pw > 34 ? 4 : ph >= 84 ? 4 : 3;
+    }
     p.wallSides = walls; p.autoFloor = floorClamps(floorW); p.clampsEntered = src.clamps !== undefined && src.clamps !== '' && src.clamps !== null;
     p.clamps = src.clamps !== undefined && src.clamps !== '' && src.clamps !== null ? Number(src.clamps) : (L.legacyClamps && L.legacyClamps[p.index] !== undefined ? L.legacyClamps[p.index] : auto);
     p.joints = (glassN(p.leftN) && p.leftN.kind !== 'door' ? 1 : 0) + (glassN(p.rightN) && p.rightN.kind !== 'door' ? 1 : 0);
