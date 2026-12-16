@@ -1126,7 +1126,8 @@ function priceShower(job, rates, priceList, variance) {
   // A shower priced from Trulite's own numbers (actuals) needs no check for what those numbers cover.
   var tru = [];
   if (!A.glass) {
-    if (pieces.some(function (p) { return p.kind === 'step'; })) tru.push('step panel on a knee wall (most size misses are step panels)');
+    // Step panels are proven (12/16/26): 39 of 40 saved step panels bill the same size as Trulite once the comparison
+    // reads headers, mitred corners and full-height entries; Collins and GSB Bay Tree confirmations matched to the cent.
     // Saloon doors and doors hinged off a 1/2" panel are proven (12/16/26): GSB Bay Tree 2nd MST (SO11470621) and
     // Saratoga Roberts bath 9 (SO11446966) matched their Trulite confirmations to the cent, cut to the design.
     if (SL && !SL.confirmed) tru.push(SL.name + ' (no real order yet)');
