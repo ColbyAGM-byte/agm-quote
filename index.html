@@ -1120,8 +1120,12 @@ function priceShower(job, rates, priceList, variance) {
     if (SL && !SL.confirmed) tru.push(SL.name + ' (no real order yet)');
     if (pivot) tru.push('pivot hinges');
     if (L.header && !SL) tru.push('header');
-    if (pieces.some(function (p) { return p.corners.clip || p.corners.radius || p.mitreL || p.mitreR; })) tru.push('clipped, radius or mitred glass');
+    // Mitres are proven: 90° matched Trulite to the cent (12/16/26), 135° too (12/6/26). Clips and radii aren't yet.
+    if (pieces.some(function (p) { return p.corners.clip || p.corners.radius; })) tru.push('clipped or radius corners');
   }
+  // Trulite builder trap (12/16/26): a new 90° corner defaults to "No Overlap - Miter", and switching it to an
+  // overlap leaves the mitre charge on both edges until the corner is opened and saved again.
+  if (pieces.some(function (p) { return p.ret === 90 && p.kind !== 'door' && !p.mitreL && !p.mitreR; })) checks.push({ level: 'yellow', check: 'trulite-corner', msg: 'In Trulite, a 90° corner starts as a mitre. After setting it to overlap, open the corner and Save it again, or the mitre charge stays.' });
   if (!A.package && hwSource !== 'Trulite price table') tru.push('hardware priced from FHC list + finish average, not Trulite prices');
   if (R.has('check.trulite_above') && sell > R('check.trulite_above')) tru.push('a big shower (over $' + R('check.trulite_above') + '), where a few percent is real money');
   if (tru.length) checks.push({ level: 'yellow', check: 'trulite', msg: 'Check in Trulite before quoting: ' + tru.join('; ') });
