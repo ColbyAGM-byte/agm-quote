@@ -1018,7 +1018,8 @@ function priceShower(job, rates, priceList, variance) {
   joints.filter(function (x) { return x.type === 'clamp'; }).forEach(function (x) {
     bom.push({ part: cornerClamp(x), qty: x.slip ? 1 : 2, label: x.slip ? x.angle + '° slip-fit clamp' : 'Glass-to-glass clamp ' + x.angle + '°' });
   });
-  if (!SL) bom.push({ part: 'CJSH38', qty: doors.length, label: 'Gasket (installer note)' }, { part: 'CBW38', qty: doors.length, label: 'Gasket (installer note)' });
+  // A saloon pair shares one bottom wipe (Trulite builder 12/16/26; Colby 12/16/26). Each door keeps its own jamb seal.
+  if (!SL) bom.push({ part: 'CJSH38', qty: doors.length, label: 'Gasket (installer note)' }, { part: 'CBW38', qty: doors.length - saloonDoors.length / 2, label: 'Gasket (installer note)' });
   // Support bar: priced only when the paperwork says one is needed (Trulite adds one to save a glass-to-glass hinge, but it isn't installed).
   if (L.supportBar) bom.push({ part: 'SBK1W', qty: 1, label: 'Support bar (noted)' });
   // Header: one 95" PHK95 kit per 95" of opening.
