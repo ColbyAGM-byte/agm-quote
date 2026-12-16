@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AGM Quote</title>
+<meta name="claude:search" content="Phone app for pricing frameless glass showers on site: enter the glass pieces and sizes, see the price with a scale drawing, then make the customer proposal PDF, have the customer sign on screen, and save it. Blue and white field tool with a fraction keypad.">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -147,6 +148,7 @@ label.pt{margin-top:10px}
 .psh h3{font-size:17px}
 .psh .row{margin-bottom:4px}
 .psh .price2{font-weight:600}
+#propPrev canvas{display:block;width:100%;height:auto;margin:8px 0;background:#fff;border:1px solid var(--line);border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 #sigPad{width:100%;height:auto;aspect-ratio:3/1;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none;margin:8px 0}
 .flag.ok2{background:var(--panel);color:var(--mute)}
 .bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);font-size:15px;z-index:5}
@@ -232,6 +234,8 @@ label.pt{margin-top:10px}
     <label class="f pt">Added to the note (optional)<textarea id="pp_note" rows="2"></textarea></label>
     <h3 style="margin-top:16px">Pre-send checklist</h3>
     <div class="flags" id="propCheck"></div>
+    <h3 style="margin-top:16px">Preview</h3>
+    <div id="propPrev" aria-label="Proposal pages as they will print"></div>
     <div class="row" style="justify-content:flex-start;margin-top:8px">
       <button class="btn primary" id="ppView" type="button">View PDF</button>
       <button class="btn" id="ppSign" type="button">Customer signs</button>
@@ -1178,7 +1182,7 @@ function pdfDoc(info) {
   var W = info.width || 612, H = info.height || 792;
 
   function page() {
-    var ops = [], used = {};
+    var ops = [], used = {}, cmds = [];   // cmds: the same drawing, kept for an on-screen preview
     var pg = {
       width: W, height: H,
       /** text at x, baseline y (from the bottom of the page) */
@@ -1187,16 +1191,19 @@ function pdfDoc(info) {
         font = PDF_FONTS[font] ? font : 'R';
         used[font] = 1;
         var tw = wordSpace ? pdfNum(wordSpace) + ' Tw ' : '';
+        cmds.push({ k: 'text', x: x, y: y, s: s, font: font, size: size, ws: wordSpace || 0 });
         ops.push('BT /F' + font + ' ' + pdfNum(size) + ' Tf ' + tw + pdfNum(x) + ' ' + pdfNum(y) + ' Td ' + pdfStr(pdfCodes(s)) + ' Tj ' + (tw ? '0 Tw ' : '') + 'ET');   // Tw outlives ET: reset it
         return pdfWidth(s, font, size) + (wordSpace || 0) * (s.split(' ').length - 1);
       },
       textRight: function (xRight, y, s, font, size) { return pg.text(xRight - pdfWidth(s, font, size), y, s, font, size); },
       line: function (x1, y1, x2, y2, width) {
+        cmds.push({ k: 'line', x1: x1, y1: y1, x2: x2, y2: y2, width: width || 1 });
         ops.push(pdfNum(width || 1) + ' w ' + pdfNum(x1) + ' ' + pdfNum(y1) + ' m ' + pdfNum(x2) + ' ' + pdfNum(y2) + ' l S');
       },
       /** rectangle from its lower-left corner; opts {fill: [r,g,b] 0-1, stroke: true, width} */
       rect: function (x, y, w, h, opts) {
         opts = opts || {};
+        cmds.push({ k: 'rect', x: x, y: y, w: w, h: h, opts: opts });
         var s = 'q ';
         if (opts.fill) s += opts.fill.map(pdfNum).join(' ') + ' rg ';
         s += pdfNum(opts.width || 1) + ' w ' + [x, y, w, h].map(pdfNum).join(' ') + ' re ';
@@ -1204,9 +1211,10 @@ function pdfDoc(info) {
         ops.push(s + ' Q');
       },
       image: function (img, x, y, w, h) {
+        cmds.push({ k: 'image', img: img, x: x, y: y, w: w, h: h });
         ops.push('q ' + [w, 0, 0, h, x, y].map(pdfNum).join(' ') + ' cm /Im' + img.n + ' Do Q');
       },
-      _ops: ops, _fonts: used
+      _ops: ops, _fonts: used, _cmds: cmds
     };
     pages.push(pg);
     return pg;
@@ -2690,6 +2698,7 @@ function renderProposal(full) {
   const built = propBuild(p, true), ck = propChecks(p, built);
   $('propCheck').innerHTML = ck.errs.map(e => `<div class="flag red">Fix: ${esc(e)}</div>`).join('') + ck.notes.map(e => `<div class="flag yellow">Check: ${esc(e)}</div>`).join('') +
     (ck.errs.length ? '' : `<div class="flag ok2">Ready: ${built.pages} page${built.pages > 1 ? 's' : ''}${signedFor(p) ? ', signed by ' + esc(signedFor(p).name || 'the customer') : ''}.</div>`);
+  paintPreview(built.doc);
   $('ppSign').textContent = signedFor(p) ? 'Signed ✓ (sign again)' : 'Customer signs';
   $('mySigLine').innerHTML = window.AGM_SIGNATURE ? '' : (mySignature() ? 'Your signature is saved on this phone. ' : '') + '<button class="btn sm" type="button" id="mySigBtn">' + (mySignature() ? 'Redo my signature' : 'Set up my signature') + '</button>';
   return { p, built, ck };
@@ -2706,6 +2715,38 @@ function pdfOf(withSig) {
   if (r.ck.errs.length) { pmsg('Fix the checklist first: ' + r.ck.errs[0], false); return null; }
   const built = withSig ? r.built : propBuild(r.p, false);
   return { p: r.p, b64: built.doc.base64(), bytes: built.doc.bytes(), signed: !!(withSig && signedFor(r.p)) };
+}
+// On-screen preview drawn from the same layout commands as the PDF (the Claude app can't open a PDF tab).
+const imgCache = new Map();
+function imgFor(img) {
+  const key = img.bytes.length + ':' + img.bytes[img.bytes.length - 3] + ':' + img.bytes[200];
+  if (!imgCache.has(key)) { const im = new Image(); im.src = URL.createObjectURL(new Blob([img.bytes], { type: 'image/jpeg' })); im.onload = () => { if (!$('prop').hidden) renderProposal(false); }; imgCache.set(key, im); }
+  return imgCache.get(key);
+}
+const FACE = { R: '', B: 'bold ', I: 'italic ', BI: 'italic bold ' };
+function paintPreview(doc) {
+  const box = $('propPrev'), cw = box.clientWidth || 360, dpr = Math.min(3, window.devicePixelRatio || 1), k = cw * dpr / 612;
+  while (box.children.length > doc.pages.length) box.lastChild.remove();
+  doc.pages.forEach((pg, i) => {
+    let c = box.children[i];
+    if (!c) { c = document.createElement('canvas'); box.append(c); }
+    c.width = Math.round(612 * k); c.height = Math.round(792 * k);
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = x.strokeStyle = '#000'; x.textBaseline = 'alphabetic';
+    for (const d of pg._cmds) {
+      if (d.k === 'text') {
+        x.font = FACE[d.font] + d.size + 'px "Times New Roman", Times, "Liberation Serif", serif';
+        if ('wordSpacing' in x) x.wordSpacing = (d.ws || 0) + 'px';
+        x.fillText(d.s, d.x, 792 - d.y);
+      } else if (d.k === 'line') { x.lineWidth = d.width; x.beginPath(); x.moveTo(d.x1, 792 - d.y1); x.lineTo(d.x2, 792 - d.y2); x.stroke(); }
+      else if (d.k === 'rect') {
+        if (d.opts.fill) { x.fillStyle = 'rgb(' + d.opts.fill.map(v => Math.round(v * 255)).join(',') + ')'; x.fillRect(d.x, 792 - d.y - d.h, d.w, d.h); x.fillStyle = '#000'; }
+        if (!d.opts.fill || d.opts.stroke) { x.lineWidth = d.opts.width || 1; x.strokeRect(d.x, 792 - d.y - d.h, d.w, d.h); }
+      } else if (d.k === 'image') { const im = imgFor(d.img); if (im.complete && im.naturalWidth) x.drawImage(im, d.x, 792 - d.y - d.h, d.w, d.h); }
+    }
+    c.setAttribute('aria-label', 'Proposal page ' + (i + 1));
+  });
 }
 // ---------- signature pad (customer, or Colby's own once on the public app)
 let sigMode = 'customer', sigInk = false;
