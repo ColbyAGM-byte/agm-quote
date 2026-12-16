@@ -820,6 +820,9 @@ function priceShower(job, rates, priceList, variance) {
     if (mitre) {
       var ext = half * Math.tan((ang === 135 ? 22.5 : 45) * Math.PI / 180);
       adjRet = ext - JG; adjFront = ext + (front.ret ? -JG : 0);   // an in-line front piece already lost its 1/16 end gap
+      // A glass return mitred against a door at 135°: Trulite runs the glass half its thickness past the centerline, with no
+      // joint gap (Wright 174246 and 175967 ordered as SO11390540, Extreme 501 172297, Singleton MST 166026 in 1/2", 12/16/26).
+      if (ang === 135 && isDoor(front) && !isDoor(retP)) adjRet = half;
       if (!isDoor(pa)) pa.mitreR = true;
       if (!isDoor(pb)) pb.mitreL = true;
     } else { adjRet = -half - JG; adjFront = half + (front.ret ? 0 : JG); }
