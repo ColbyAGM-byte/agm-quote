@@ -101,6 +101,7 @@ h3{font-size:16px;margin:16px 0 8px}
 .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 details{margin-top:12px}
+.bsg{margin:6px 0 6px 10px}.bsg summary{font-weight:600}
 .bs{display:block;width:100%;text-align:left;margin:4px 0}.bs span{display:block;color:var(--mute);font-size:13px;font-weight:normal}
 .pc{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px 12px;margin:8px 0}
 .pc .row b{font-size:15px}
@@ -2837,8 +2838,8 @@ function bascoCard(s) {
     </div>
     <p class="note" id="bascoAbout">${esc(bascoAbout(s))}</p>
     <datalist id="bascoList">${BASCO_SERIES.map(x => `<option value="${esc(x.model)}">${esc(x.name + ': ' + x.desc)}</option>`).join('')}</datalist>
-    <details><summary>Browse every Basco series</summary>${[...new Set(BASCO_SERIES.map(x => x.group))].map(g => `<h3>${esc(g)}</h3>` +
-      BASCO_SERIES.filter(x => x.group === g).map(x => `<button type="button" class="btn sm bs" data-bs="${esc(x.model)}"><b>${esc(x.name)}</b><span>${esc(x.desc)}${BASCO_MODELS[bascoModelKey(x.model)] ? ' · priced from the list' : ' · myStro total'}</span></button>`).join('')).join('')}</details>
+    <details><summary>Browse every Basco series</summary>${[...new Set(BASCO_SERIES.map(x => x.group))].map(g => { const xs = BASCO_SERIES.filter(x => x.group === g);
+      return `<details class="bsg"><summary>${esc(g)} (${xs.length})</summary>` + xs.map(x => `<button type="button" class="btn sm bs" data-bs="${esc(x.model)}"><b>${esc(x.name)}</b><span>${esc(x.desc)}${BASCO_MODELS[bascoModelKey(x.model)] ? ' · priced from the list' : ' · myStro total'}</span></button>`).join('') + '</details>'; }).join('')}</details>
     <div class="grid">
       <label class="f" style="grid-column:1/-1">Hardware for the proposal<input id="s_bascoHw" data-s="bascoHw" autocomplete="off" placeholder="${hinged ? '6” c-pull handle' : 'single-sided knob & (1) 24” towel bar'}"></label>
       <label class="f" style="grid-column:1/-1">${hinged ? 'Glass sizes' : n ? 'Return panel size' + (n > 1 ? 's' : '') : 'Extra glass sizes'} for Enduroshield (Basco Price Details)<input id="s_bascoBlocks" data-s="bascoBlocks" autocomplete="off" placeholder="${hinged ? '30x68, 18x72, 38x40' : '28-15/16 x 61-5/16'}"></label>
@@ -2885,12 +2886,12 @@ function renderShower() {
       ${field('rightLean', 'Right wall out of plumb', 'data-dim placeholder="0"')}${dir('rightLeanDir')}
     </div>
     <p class="note">${isBasco(s) ? 'Basco prices its own outages (out-of-square cuts, fillers) in myStro. Here a wall leaning out only widens that side\'s bypass panel for Enduroshield.' : 'Widths are measured at the bottom; a wall leaning out at the top makes the glass wider there.'}</p>
-    ${isBasco(s) || s.header || s.pieces.some(p => p.channel === 'full') ? `<h3>${isBasco(s) ? 'Curb and top' : 'Ceiling / header'}</h3>
-    <div class="grid">
-      ${isBasco(s) ? field('curbOol', (s.bascoKind === 'hinged' ? 'Curb' : 'Curb / tub deck') + ' out of level', 'data-dim placeholder="0"') + lowSel('s_curbLow', 'data-s="curbLow"', 'Curb') : ''}
-      ${field('ceilOol', isBasco(s) ? 'Header line (where the top rail mounts) out of level' : 'Ceiling / header out of level', 'data-dim placeholder="0"')}${lowSel('s_ceilLow', 'data-s="ceilLow"', isBasco(s) ? 'Header line' : 'Ceiling')}
-    </div>
-    <p class="note">${isBasco(s) ? 'Count each out-of-level or out-of-plumb face as an out-of-square cut (Sizes) when myStro asks for one; fillers go on the myStro quote.' : 'Goes on the order drawing.'}</p>` : ''}
+    ${isBasco(s) ? `<h3>Curb</h3>
+    <div class="grid">${field('curbOol', (s.bascoKind === 'hinged' ? 'Curb' : 'Curb / tub deck') + ' out of level', 'data-dim placeholder="0"') + lowSel('s_curbLow', 'data-s="curbLow"', 'Curb')}</div>
+    <p class="note">The header line comes from the curb and the two walls. Count each out-of-level or out-of-plumb face as an out-of-square cut (Sizes) when myStro asks for one; fillers go on the myStro quote.</p>`
+    : s.pieces.some(p => p.channel === 'full') ? `<h3>Ceiling</h3>
+    <div class="grid">${field('ceilOol', 'Ceiling out of level (U-channel at the ceiling)', 'data-dim placeholder="0"')}${lowSel('s_ceilLow', 'data-s="ceilLow"', 'Ceiling')}</div>
+    <p class="note">Goes on the order drawing.</p>` : ''}
     ${isBasco(s) ? '' : `<h3>Curb, notches and corners, piece by piece</h3>
     <p class="note">Leave blank when it's level and plumb. Notch outages go on the order drawing; Trulite charges nothing extra for them (12 real designs). Clipped or radius corners: one is a Shape charge; two, or one on a leaning or out-of-level piece, is a CNC/DXF cut.</p>
     ${s.pieces.map((p, i) => outageCard(p, i)).join('')}`}
@@ -3383,7 +3384,7 @@ function estimateHtml(stamp) {
       const B = r.basco;
       h += `<h2>${e(sh.label)}${s.option ? ' (' + e(s.option) + ')' : ''}: ${usd(sh.total)}${r.enduroshield ? ' + Enduroshield ' + usd(sh.enduroshield) : ''}</h2>
       <p>${e(r.config)}${B.kind === 'hinged' ? ', door hinged ' + e(B.hingeSide) : B.on === 'tub' ? ', over the tub' : ''}. ${e(r.glass.thickness)}" glass. Opening ${e(s.width || '—')}" × ${e(s.height || '—')}" high.
-      Leans: left wall ${lean(s.leftLean, s.leftLeanDir)}, right wall ${lean(s.rightLean, s.rightLeanDir)}.${flat('Curb', s.curbOol, s.curbLow)}${flat('Header line', s.ceilOol, s.ceilLow)}<br>${site}<br>
+      Leans: left wall ${lean(s.leftLean, s.leftLeanDir)}, right wall ${lean(s.rightLean, s.rightLeanDir)}.${flat('Curb', s.curbOol, s.curbLow)}<br>${site}<br>
       ${B.fromList ? 'Basco price list (no myStro quote yet) ' + usd2(B.packagePrice) + ': ' + B.estimate.lines.map(l => e(l.label) + ' ' + usd2(l.amount)).join('; ') : 'myStro "Build Your Door" ' + usd2(B.packagePrice)}${B.quoteRef ? ' (quote ' + e(B.quoteRef) + ')' : ''}${B.hardware ? '<br>Hardware: ' + e(B.hardware) : ''}</p>
       <table border="1" cellpadding="4" style="border-collapse:collapse">${row('Basco cost (rounded up)', usd(B.cost))}${row('× ' + B.surcharge + ' metal surcharge', usd2(B.metal))}${row('× ' + B.markup + ' markup', usd2(r.sell.hardware))}${row('Sales tax', usd2(r.sell.tax))}${r.sell.labor.map(l => row(e(l.label), usd2(l.amount))).join('')}${r.sell.fees.map(f => row(e(f.label), usd2(f.amount))).join('')}${row('<b>Shower total</b>', '<b>' + usd(sh.total) + '</b>')}${r.enduroshield ? row('Enduroshield ADD ' + r.enduroshield.sqft + ' sqft (' + r.pieces.map(p => p.block).join(', ') + ')', usd(sh.enduroshield)) : ''}${r.adds.map(a => row(e(a.label), usd(a.amount))).join('')}</table>
       ${r.checks.length ? '<p><b>Flags:</b><br>' + r.checks.map(c => (c.level === 'red' ? 'STOP ' : 'Check ') + e(c.msg)).join('<br>') + '</p>' : ''}`;
@@ -3392,7 +3393,7 @@ function estimateHtml(stamp) {
     h += `<h2>${e(sh.label)}${s.option ? ' (' + e(s.option) + ')' : ''}: ${usd(sh.total)}${r.enduroshield ? ' + Enduroshield ' + usd(sh.enduroshield) : ''}</h2>
     <p>${e(layoutText(s))}. Opening ${e(s.width)}" at the curb × ${e(s.height)}" high.<br>
     ${s.pieces.map((p, j) => (j + 1) + '. ' + e(pieceName(p)) + (p.width ? ' ' + e(p.width) + '"' : '') + (p.type === 'notch' ? ', notch ' + e(p.notchH) + ' × ' + e(p.notchD) : '') + (p.type === 'step' ? ', ' + e(p.height) + '" high' : '') + (p.clamps ? ', ' + e(p.clamps) + ' clamps' : '') + ((p.type === 'panel' || p.type === 'notch') && p.channel ? ', in U-channel' + (p.channel === 'full' ? ' incl. ceiling' : '') : '') + (p.ool ? ', curb out of level ' + e(p.ool) : '') + (p.type === 'notch' && p.notchTop ? ', knee wall top ' + e(p.notchTop) + ' low ' + e(p.notchTopLow || 'left') : '') + (p.type === 'notch' && p.notchFace ? ', knee wall face ' + e(p.notchFace) + ' ' + e(p.notchFaceDir || 'out') : '')).join('<br>')}<br>
-    Leans: left wall ${lean(s.leftLean, s.leftLeanDir)}, right wall ${lean(s.rightLean, s.rightLeanDir)}.${s.pieces.map((p, j) => flat((j + 1) + '. ' + (p.type === 'step' ? 'knee wall' : 'curb'), p.ool, p.oolLow)).join('')}${flat('Ceiling', s.ceilOol, s.ceilLow)}${s.pieces.some(p => +p.ret) ? ' Corner measured to the ' + ({ center: 'glass centerline', inside: 'inside face of the glass', outside: 'outside face of the glass' })[s.measuredTo || 'center'] + '.' : ''}<br>
+    Leans: left wall ${lean(s.leftLean, s.leftLeanDir)}, right wall ${lean(s.rightLean, s.rightLeanDir)}.${s.pieces.map((p, j) => flat((j + 1) + '. ' + (p.type === 'step' ? 'knee wall' : 'curb'), p.ool, p.oolLow)).join('')}${s.pieces.some(p => p.channel === 'full') ? flat('Ceiling', s.ceilOol, s.ceilLow) : ''}${s.pieces.some(p => +p.ret) ? ' Corner measured to the ' + ({ center: 'glass centerline', inside: 'inside face of the glass', outside: 'outside face of the glass' })[s.measuredTo || 'center'] + '.' : ''}<br>
     Site: stairs ${e(s.stairs === '0' ? 'none' : s.stairs === '3' ? '3+ flights' : s.stairs + ' flight(s)')}${s.elevator ? ', elevator' : ''}${s.travel ? ', travel' : ''}${s.removeDispose ? ', remove & dispose' : ''}${+s.manHours ? ', ' + e(s.manHours) + ' extra man-hours' : ''}${s.labor !== '' ? ', labor entered by hand' : ''}.</p>
     <table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Glass piece</th><th>Block</th><th>Sqft</th></tr>${r.pieces.map(p => row(e(p.name), e(p.block), p.sqft)).join('')}</table>
     <p><b>Glass + fab (${r.cost.fromActuals ? 'Trulite price' : 'calculated'}):</b></p>
