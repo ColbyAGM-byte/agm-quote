@@ -645,7 +645,11 @@ var BASCO_MODELS = {
   'RTLS': { kind: 'rotolo', name: 'Rotolo Slim RTLS-905', kit: 'KDRTLS', t: '3/8', bar: 'CELTS', knob: 'CONKS-000', maxW: 60 },
   'RTXH': { kind: 'rotolo', name: 'Rotolo Lux RTXH-905', kit: 'KDRTXH', t: '3/8', bar: 'LUXTS', knob: 'CONKS-000', maxW: 60, noFinish: ['BB', 'BG', 'SN'] },
   'RTXS': { kind: 'rotolo', name: 'Rotolo Lux Slim RTXS-905', kit: 'KDRTXS', t: '3/8', bar: 'LUXTS', knob: 'CONKS-000', maxW: 60, noFinish: ['BB', 'BG', 'SN'] },
-  'RZXH': { kind: 'rotolo', name: 'Rotolo Lux Zero Threshold RZXH', kit: 'KDRZXH', t: '3/8', bar: 'LUXTS', knob: 'CONKS-000', maxW: 60, noFinish: ['BB', 'BG', 'SN'] }
+  'RZXH': { kind: 'rotolo', name: 'Rotolo Lux Zero Threshold RZXH', kit: 'KDRZXH', t: '3/8', bar: 'LUXTS', knob: 'CONKS-000', maxW: 60, noFinish: ['BB', 'BG', 'SN'] },
+  // Celesta 3/8" semi-frameless sliding bypass (KD list p. 8): KDCEL5 at 58-1/4, 71-1/4, 76, 80; any other height XKD
+  // (myStro lists 64-3/4 as a standard height but bills it XKD; run 5). Knob + one towel bar, sold separately.
+  // myStro width ranges 44-48, 52-56, 56-60 (and Custom Width); no BB or BG finish.
+  'CELH': { kind: 'celesta', name: 'Celesta CELH-905', kit: 'KDCEL5', t: '3/8', bar: 'CELTS', knob: 'CELKS-000', minW: 44, maxW: 60, noFinish: ['BB', 'BG'] }
 };
 
 /** "RTXH-905", "XKD5550", "Rotolo Lux 5550" -> the BASCO_MODELS key; anything else -> the trimmed upper-case text. */
@@ -653,7 +657,7 @@ function bascoModelKey(m) {
   var s = String(m || '').trim().toUpperCase().replace(/-(48|52|56|60|OO)$/, '');
   if (BASCO_MODELS[s]) return s;
   var t = s.replace(/^ROTOLO\s*(LUX\s*)?(ZERO\s*THRESHOLD\s*)?(SLIM\s*)?/, '').replace(/^X?KD/, '').replace(/-905$/, '').trim();
-  return BASCO_MODELS[t] && BASCO_MODELS[t].kind === 'rotolo' ? t : s;
+  return BASCO_MODELS[t] && /^(rotolo|celesta)$/.test(BASCO_MODELS[t].kind) ? t : s;
 }
 
 /**
@@ -676,7 +680,7 @@ var BASCO_SERIES = [
   { group: 'Rolling barn-door bypass (Rotolo)', model: 'RTLS', kind: 'bypass', max: 80, name: 'Rotolo Slim RTLS-905', desc: 'slim bar, wall jambs, 3/8" glass' },
   { group: 'Rolling barn-door bypass (Rotolo)', model: 'RTGA-905', kind: 'bypass', max: 76, noCustom: true, name: 'Rotolo GridGlass RTGA-905', desc: 'Rotolo with grid-pattern glass, 3/8", 76" only', h: [76] },
   { group: 'Sliding bypass', model: '4500', kind: 'bypass', max: 80, name: 'Infinity 4500', desc: 'semi-frameless sliding bypass, 1/4" glass, the everyday tub/shower slider (glazed units to 80"; the KD kit to 84")' },
-  { group: 'Sliding bypass', model: 'CELH-905', kind: 'bypass', max: 80, name: 'Celesta CELH-905', desc: 'semi-frameless sliding bypass, 3/8" glass, to 72" wide (over 66" wide needs the SC908 header and 72" max height)', h: [58.25, 64.75, 71.25, 76, 80] },
+  { group: 'Sliding bypass', model: 'CELH-905', aka: ['CELH', 'KDCEL5'], kind: 'bypass', max: 80, name: 'Celesta CELH-905', desc: 'semi-frameless sliding bypass, 3/8" glass, to 72" wide (over 66" wide needs the SC908 header and 72" max height)', h: [58.25, 64.75, 71.25, 76, 80] },
   { group: 'Sliding bypass', model: 'CELA-905', kind: 'bypass', max: 80, name: 'Celesta CELA-905', desc: 'Celesta bypass in standard sizes only (quick ship)' },
   { group: 'Sliding bypass', model: '3505', kind: 'bypass', max: 70, noCustom: true, name: 'Classic 3505', desc: 'budget slider, 3/16" glass, 70" max, no custom sizes', h: [56, 57, 65.5, 70] },
   { group: 'Sliding bypass', model: '7150', kind: 'bypass', max: 80, name: 'Deluxe 7150', desc: 'fully framed slider (glazed units to 80"; the KD kit to 84")', h: [56, 58.5, 64.5, 68, 71.5, 76, 84] },
@@ -787,15 +791,17 @@ function bascoEstimate(job, rates) {
   var t38 = M.t === '3/8', g38 = t38 ? '38' : '';
   if (!rates.has('basco.glass' + g38 + '.' + gType)) out.reasons.push('no Basco price for ' + (t38 ? '3/8" ' : '') + gType + ' glass');
   if ((B.glass || M.t || '1/4') !== (M.t || '1/4')) out.reasons.push('a ' + model + ' is ' + (M.t || '1/4') + '" glass');
-  if (M.kind === 'rotolo') {
+  if (M.kind === 'rotolo' || M.kind === 'celesta') {
+    var fam = M.kind === 'rotolo' ? 'Rotolo' : 'Celesta';
     var bars = B.towelBars === undefined || B.towelBars === '' ? 1 : Math.round(+B.towelBars);
-    if (bars !== 1) out.reasons.push('only the knob + one towel bar Rotolo is priced from the list');
-    if (+B.panels || 0) out.reasons.push('a Rotolo has no return panel');
+    if (bars !== 1) out.reasons.push('only the knob + one towel bar ' + fam + ' is priced from the list');
+    if (+B.panels || 0) out.reasons.push('a ' + fam + ' has no return panel');
     if (fin && !rates.has('basco.hw.' + M.knob + '.' + fin) && !rates.has('basco.hw.' + M.knob + '.other')) out.reasons.push('no list price for the ' + M.knob + ' knob in ' + job.finish);
   }
   var W = parseInches(job.opening && job.opening.width), H = parseInches(job.opening && job.opening.height);
   if (!(W > 0 && H > 0)) out.reasons.push('enter the opening width and height');
   else if (W + (notched ? buttW || 0 : 0) > M.maxW) out.reasons.push('a ' + model + ' fits openings up to ' + M.maxW + '"');
+  else if (M.minW && W < M.minW) out.reasons.push('a ' + model + ' fits openings from ' + M.minW + '"');
   var retW = parseInches(B.returnWidth);
   if (M.ret && !(retW > 0)) out.reasons.push('enter the return width');
   else if (M.ret && M.kind === 'hinged' && retW > M.maxW) out.reasons.push('a ' + model + ' fits returns up to ' + M.maxW + '"');
@@ -853,6 +859,20 @@ function bascoEstimate(job, rates) {
     hw(M.bar + '-' + bs, 1);
     hw(M.knob, 1);
     out.hardware = 'single-sided knob & (1) ' + +bs + '” towel bar';
+  } else if (M.kind === 'celesta') {
+    // two sliding panels, each half the width range by the unit height less a deduction, up to the even inch, polished
+    // all round; the knob panel takes 3 small holes, the towel bar panel 4 (myStro run 5, tests 44-48)
+    kit(M.kit, true);
+    var crange = roundUpTo(W, R('basco.bypass.range_step'));
+    if (crange === 52) out.notes.push('myStro lists CELH-905 ranges 44-48, 52-56 and 56-60 only: a ' + formatInches(W) + '" opening is a Custom Width there (not tested); priced as a 52" range');
+    var cw = crange / 2, ch = H - R('basco.celesta.panel_h_less');
+    glass('Celesta panel (knob)', cw, ch, full, R('basco.celesta.holes_knob'));
+    glass('Celesta panel (towel bar)', cw, ch, full, R('basco.celesta.holes_bar'));
+    var cbs = bascoBarSize(W, rates);
+    if (cbs !== '024') out.notes.push('Opening ' + formatInches(W) + '": ' + +cbs + '" towel bar (Basco fits 24" bars on units over ' + R('basco.towelbar.w018') + '")');
+    hw(M.bar + '-' + cbs, 1);
+    hw(M.knob, 1);
+    out.hardware = 'single-sided knob & (1) ' + +cbs + '” towel bar';
   } else if (M.kind === 'bypass') {
     var main = kit(M.kit, true);
     var range = roundUpTo(W, R('basco.bypass.range_step'));
@@ -910,6 +930,7 @@ function priceBasco(job, rates) {
   var model = String(B.model || '').trim();
   var RM = BASCO_MODELS[bascoModelKey(model)];
   var rotolo = !!(RM && RM.kind === 'rotolo');
+  var celesta = !!(RM && RM.kind === 'celesta');
   var t = B.glass || (RM && RM.t) || '1/4';
   if (!job.finish) red('No finish picked');
   if (job.customerType !== 'contractor' && job.customerType !== 'homeowner') red('Homeowner or contractor not chosen');
@@ -943,6 +964,8 @@ function priceBasco(job, rates) {
   } else if (!supplyOnly) {
     if (rotolo) {
       labor.push(t === '3/8' ? { label: 'Basco Rotolo 3/8"', amount: R('basco.labor.rotolo_38') } : { label: 'Basco Rotolo 1/4"', amount: R('basco.labor.rotolo') });
+    } else if (celesta) {
+      labor.push({ label: 'Basco Celesta 3/8" bypass', amount: R('basco.labor.celesta') });
     } else if (kind === 'bypass') {
       labor.push(panels ? { label: 'Basco bypass + return panel', amount: R('basco.labor.bypass_return') } : { label: 'Basco bypass', amount: R('basco.labor.bypass') });
     } else {
@@ -1000,7 +1023,7 @@ function priceBasco(job, rates) {
       endu = { sqft: eSq, raw: money(raw), base: money(base), sell: dollarsUp(base * R('markup.' + type + '.enduroshield')), from: 'Trulite' };
     }
   }
-  var cfg = rotolo ? 'Basco ' + RM.name + ' rolling bypass' : 'Basco ' + (model || '') + ' ' + (kind === 'bypass' ? 'bypass' + (panels ? ' + ' + (panels > 1 ? panels + ' return panels' : 'return panel') : '') :
+  var cfg = rotolo ? 'Basco ' + RM.name + ' rolling bypass' : celesta ? 'Basco ' + RM.name + ' sliding bypass' : 'Basco ' + (model || '') + ' ' + (kind === 'bypass' ? 'bypass' + (panels ? ' + ' + (panels > 1 ? panels + ' return panels' : 'return panel') : '') :
     'hinge door' + (panels ? ' + ' + panels + ' panel' + (panels > 1 ? 's' : '') : '') + (notched ? ' (' + notched + ' notched)' : ''));
   return {
     version: SHOWER_ENGINE_VERSION,
@@ -2863,7 +2886,7 @@ function bascoCard(s) {
       ${bascoStdH(s)}
       ${sel('bascoPanels', hinged ? 'Fixed panels (incl. returns)' : 'Return / step panels', nums(4))}
       ${hinged ? sel('bascoNotched', 'Notched panels', nums(n)) + sel('bascoHinge', 'Door hinged on', [['left', 'left'], ['right', 'right']]) : sel('bascoOn', 'Over the', [['shower', 'shower'], ['tub', 'tub']])}
-      ${sel('bascoGlass', 'Glass', [['', 'by model (Rotolo 905: 3/8", else 1/4")'], ['1/4', '1/4"'], ['3/8', '3/8"']])}
+      ${sel('bascoGlass', 'Glass', [['', 'by model (Rotolo 905, Celesta: 3/8", else 1/4")'], ['1/4', '1/4"'], ['3/8', '3/8"']])}
       ${hinged ? field('bascoDoor', 'Door width (1413, 1412, 1415)', 'placeholder="24"') : n ? field('bascoReturn', 'Return width (4501)', 'placeholder="30"') : ''}
       ${hinged && n >= 2 ? field('bascoReturn', 'Return width (1415, 1415NP)', 'placeholder="36"') : ''}
       ${hinged && +s.bascoNotched > 0 ? field('bascoButtress', 'Buttress width (opening = threshold at the floor)', 'placeholder="6"') : ''}
@@ -2880,7 +2903,7 @@ function bascoCard(s) {
       <label class="f" style="grid-column:1/-1">${hinged ? 'Glass sizes' : n ? 'Return panel size' + (n > 1 ? 's' : '') : 'Extra glass sizes'} for Enduroshield (Basco Price Details)<input id="s_bascoBlocks" data-s="bascoBlocks" autocomplete="off" placeholder="${hinged ? '30x68, 18x72, 38x40' : '28-15/16 x 61-5/16'}"></label>
     </div>
     <p class="note">Price: the myStro total rounded up × metal surcharge × Basco markup, + tax, Seal &amp; Bits, Basco labor and the site charges (Extras). No service fee.
-      With no myStro total, a 4500, 4501, 1400, 1413, 1413NP, 1412, 1415, 1415NP or Rotolo (knob + one towel bar) in clear glass (rain on 1/4" models) is priced from Basco's price list (opening, door, return and buttress widths, finish); build it in myStro before ordering.
+      With no myStro total, a 4500, 4501, 1400, 1413, 1413NP, 1412, 1415, 1415NP, Rotolo or Celesta CELH-905 (knob + one towel bar) in clear glass (rain on 1/4" models) is priced from Basco's price list (opening, door, return and buttress widths, finish); build it in myStro before ordering.
       ${hinged ? '' : 'The two bypass panels\' Enduroshield sizes come from the opening (half the width + overlap). '}Panels are never described as reversible.</p>`;
 }
 let step = 'measure';
