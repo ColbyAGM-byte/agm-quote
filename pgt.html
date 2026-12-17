@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGM PGT Quote</title>
+<meta name="claude:search" content="Tablet page for pricing PGT doors and windows: openings, ClearQuote dealer cost per option, man-days; shows cost, sell and checks, then saves the estimate Sheet, proposal Doc and PDF to Drive and drafts the email.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AGM PGT">
+<meta name="theme-color" content="#0f6fa6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Same look as the shower page: white ground, AGM blue header, big touch targets for a tablet in the field. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1622);--ink:light-dark(#10202f,#e7eef5);--mute:light-dark(#5b6b7a,#9fb0c0);--line:light-dark(#d9e2ea,#22384b);--panel:light-dark(#f4f8fb,#102233);--blue:light-dark(#1384c4,#4fb5ec);--amber:light-dark(#9a5b00,#ffc266);--amberbg:light-dark(#fff4e0,#3a2a0e);--red:light-dark(#b3261e,#ff8a80);--redbg:light-dark(#fde8e6,#3d1512)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+input,select,button,textarea{font:inherit;font-size:16px;color:inherit}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between;padding:16px max(4vw,16px);background:#0f6fa6;color:#fff}
+.top h1{font-size:clamp(24px,4vw,32px)}
+.top small{display:block;opacity:.85;font-size:13px}
+.hrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.hbtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid #fff;border-radius:8px;background:transparent;color:#fff;cursor:pointer;font-weight:600;text-decoration:none}
+.hbtn.on{background:#fff;color:#0f6fa6}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 120px;max-width:1280px;margin:0 auto}
+@media(min-width:1000px){.wrap{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
+.card{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:16px;margin-bottom:16px}
+h2{font-size:20px;margin:0 0 12px}
+h3{font-size:16px;margin:14px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+label.f input,label.f select,label.f textarea{min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+label.f textarea{min-height:72px;resize:vertical;line-height:1.4}
+label.f input.bad{border-color:var(--red)}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.btn{min-height:48px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.btn.sm{min-height:40px;padding:4px 12px}
+.btn.add{border-style:dashed;color:var(--blue)}
+.btn:disabled{opacity:.5;cursor:default}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.op{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:12px;margin:10px 0}
+.op .grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.op .wide{grid-column:span 2}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.tabs button{min-height:48px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.tabs button.on{border-color:var(--blue);box-shadow:inset 0 -3px 0 var(--blue);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle;text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td input{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:right}
+td input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--blue)}
+.price{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin:6px 0}
+.price b{font-family:"Inter Tight",Inter,sans-serif;font-size:clamp(36px,6vw,52px);line-height:1;white-space:nowrap}
+.price span{color:var(--mute)}
+.flags{display:grid;gap:6px;margin:10px 0}
+.flag{padding:8px 12px;border-radius:8px;font-size:14px}
+.flag.red{background:var(--redbg);color:var(--red)}
+.flag.yellow{background:var(--amberbg);color:var(--amber)}
+.tot div{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px solid var(--line)}
+.tot div.sum{font-weight:600;border-bottom:2px solid var(--ink)}
+.links a{display:inline-flex;align-items:center;min-height:44px;margin-right:12px;color:var(--blue);font-weight:600}
+.msg{padding:10px 12px;border-radius:8px;background:var(--panel);margin:10px 0}
+.msg.bad{background:var(--redbg);color:var(--red)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+.bar b{font-family:"Inter Tight",Inter,sans-serif;font-size:24px}
+@media(min-width:1000px){.bar{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>AGM PGT Quote</h1><small id="ratesLine"></small></div>
+  <div class="hrow"><a class="hbtn" href="index.html">Showers</a><span class="hbtn on" aria-current="page">PGT</span><button class="hbtn" id="newJob" type="button">New job</button></div>
+</header>
+
+<main class="wrap">
+<section class="ins">
+  <div class="card">
+    <h2>Job</h2>
+    <div class="grid">
+      <label class="f">Quote #<input id="j_quoteNumber" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">Date<input id="j_date" type="date"></label>
+      <label class="f">Customer type<select id="j_customerType"><option value="">Pick one</option><option value="homeowner">Homeowner</option><option value="contractor">Contractor</option><option value="property manager">Property manager</option></select></label>
+      <label class="f">Customer<input id="c_name" autocomplete="off"></label>
+      <label class="f">Attn<input id="c_attn" autocomplete="off"></label>
+      <label class="f">Phone<input id="c_phone" type="tel" autocomplete="off"></label>
+      <label class="f">Email<input id="c_email" type="email" autocomplete="off"></label>
+      <label class="f">Job name / unit<input id="j_jobName" autocomplete="off"></label>
+      <label class="f" style="grid-column:1/-1">Job address<input id="j_address" autocomplete="off"></label>
+      <label class="f">ClearQuote #<input id="j_pgtQuote" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">PGT lead time (working days)<input id="l_pgtDays" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">Lead time as of<input id="l_asOf" placeholder="12/16/26" autocomplete="off"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row"><h2>Openings</h2><button class="btn add" type="button" id="addOpening">+ Opening</button></div>
+    <p class="note">Sizes in inches (88, 81-1/2). Man-days are for one unit; quantity multiplies them.</p>
+    <div id="openings"></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><h2>Options</h2><button class="btn add" type="button" id="addOption">+ Option</button></div>
+    <p class="note">One option per series. PGT net is the ClearQuote Dealer Cost for one unit. With only the list price, the engine takes the dealer discount off and flags it.</p>
+    <div class="tabs" id="optTabs"></div>
+    <div id="option"></div>
+  </div>
+
+  <div class="card">
+    <h2>Proposal wording</h2>
+    <p class="note">The engine drafts what is left empty. {size} or {size1}, {size2} put in the rounded opening sizes.</p>
+    <div class="grid" style="grid-template-columns:1fr">
+      <label class="f">Scope<textarea id="p_scope"></textarea></label>
+      <label class="f">Scope, second line<textarea id="p_scope_2"></textarea></label>
+      <label class="f">Materials<textarea id="p_materials"></textarea></label>
+      <label class="f">Glass type<textarea id="p_glass"></textarea></label>
+      <label class="f">Hardware<textarea id="p_hardware"></textarea></label>
+      <label class="f">Price line name (all options)<input id="p_price_label" autocomplete="off" placeholder="LIVING ROOM DOOR"></label>
+      <label class="chk"><input type="checkbox" id="p_exact_sizes"> Exact sizes on the proposal (not rounded up)</label>
+    </div>
+  </div>
+</section>
+
+<section class="res" id="res">
+  <div class="card" id="resCard"></div>
+  <div class="card">
+    <h2>Save</h2>
+    <p class="note">Save makes the job folder under 01 ESTIMATES &gt; General glass with the estimate Sheet, the proposal Doc and its PDF, and logs the quote. The email is a Gmail draft with the PDF; nothing is sent.</p>
+    <div class="row" style="justify-content:flex-start;margin-top:10px"><button class="btn primary" type="button" id="saveBtn">Save to Drive</button><button class="btn" type="button" id="draftBtn" disabled>Gmail draft with PDF</button></div>
+    <div id="saveMsg"></div>
+  </div>
+</section>
+</main>
+<div class="bar" id="bar"><span id="barLabel">Price</span><b id="barPrice">–</b></div>
+
+<script>
+/**
+ * AGM Estimating — shared core.
+ *
+ * Plain JavaScript with no imports, so the same file runs in Google Apps Script
+ * (where every file shares one global scope) and in Node tests (loaded the same
+ * way by tests/load.js). No prices live here: every number comes from a rates table.
+ */
+
+/** A rates table: key -> value, built from rows of {key, value, status}. */
+function makeRates(rows) {
+  var map = {};
+  var status = {};
+  rows.forEach(function (r) {
+    if (!r.key) return;
+    var v = r.value;
+    var n = typeof v === 'number' ? v : Number(String(v).replace(/[$,]/g, ''));
+    map[r.key] = (v === '' || v === null || isNaN(n)) ? v : n;
+    status[r.key] = r.status || 'Confirmed';
+  });
+  return {
+    get: function (key) {
+      if (!(key in map)) throw new Error('Rate not found: ' + key);
+      return map[key];
+    },
+    has: function (key) { return key in map; },
+    status: function (key) { return status[key]; },
+    merge: function (other) { Object.keys(other.all()).forEach(function (k) { map[k] = other.get(k); status[k] = other.status(k); }); return this; },
+    all: function () { return map; }
+  };
+}
+
+/** Parse a field dimension: 57, "57", "57-13/16", "57 13/16", "13/16", 57.8125. */
+function parseInches(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  if (typeof v === 'number') return v;
+  var s = String(v).trim().replace(/["”]/g, '');
+  var f = s.match(/^(-?)(\d+)\/(\d+)$/);
+  if (f) return (f[1] ? -1 : 1) * Number(f[2]) / Number(f[3]);
+  var m = s.match(/^(-?\d+(?:\.\d+)?)?(?:[\s-]+)?(?:(\d+)\/(\d+))?$/);
+  if (!m || (m[1] === undefined && m[2] === undefined)) throw new Error('Cannot read dimension: ' + v);
+  var whole = m[1] !== undefined ? Number(m[1]) : 0;
+  var frac = m[2] !== undefined ? Number(m[2]) / Number(m[3]) : 0;
+  return whole < 0 ? whole - frac : whole + frac;
+}
+
+/** Show inches the way a measure sheet does: 57.8125 -> "57-13/16". */
+function formatInches(x) {
+  var sixteenths = Math.round(x * 16);
+  var whole = Math.floor(sixteenths / 16);
+  var rem = sixteenths - whole * 16;
+  if (rem === 0) return String(whole);
+  var num = rem, den = 16;
+  while (num % 2 === 0) { num /= 2; den /= 2; }
+  return (whole ? whole + '-' : '') + num + '/' + den;
+}
+
+/** Round UP to the next multiple of step, ignoring float noise (82.0000001 stays 82). */
+function roundUpTo(x, step) {
+  return Math.ceil(x / step - 1e-9) * step;
+}
+
+function money(x) { return Math.round(x * 100) / 100; }
+function dollarsUp(x) { return Math.ceil(x - 1e-9); }
+
+/** Markups for a customer type from the common rates. */
+function markupsFor(rates, customerType) {
+  if (customerType !== 'contractor' && customerType !== 'homeowner') {
+    throw new Error('Customer type must be contractor or homeowner');
+  }
+  return {
+    glassFab: rates.get('markup.' + customerType + '.glass_fab'),
+    hardware: rates.get('markup.' + customerType + '.hardware'),
+    enduroshield: rates.get('markup.' + customerType + '.enduroshield')
+  };
+}
+
+/**
+ * Per-shower fees and add-ons (not taxed). opts:
+ *   doorOnly, supplyOnly, stairsFlights, elevator, extraManHours,
+ *   travelFar, gatePass, removeDispose, overrides {key: amount}
+ * Returns lines [{key, label, amount}] so every figure is traceable.
+ */
+function showerFees(rates, opts) {
+  opts = opts || {};
+  var o = opts.overrides || {};
+  var lines = [];
+  function add(key, label, amount) {
+    var amt = key in o ? o[key] : amount;
+    if (amt) lines.push({ key: key, label: label, amount: amt, overridden: key in o });
+  }
+  add('fee.service', 'Service fee', rates.get('fee.service'));
+  if (opts.supplyOnly) {
+    add('fee.supply_only_prep', 'Supply-only shop prep', rates.get('fee.supply_only_prep'));
+    return lines;
+  }
+  if (!opts.doorOnly) add('fee.sealant', 'Sealant', rates.get('fee.sealant'));
+  add('fee.bits_tips', 'Bits & tips', rates.get('fee.bits_tips'));
+  if (opts.elevator) {
+    add('fee.elevator', 'Elevator', rates.get('fee.elevator'));
+  } else if (opts.stairsFlights) {
+    add('fee.stairs', 'Stairs (' + opts.stairsFlights + ' flight' + (opts.stairsFlights > 1 ? 's' : '') + ')',
+      opts.stairsFlights > 2 ? rates.get('fee.stairs_3_plus') : rates.get('fee.stairs_1_2'));
+  }
+  if (opts.extraManHours) add('fee.extra_man_hour', 'Extra men/hours (' + opts.extraManHours + ' man-hr)', opts.extraManHours * rates.get('fee.extra_man_hour'));
+  if (opts.travelFar) add('fee.travel_far', 'Travel', rates.get('fee.travel_far'));
+  if (opts.gatePass) add('fee.gate_pass', 'Gate pass', rates.get('fee.gate_pass'));
+  if (opts.removeDispose) add('fee.remove_dispose', 'Remove & dispose (ADD line)', rates.get('fee.remove_dispose'));
+  return lines;
+}
+
+/** Spelled-out price for proposals, Title Case, no "Dollars": 2616 -> "Two Thousand Six Hundred Sixteen". */
+function spellDollars(n) {
+  n = Math.round(n);
+  var ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
+    'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  var tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  function under1000(x) {
+    var out = [];
+    if (x >= 100) { out.push(ones[Math.floor(x / 100)] + ' Hundred'); x %= 100; }
+    if (x >= 20) { out.push(tens[Math.floor(x / 10)] + (x % 10 ? '-' + ones[x % 10] : '')); }
+    else if (x > 0) { out.push(ones[x]); }
+    return out.join(' ');
+  }
+  if (n === 0) return 'Zero';
+  var parts = [];
+  if (n >= 1000000) { parts.push(under1000(Math.floor(n / 1000000)) + ' Million'); n %= 1000000; }
+  if (n >= 1000) { parts.push(under1000(Math.floor(n / 1000)) + ' Thousand'); n %= 1000; }
+  if (n > 0) parts.push(under1000(n));
+  return parts.join(' ');
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { makeRates: makeRates, parseInches: parseInches, formatInches: formatInches, roundUpTo: roundUpTo,
+    money: money, dollarsUp: dollarsUp, markupsFor: markupsFor, showerFees: showerFees, spellDollars: spellDollars };
+}
+
+/**
+ * AGM Estimating — PGT engine (PGT doors and windows priced from ClearQuote).
+ *
+ * Plain JavaScript with no imports, like core/core.js: the same file runs in Google Apps Script
+ * (one shared global scope) and in Node tests (pgt/tests/load.js loads core.js first).
+ * Needs from core.js: parseInches, formatInches, roundUpTo, money, dollarsUp.
+ * No prices here: every number comes from the PGT rates (pgt.*) and the Common rates (tax.sales).
+ *
+ * The math is the Python builder's ([AGM] PGT engine/engine/build_estimate.py) and AGM's estimate
+ * template (9999 Estimate.xls), line for line:
+ *   labor     = man-days x pgt.labor.man_day
+ *   perimeter = 2 x (W + H) / 12 x qty                  (feet, each opening)
+ *   materials = PGT net cost + perimeter x (pgt.sealant_per_ft + pgt.screws_per_ft) + extras
+ *   tax       = materials x tax.sales
+ *   cost      = labor + materials + tax + pgt.freight
+ *   sell      = cost x pgt.markup.<customer type>, rounded UP to the whole dollar (to the cent first)
+ *
+ * job = {
+ *   quoteNumber: '98xxx', date: '2026-12-16',
+ *   customerType: 'homeowner' | 'contractor' | 'property manager',
+ *   openings: [{ room: 'Living room', config: 'XO', width: '88', height: '82', qty: 1, manDays: 4 }],
+ *   options: [{                                   // one option = one series, priced on its own
+ *     key: '1', series: 'SGD770', label: 'PGT SGD770', approval: 'Miami-Dade NOA ...',
+ *     lines: [{ opening: 0, pgtLine: 1, pgtCost: 5148.84, pgtList: 10446 }],   // pgtCost = ClearQuote Dealer Cost, per unit
+ *     extras: [{ code: '250', description: 'Brake metal', amount: 20 }],       // other materials (taxed, marked up)
+ *     sealant: null, screws: null,                // typed-in $ instead of perimeter x rate (yellow check)
+ *     overrides: { ... }                          // as job.overrides, for this option only
+ *   }],
+ *   pgtQuote: '1234567',                          // ClearQuote quote number (shown on the lines)
+ *   leadTime: { pgtDays: 18, asOf: '12/16/26' },
+ *   proposal: { scope, scope_2, materials, glass, hardware, lead_series, exact_sizes, price_label },   // {size}, {size1}.. allowed
+ *   overrides: {                                  // only to reproduce an old quote; each one is a yellow check
+ *     taxRate: 0.095, manDayRate: 275, freight: 0,
+ *     markup: 1.35,                               // instead of the customer type's
+ *     markupBy: { labor, doors, materials, tax, freight }   // per bucket, e.g. tax: 1.05 on the old sheets
+ *   }
+ * }
+ *
+ * pricePgt(job, rates) returns the standard engine handoff (docs/engine-handoff.md): one item per option.
+ */
+
+var PGT_ENGINE_VERSION = '0.1.0';
+
+/** Series wording for drafted proposals (no prices). From the ClearQuote catalog notes, 12/16/26. */
+var PGT_SERIES = {
+  SGD770: { impact: true, kind: 'patio door' }, SGD770NS: { impact: true, kind: 'patio door' },
+  SGD780: { impact: true, kind: 'patio door' }, FD160: { impact: true, kind: 'French door' },
+  SH7700A: { impact: true, kind: 'single hung window' }, HR7710A: { impact: true, kind: 'sliding window' },
+  PW7720A: { impact: true, kind: 'picture window' }, AR7720A: { impact: true, kind: 'architectural window' },
+  CA740: { impact: true, kind: 'casement window' }, AW740: { impact: true, kind: 'projected window' },
+  SGD670: { impact: false, kind: 'patio door' }, SGD680: { impact: false, kind: 'patio door' },
+  SH7600A: { impact: false, kind: 'single hung window' }, HR7610A: { impact: false, kind: 'sliding window' },
+  PW7620A: { impact: false, kind: 'picture window' }, AR7620A: { impact: false, kind: 'architectural window' },
+  CA640: { impact: false, kind: 'casement window' }, AW640: { impact: false, kind: 'projected window' },
+  SGD5570: { impact: true, kind: 'patio door', vinyl: true }, SGD5570NS: { impact: true, kind: 'patio door', vinyl: true },
+  SGD5470: { impact: false, kind: 'patio door', vinyl: true }, SGD5470NS: { impact: false, kind: 'patio door', vinyl: true }
+};
+
+/** 'Property manager', 'property_manager', 'PM' -> 'property_manager'. Unknown -> null. */
+function pgtCustomerKey(t) {
+  var s = String(t || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (s === 'pm' || s === 'property_manager' || s === 'propertymanager') return 'property_manager';
+  if (s === 'homeowner' || s === 'home_owner') return 'homeowner';
+  if (s === 'contractor' || s === 'gc') return 'contractor';
+  return null;
+}
+
+/** Proposal size: up to the next even inch (pgt.rule.proposal_size_round). 105-3/8 -> 106, 81 -> 82. */
+function pgtProposalInches(x, step) { return roundUpTo(x, step || 2); }
+
+/** Put {size}, {size1}, {size2}... into proposal text. */
+function pgtFillSizes(text, sizes) {
+  return String(text || '').replace(/\{(size\d*)\}/g, function (m, k) { return k in sizes ? sizes[k] : m; });
+}
+
+function pgtNum(v) { return v === null || v === undefined || v === '' ? null : Number(v); }
+
+/** Price one option (one series). Returns one handoff item. */
+function pricePgtOption(job, opt, rates) {
+  var checks = [];
+  function red(check, msg) { checks.push({ level: 'red', check: check, msg: msg }); }
+  function yellow(check, msg) { checks.push({ level: 'yellow', check: check, msg: msg }); }
+  var R = function (k) { return rates.get(k); };
+  var ov = Object.assign({}, job.overrides || {}, opt.overrides || {});
+  var mkBy = Object.assign({}, (job.overrides || {}).markupBy || {}, (opt.overrides || {}).markupBy || {});
+  var openings = job.openings || [];
+  var series = String(opt.series || '').trim();
+  var label = opt.label || ('PGT ' + series);
+
+  // ---------- PGT lines
+  var discount = rates.has('pgt.dealer_discount') ? R('pgt.dealer_discount') : null;
+  var items = [];
+  (opt.lines || []).forEach(function (ln, i) {
+    var o = openings[ln.opening];
+    if (!o) { red('opening', 'Line ' + (i + 1) + ' points to opening ' + ln.opening + ', which is not on the job'); return; }
+    var qty = Number(o.qty) || 1;
+    var w = parseInches(o.width), h = parseInches(o.height);
+    var unit = pgtNum(ln.pgtCost);
+    var fromList = false;
+    if (unit === null) {
+      if (pgtNum(ln.pgtList) !== null && discount !== null) {
+        unit = money(pgtNum(ln.pgtList) * (1 - discount));
+        fromList = true;
+      } else {
+        red('pgt-cost', (o.room || 'Opening ' + (ln.opening + 1)) + ': no PGT cost (ClearQuote Dealer Cost) entered');
+        unit = 0;
+      }
+    }
+    items.push({ ln: ln, o: o, qty: qty, w: w, h: h, unitCost: unit, fromList: fromList,
+      perimFt: 2 * (w + h) / 12 * qty, sqft: w * h / 144 * qty, manDays: (pgtNum(o.manDays) || 0) * qty });
+  });
+  if (!(opt.lines || []).length) red('no-lines', label + ': no PGT lines entered');
+  var listed = items.filter(function (it) { return it.fromList; });
+  if (listed.length) {
+    yellow('pgt-list', 'PGT cost worked out from the list price x (1 - ' + discount + ') for ' +
+      listed.map(function (it) { return it.o.room || 'an opening'; }).join(', ') +
+      '. Use the ClearQuote Dealer Cost report before sending: it can differ by a few cents.');
+  }
+
+  // ---------- sizes, sealant and screws
+  var perimFt = items.reduce(function (a, it) { return a + it.perimFt; }, 0);
+  var sqft = items.reduce(function (a, it) { return a + it.sqft; }, 0);
+  var unsized = items.filter(function (it) { return !(it.w > 0 && it.h > 0); });
+  var sealTyped = pgtNum(opt.sealant), screwTyped = pgtNum(opt.screws);
+  if (unsized.length && (sealTyped === null || screwTyped === null)) {
+    red('size', 'No width and height for ' + unsized.map(function (it) { return it.o.room || 'an opening'; }).join(', ') +
+      ': sealant and screws are worked out from the perimeter');
+  }
+  var sealRate = R('pgt.sealant_per_ft'), screwRate = R('pgt.screws_per_ft');
+  var sealant = sealTyped !== null ? sealTyped : money(perimFt * sealRate);
+  var screws = screwTyped !== null ? screwTyped : money(perimFt * screwRate);
+  if (sealTyped !== null) yellow('sealant-typed', 'Sealant typed in: $' + sealTyped + ' (perimeter x $' + sealRate + '/ft would be $' + money(perimFt * sealRate) + ')');
+  if (screwTyped !== null) yellow('screws-typed', 'Screws typed in: $' + screwTyped + ' (perimeter x $' + screwRate + '/ft would be $' + money(perimFt * screwRate) + ')');
+  var extras = (opt.extras || []).map(function (x) { return { code: x.code || 'extra', description: x.description || 'Other materials', amount: Number(x.amount) || 0 }; });
+  var extrasTotal = extras.reduce(function (a, x) { return a + x.amount; }, 0);
+
+  // ---------- cost
+  var doors = items.reduce(function (a, it) { return a + it.unitCost * it.qty; }, 0);
+  var materials = doors + sealant + screws + extrasTotal;
+  var taxRate = pgtNum(ov.taxRate) !== null ? Number(ov.taxRate) : R('tax.sales');
+  if (pgtNum(ov.taxRate) !== null && Number(ov.taxRate) !== R('tax.sales')) yellow('tax-override', 'Tax at ' + (taxRate * 100) + '%, not the ' + (R('tax.sales') * 100) + '% rate');
+  var tax = materials * taxRate;
+  var manDays = items.reduce(function (a, it) { return a + it.manDays; }, 0);
+  if (!manDays && items.length) red('man-days', 'No man-days entered');
+  var dayRate = pgtNum(ov.manDayRate) !== null ? Number(ov.manDayRate) : R('pgt.labor.man_day');
+  if (dayRate !== R('pgt.labor.man_day')) yellow('man-day-override', 'Man-day at $' + dayRate + ', not $' + R('pgt.labor.man_day'));
+  var labor = manDays * dayRate;
+  var freight = pgtNum(ov.freight) !== null ? Number(ov.freight) : R('pgt.freight');
+  if (freight !== R('pgt.freight')) yellow('freight-override', 'Freight $' + freight + ' entered');
+  var cost = labor + materials + tax + freight;
+
+  // ---------- markup and sell
+  var ctype = pgtCustomerKey(job.customerType);
+  var base = null;
+  if (pgtNum(ov.markup) !== null) {
+    base = Number(ov.markup);
+    yellow('markup-override', 'Markup x' + base + ' entered' + (ctype ? ' (' + ctype.replace('_', ' ') + ' rate is x' + R('pgt.markup.' + ctype) + ')' : ''));
+  } else if (ctype) base = R('pgt.markup.' + ctype);
+  else { red('customer-type', 'Customer type must be homeowner, contractor or property manager'); base = 1; }
+  var mk = { labor: base, doors: base, materials: base, tax: base, freight: base };
+  Object.keys(mkBy).forEach(function (k) {
+    if (!(k in mk)) throw new Error('Unknown markup bucket: ' + k);
+    if (pgtNum(mkBy[k]) !== null && Number(mkBy[k]) !== base) {
+      mk[k] = Number(mkBy[k]);
+      yellow('markup-' + k, 'Markup on ' + k + ' x' + mk[k] + ', not x' + base);
+    }
+  });
+  var otherMat = sealant + screws + extrasTotal;
+  var sell = labor * mk.labor + doors * mk.doors + otherMat * mk.materials + tax * mk.tax + freight * mk.freight;
+  var sellRounded = dollarsUp(money(sell));
+
+  // ---------- handoff lines: materials sold with tax in the price ("included"), labor apart
+  var lines = [];
+  function line(code, description, location, qty, unit, costAmt, m) {
+    var amount = costAmt * m + costAmt * taxRate * mk.tax;
+    lines.push({ code: code, description: description, location: location || '', qty: qty, unit: unit,
+      price: money(amount / qty), amount: money(amount), tax: 'included', cost: money(costAmt) });
+  }
+  items.forEach(function (it) {
+    var desc = 'PGT ' + series + ' ' + (it.o.config || '') + ' ' + formatInches(it.w) + ' x ' + formatInches(it.h) +
+      (job.pgtQuote || it.ln.pgtLine ? ' (ClearQuote ' + (job.pgtQuote || '') + (it.ln.pgtLine ? ' line ' + it.ln.pgtLine : '') + ')' : '');
+    line(series || 'PGT', desc.replace(/\s+/g, ' ').replace(' ( ', ' ('), it.o.room, it.qty, 'ea', it.unitCost * it.qty, mk.doors);
+  });
+  if (sealant) line('sealant', sealTyped !== null ? 'Sealant (typed in)' : 'Sealant $' + sealRate + '/ft x ' + perimFt.toFixed(1) + ' ft', '', 1, 'lot', sealant, mk.materials);
+  if (screws) line('screws', screwTyped !== null ? 'Screws (typed in)' : 'Screws $' + screwRate + '/ft x ' + perimFt.toFixed(1) + ' ft', '', 1, 'lot', screws, mk.materials);
+  extras.forEach(function (x) { if (x.amount) line(x.code, x.description, '', 1, 'lot', x.amount, mk.materials); });
+  if (freight) lines.push({ code: 'freight', description: 'Freight', location: '', qty: 1, unit: 'lot', price: money(freight * mk.freight), amount: money(freight * mk.freight), tax: 'none', cost: money(freight) });
+
+  // ---------- proposal wording
+  var proposal = pgtProposal(job, opt, items, rates, red, yellow);
+  proposal.priceLine = { label: proposal.priceLabel, price: sellRounded };
+  delete proposal.priceLabel;
+
+  return {
+    engine: 'pgt', version: PGT_ENGINE_VERSION,
+    key: String(opt.key || ''), label: label, series: series, approval: opt.approval || '',
+    lines: lines,
+    labor: { manDays: manDays, rate: dayRate, cost: money(labor), sell: money(labor * mk.labor), lines: [] },
+    adds: [],
+    checks: checks,
+    proposal: proposal,
+    totals: {
+      doors: money(doors), sealant: sealant, screws: screws, extras: money(extrasTotal), materials: money(materials),
+      taxRate: taxRate, tax: money(tax), labor: money(labor), freight: money(freight), cost: money(cost), costExact: cost,
+      markup: base, markupBy: mk, sell: money(sell), sellExact: sell, sellRounded: sellRounded,
+      profit: money(sell - cost), perimeterFt: money(perimFt), sqft: money(sqft),
+      profitPerManDay: manDays ? money((sell - cost) / manDays) : null
+    },
+    ok: checks.filter(function (c) { return c.level === 'red'; }).length === 0
+  };
+}
+
+/** Proposal wording for one option: the job's text with sizes filled in, or a plain draft. */
+function pgtProposal(job, opt, items, rates, red, yellow) {
+  var P = job.proposal || {};
+  var step = rates.has('pgt.rule.proposal_size_round') ? Number(rates.get('pgt.rule.proposal_size_round')) : 2;
+  var exact = !!P.exact_sizes;
+  var sizes = {};
+  (job.openings || []).forEach(function (o, i) {
+    var w = parseInches(o.width), h = parseInches(o.height);
+    sizes['size' + (i + 1)] = exact ? formatInches(w) + '” x ' + formatInches(h) + '”'
+      : pgtProposalInches(w, step) + '” x ' + pgtProposalInches(h, step) + '”';
+  });
+  sizes.size = sizes.size1 || '';
+  var series = String(opt.series || '').trim();
+  var S = PGT_SERIES[series.toUpperCase()] || null;
+  var used = items.map(function (it) { return it.o; });
+  var n = used.reduce(function (a, o) { return a + (Number(o.qty) || 1); }, 0);
+  var kind = S ? S.kind : 'patio door';
+  var rooms = used.map(function (o) { return String(o.room || '').toLowerCase(); }).filter(Boolean);
+
+  var scope = P.scope;
+  if (!scope) {
+    var each = used.map(function (o) {
+      var i = (job.openings || []).indexOf(o);
+      return (used.length > 1 ? (o.room || 'Opening') + ': ' : (kind.charAt(0).toUpperCase() + kind.slice(1) + ' to be ')) +
+        'approx. {size' + (i + 1) + '}' + (o.config ? ', ' + o.config : '');
+    });
+    scope = 'Remove & dispose of existing, furnish and install (' + n + ') ' + (S ? (S.impact ? 'hurricane impact rated ' : 'non-impact rated ') : '') +
+      kind + (n > 1 ? 's' : '') + (rooms.length ? ' in ' + Array.from(new Set(rooms)).join(' & ') : '') + '. ' + each.join('; ') + '.';
+    yellow('proposal-draft', 'Scope drafted by the engine: read it before sending');
+  }
+  var text = {
+    scope: pgtFillSizes(scope, sizes),
+    scope_2: pgtFillSizes(P.scope_2 || '', sizes),
+    materials: pgtFillSizes(P.materials || ('PGT ' + series + ' series ' + (S && S.vinyl ? 'vinyl' : 'aluminum') + ' ' + kind + (n > 1 ? 's' : '') + '.'), sizes),
+    glass: pgtFillSizes(P.glass || '', sizes),
+    hardware: pgtFillSizes(P.hardware || '', sizes)
+  };
+  if (!text.glass) yellow('proposal-glass', 'No glass type wording');
+  // Guard (as build_proposal.py): no exact measured size may reach the proposal unless the job asks for exact sizes
+  if (!exact) {
+    var all = [text.scope, text.scope_2, text.materials, text.glass, text.hardware].join(' ');
+    (job.openings || []).forEach(function (o) {
+      [o.width, o.height].forEach(function (v) {
+        var t = formatInches(parseInches(v));
+        if (t.indexOf('/') >= 0 && all.indexOf(t) >= 0) red('exact-size', 'Exact size ' + t + ' is in the proposal text: use {size} instead');
+      });
+    });
+  }
+  var lt = job.leadTime || {};
+  var lead = '';
+  if (pgtNum(lt.pgtDays) !== null) {
+    var days = Number(lt.pgtDays) + Number(rates.get('pgt.lead_time.buffer_days'));
+    lead = (P.lead_series || series) + ' series lead time' + (lt.asOf ? ' as of ' + lt.asOf : '') + ': ' + days + ' working days';
+  } else yellow('lead-time', 'No PGT lead time entered');
+  var multi = (job.options || []).length > 1;
+  var room = (used[0] && used[0].room ? used[0].room : 'PATIO').toUpperCase();
+  var head = P.price_label ? String(P.price_label).trim().replace(/:$/, '').toUpperCase() : room + ' DOOR';
+  if (!P.price_label && Array.from(new Set(rooms)).length > 1) {
+    yellow('price-label', 'The price line names only ' + room.toLowerCase() + ' (' + head + '): type the price line name if it should cover every room');
+  }
+  var priceLabel = multi ? head + ', OPTION ' + (opt.key || '') + ' - ' + (opt.label || 'PGT ' + series) + ':' : head + ':';
+  return Object.assign(text, { lead: lead, leadDays: lead ? Number(lt.pgtDays) + Number(rates.get('pgt.lead_time.buffer_days')) : null,
+    sizes: sizes, priceLabel: priceLabel });
+}
+
+/** Price a PGT job: every option on its own (one workbook per option, as before). */
+function pricePgt(job, rates) {
+  var items = (job.options || []).map(function (opt) { return pricePgtOption(job, opt, rates); });
+  var checks = [];
+  items.forEach(function (it) {
+    it.checks.forEach(function (c) { checks.push({ level: c.level, check: c.check, msg: (items.length > 1 ? it.label + ': ' : '') + c.msg }); });
+  });
+  if (!items.length) checks.push({ level: 'red', check: 'no-options', msg: 'No options (series) on the job' });
+  return {
+    engine: 'pgt', version: PGT_ENGINE_VERSION,
+    quoteNumber: job.quoteNumber || '', customerType: pgtCustomerKey(job.customerType),
+    items: items, checks: checks,
+    ok: checks.filter(function (c) { return c.level === 'red'; }).length === 0
+  };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { PGT_ENGINE_VERSION: PGT_ENGINE_VERSION, PGT_SERIES: PGT_SERIES, pgtCustomerKey: pgtCustomerKey,
+    pricePgt: pricePgt, pricePgtOption: pricePgtOption };
+}
+
+/**
+ * AGM Estimating — what the PGT engine puts in Google files: the estimate Sheet and the proposal Doc.
+ *
+ * Plain JavaScript, no imports (shared scope like core.js): used by the quote page to build the requests,
+ * by the Apps Script to know the layout, and by the Node tests. Needs core.js (formatInches, parseInches).
+ *
+ * The estimate Sheet ("AGM PGT Estimate template", tab "Estimate", one tab per option in a job's copy) keeps
+ * the old Excel estimate's idea: inputs in blue, every total a formula, so it can be changed by hand later.
+ * Its formulas are the engine's math; the app writes its own sell in B53 and C53 says whether they agree.
+ *
+ * The proposal Doc ("AGM PGT Proposal template", from the Word proposal template of 10/5/26) has
+ * {{placeholders}}; the price line paragraph ({{price_line}}) is copied once per option.
+ */
+
+var PGT_SHEET = {
+  tab: 'Estimate',
+  firstLine: 17, maxLines: 16,          // opening rows 17-32
+  extrasRow: 35, maxExtras: 4,          // other materials rows 35-38
+  sellCell: 'E49', priceCell: 'E50', costCell: 'C49', appSellCell: 'B53', checkCell: 'C53'
+};
+
+/** The template's cells: rows of [A..J], labels and formulas; null = empty (inputs). */
+function pgtSheetTemplate() {
+  var rows = [];
+  function put(r, cells) { while (rows.length < r) rows.push([null, null, null, null, null, null, null, null, null, null]); cells.forEach(function (v, i) { if (v !== undefined) rows[r - 1][i] = v; }); }
+  put(1, ['AGM Glass PGT estimate']);
+  put(2, ['Quote #', null, null, 'Date']);
+  put(3, ['Customer', null, null, 'Customer type']);
+  put(4, ['Job', null, null, 'ClearQuote #']);
+  put(5, ['Job address', null, null, 'Option']);
+  put(6, ['Blue cells are inputs (filled by the AGM Quote app, or by hand). Black cells are formulas.']);
+  put(8, ['Rates']);
+  put(9, ['Man-day', null, 'Source: AGM Rates – PGT, pgt.labor.man_day']);
+  put(10, ['Sealant per ft', null, 'pgt.sealant_per_ft']);
+  put(11, ['Screws per ft', null, 'pgt.screws_per_ft']);
+  put(12, ['Sales tax', null, 'AGM Rates – Common, tax.sales']);
+  put(13, ['Markup', null, 'pgt.markup for the customer type']);
+  put(14, ['Freight', null, 'pgt.freight']);
+  put(16, ['Room', 'Config', 'Width (in)', 'Height (in)', 'Qty', 'Man-days each', 'PGT net each', 'Perimeter (ft)', 'Man-days', 'PGT cost']);
+  for (var r = PGT_SHEET.firstLine; r < PGT_SHEET.firstLine + PGT_SHEET.maxLines; r++) {
+    put(r, [null, null, null, null, null, null, null,
+      '=IF(E' + r + '="","",2*(C' + r + '+D' + r + ')/12*E' + r + ')',
+      '=IF(E' + r + '="","",F' + r + '*E' + r + ')',
+      '=IF(E' + r + '="","",G' + r + '*E' + r + ')']);
+  }
+  var last = PGT_SHEET.firstLine + PGT_SHEET.maxLines - 1;
+  put(33, ['Total', null, null, null, null, null, null, '=SUM(H17:H' + last + ')', '=SUM(I17:I' + last + ')', '=SUM(J17:J' + last + ')']);
+  put(34, ['Other materials (description)', null, null, null, null, null, null, null, null, 'Amount']);
+  put(40, ['Item', 'Typed in', 'Cost', 'Markup', 'Sell']);
+  put(41, ['Install labor (man-days x rate)', null, '=I33*$B$9', '=$B$13', '=C41*D41']);
+  put(42, ['PGT doors and windows (ClearQuote net)', null, '=J33', '=$B$13', '=C42*D42']);
+  put(43, ['Sealant (perimeter x rate, or typed in)', null, '=IF(B43="",ROUND(H33*$B$10,2),B43)', '=$B$13', '=C43*D43']);
+  put(44, ['Screws (perimeter x rate, or typed in)', null, '=IF(B44="",ROUND(H33*$B$11,2),B44)', '=$B$13', '=C44*D44']);
+  put(45, ['Other materials', null, '=SUM(J35:J38)', '=$B$13', '=C45*D45']);
+  put(46, ['Materials', null, '=SUM(C42:C45)', null, '=SUM(E42:E45)']);
+  put(47, ['Sales tax on materials', null, '=C46*$B$12', '=$B$13', '=C47*D47']);
+  put(48, ['Freight', null, '=$B$14', '=$B$13', '=C48*D48']);
+  put(49, ['Total', null, '=C41+C46+C47+C48', null, '=E41+E46+E47+E48']);
+  put(50, ['Proposal price (sell rounded up to the dollar)', null, null, null, '=ROUNDUP(ROUND(E49,2),0)']);
+  put(51, ['Profit', null, null, null, '=E49-C49']);
+  put(52, ['Profit per man-day', null, null, null, '=IF(I33=0,0,E51/I33)']);
+  put(53, ['App sell (check)', null, '=IF(B53="","",IF(ABS(E49-B53)<0.01,"Matches the app","Differs from the app"))']);
+  return rows;
+}
+
+/**
+ * The input cells for one option: [{ range: 'B2', values: [[...]] }], tab-relative (no sheet name).
+ * job: the engine job plus job.customer { name, address, attn, phone, email } and job.jobName / job.address.
+ * item: the engine's handoff item for that option.
+ */
+function pgtSheetInputs(job, opt, item, rates) {
+  var out = [];
+  function put(a1, rows) { out.push({ range: a1, values: rows }); }
+  var c = job.customer || {};
+  var ov = Object.assign({}, job.overrides || {}, opt.overrides || {});
+  var lines = opt.lines || [];
+  if (lines.length > PGT_SHEET.maxLines) throw new Error('More than ' + PGT_SHEET.maxLines + ' PGT lines in one option: the estimate sheet has room for ' + PGT_SHEET.maxLines);
+  var extras = opt.extras || [];
+  if (extras.length > PGT_SHEET.maxExtras) throw new Error('More than ' + PGT_SHEET.maxExtras + ' other materials in one option');
+  var t = item.totals;
+  put('B2:B5', [["'" + (job.quoteNumber || '')], [c.name || ''], [job.jobName || ''], [job.address || '']]);
+  put('E2:E5', [[job.date || ''], [String(job.customerType || '')], ["'" + (job.pgtQuote || '')], [item.label]]);
+  put('B9:B14', [[item.labor.rate], [rates.get('pgt.sealant_per_ft')], [rates.get('pgt.screws_per_ft')], [t.taxRate], [t.markup], [t.freight]]);
+  var openings = job.openings || [];
+  var grid = lines.map(function (ln) {
+    var o = openings[ln.opening] || {};
+    var qty = Number(o.qty) || 1;
+    return [o.room || '', o.config || '', parseInches(o.width), parseInches(o.height), qty, Number(o.manDays) || 0,
+      ln.pgtCost === null || ln.pgtCost === undefined || ln.pgtCost === '' ? null : Number(ln.pgtCost)];
+  });
+  // a cost worked out from the list price: take the engine's per-unit cost
+  var doorLines = item.lines.filter(function (l) { return l.code !== 'sealant' && l.code !== 'screws' && l.code !== 'freight' && !(opt.extras || []).some(function (x) { return (x.code || 'extra') === l.code; }); });
+  grid.forEach(function (g, i) { if (g[6] === null && doorLines[i]) g[6] = doorLines[i].cost / g[4]; });
+  if (grid.length) put('A' + PGT_SHEET.firstLine + ':G' + (PGT_SHEET.firstLine + grid.length - 1), grid);
+  if (extras.length) {
+    put('A' + PGT_SHEET.extrasRow + ':A' + (PGT_SHEET.extrasRow + extras.length - 1), extras.map(function (x) { return [x.description || 'Other materials']; }));
+    put('J' + PGT_SHEET.extrasRow + ':J' + (PGT_SHEET.extrasRow + extras.length - 1), extras.map(function (x) { return [Number(x.amount) || 0]; }));
+  }
+  if (opt.sealant !== null && opt.sealant !== undefined && opt.sealant !== '') put('B43', [[Number(opt.sealant)]]);
+  if (opt.screws !== null && opt.screws !== undefined && opt.screws !== '') put('B44', [[Number(opt.screws)]]);
+  // a markup bucket that differs from the base (old quotes only) is typed over its formula
+  var mk = t.markupBy || {};
+  [['D41', 'labor'], ['D42', 'doors'], ['D43', 'materials'], ['D44', 'materials'], ['D45', 'materials'], ['D47', 'tax'], ['D48', 'freight']].forEach(function (p) {
+    if (mk[p[1]] !== undefined && mk[p[1]] !== t.markup) put(p[0], [[mk[p[1]]]]);
+  });
+  put(PGT_SHEET.appSellCell, [[t.sellExact]]);
+  return out;
+}
+
+/** Tab name for an option in the job's estimate: "Option 1 SGD770" (one option: "Estimate"). */
+function pgtSheetTabName(item, many) {
+  return many ? ('Option ' + (item.key || '') + ' ' + (item.series || '')).replace(/\s+/g, ' ').trim().slice(0, 90) : PGT_SHEET.tab;
+}
+
+/** "LIVING ROOM DOOR: ------------ $7,403.00", dashes filled to about the old proposals' width. */
+function pgtPriceLineText(label, price) {
+  var money = '$' + Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var dashes = Math.max(8, 100 - String(label).length - money.length);
+  return label + ' ' + new Array(dashes + 1).join('-') + ' ' + money;
+}
+
+/** "2026-10-05" -> "Monday, October 05, 2026" (the old proposals' date line). */
+function pgtLongDate(iso) {
+  var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return String(iso || '');
+  var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return days[d.getDay()] + ', ' + months[d.getMonth()] + ' ' + m[3] + ', ' + m[1];
+}
+
+/**
+ * The proposal Doc's fields from a priced job: { fields: { quote, date, job_name, ... }, priceLines: [text] }.
+ * Wording comes from the first option (all options share it, as before); one price line per option.
+ * edits: { scope, scope_2, materials, glass, hardware, lead } typed on the page win over the drafted text.
+ */
+function pgtProposalFields(job, priced, edits) {
+  var c = job.customer || {};
+  var items = priced.items || [];
+  var p = items.length ? items[0].proposal : {};
+  var e = edits || {};
+  function pick(k) { return e[k] !== undefined && e[k] !== null && String(e[k]).trim() !== '' ? String(e[k]).trim() : (p[k] || ''); }
+  return {
+    fields: {
+      quote: String(job.quoteNumber || ''), date: pgtLongDate(job.date),
+      job_name: job.jobName || '', job_address: job.address || '',
+      attn: c.attn || c.name || '', phone: c.phone || '', email: c.email || '',
+      scope: pick('scope'), scope_2: pick('scope_2'), materials: pick('materials'), glass: pick('glass'), hardware: pick('hardware'),
+      lead: pick('lead')
+    },
+    priceLines: items.map(function (it) { return pgtPriceLineText(it.proposal.priceLine.label, it.proposal.priceLine.price); })
+  };
+}
+
+/** "90001 - Test Rentals - Test Towers #101": the job folder under 01 ESTIMATES > General glass. */
+function pgtFolderName(job) {
+  var c = job.customer || {};
+  return [job.quoteNumber, c.name, job.jobName, job.address].map(function (x) { return String(x || '').trim(); })
+    .filter(Boolean).join(' - ').replace(/[\/\\]/g, '-');
+}
+
+/** One log row per option (the PGT tab of the quotes log). */
+function pgtLogRows(job, priced, rateNote, stamp) {
+  var c = job.customer || {};
+  return (priced.items || []).map(function (it) {
+    var t = it.totals;
+    return [stamp, job.quoteNumber || '', c.name || '', job.jobName || '', it.label, job.customerType || '', it.series || '',
+      (job.openings || []).map(function (o) { return (o.qty > 1 ? o.qty + 'x ' : '') + (o.room || '') + ' ' + (o.config || '') + ' ' + o.width + ' x ' + o.height; }).join('; '),
+      it.labor.manDays, t.doors, t.cost, t.sellExact, t.sellRounded,
+      it.checks.map(function (k) { return k.level + ': ' + k.msg; }).join('; '), it.version, rateNote || '', JSON.stringify(job)];
+  });
+}
+
+/**
+ * Everything the Apps Script action pgt_save needs, in one object:
+ * { folderName, title, tabs: [{ name, writes, appSell }], doc: { fields, priceLines }, log: [rows] }.
+ * Refuses a job with red checks: those are not sent out.
+ */
+function pgtSavePayload(job, priced, rates, opts) {
+  opts = opts || {};
+  if (!priced.ok) throw new Error('Fix the red checks before saving');
+  var items = priced.items, many = items.length > 1;
+  var tabs = items.map(function (it, i) {
+    return { name: pgtSheetTabName(it, many), writes: pgtSheetInputs(job, job.options[i], it, rates), appSell: it.totals.sellExact, price: it.totals.sellRounded };
+  });
+  var title = [job.quoteNumber, job.jobName || (job.customer || {}).name].filter(Boolean).join(' ');
+  return {
+    folderName: pgtFolderName(job), title: title || 'PGT estimate',
+    tabs: tabs, doc: pgtProposalFields(job, priced, opts.edits),
+    log: pgtLogRows(job, priced, opts.rateNote, opts.stamp || new Date().toLocaleString('en-US')),
+    pdf: !!opts.pdf
+  };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { PGT_SHEET: PGT_SHEET, pgtSheetTemplate: pgtSheetTemplate, pgtSheetInputs: pgtSheetInputs, pgtSheetTabName: pgtSheetTabName,
+    pgtPriceLineText: pgtPriceLineText, pgtLongDate: pgtLongDate, pgtProposalFields: pgtProposalFields,
+    pgtFolderName: pgtFolderName, pgtLogRows: pgtLogRows, pgtSavePayload: pgtSavePayload };
+}
+
+</script>
+<script>
+// Reads the rates from the Google Sheets tabs (as the Sheets connector returns them:
+// formatted text like "$33.21" and "52.0%") into the same rows the repo CSVs give.
+// Plain JS, no imports: embedded in the phone page and loaded by Node tests.
+
+var AGM_SHEETS = {
+  showers: '1GJej2pcAlyXwZe8VGznQYXGooM-NmES2R-euL6-uMF4',
+  common: '1U4hptAc2VXME3xpsPF8TlnORrfl0BFxddomlSoxI0dM',
+  pgt: '1i0S-tCPwfXnnI71xoYPv3clWOd5DHXreiRz6baifFYI',   // AGM Rates – PGT (read by the PGT page only)
+  log: '171cWskyujwA0Zf8v9k7MAulko5V2-LvZ7G5Rpsjm1eE',
+  logRange: 'Quotes!A1',
+  reads: {
+    common: ['common', 'Rates!A1:H'],
+    shower: ['showers', 'Rates!A1:H'],
+    fhc: ['showers', "'FHC Hardware'!A1:F"],
+    jobs: ['showers', "'Hardware Jobs'!A1:J"],
+    variance: ['showers', "'Hardware Variance'!A1:H"],
+    trulite: ['showers', "'Trulite Hardware'!A1:E"]
+  }
+};
+
+/** "$1,393.98" -> "1393.98"; "52.0%" -> "0.52"; anything else unchanged. */
+function sheetNum(v) {
+  var s = String(v == null ? '' : v).trim();
+  if (/^-?\$?[\d,]*\.?\d+%$/.test(s)) return String(Number(s.replace(/[$,%]/g, '')) / 100);
+  if (/^-?\$[\d,]*\.?\d+$/.test(s)) return s.replace(/[$,]/g, '');
+  return s;
+}
+
+/** Turn the five tabs' values (arrays of rows) into rate rows like the CSVs. */
+function ratesFromSheets(t) {
+  function body(rows, skip) { return (rows || []).slice(skip || 1).filter(function (r) { return r && r[0]; }); }
+  function rateRows(rows) {
+    return body(rows).map(function (r) { return { key: r[0], value: sheetNum(r[3]), status: r[5] || 'Confirmed', description: r[2] || '', unit: r[4] || '' }; });
+  }
+  var varianceHead = (t.variance || []).findIndex(function (r) { return r && r[0] === 'Supplier'; });
+  return {
+    common: rateRows(t.common),
+    shower: rateRows(t.shower),
+    fhc: body(t.fhc).map(function (r) { return { part: r[0], finish: r[1], cost: sheetNum(r[2]), description: r[3] || '' }; }),
+    jobs: body(t.jobs).map(function (r) {
+      return { supplier: r[0], finish: r[1], setup: r[2], job: r[3], date: r[4], fhc_list: sheetNum(r[5]), actual: sheetNum(r[6]), include: r[7], note: r[9] || '' };
+    }),
+    trulite: body(t.trulite).map(function (r) { return { part: r[0], finish: r[1], price: sheetNum(r[2]), date: r[3] || '' }; }),
+    legacy: varianceHead < 0 ? [] : body(t.variance, varianceHead + 1)
+      .filter(function (r) { return r[7] !== undefined && r[7] !== ''; })
+      .map(function (r) { return { supplier: r[0], finish: r[1], setup: r[2], pct: sheetNum(r[7]), jobs: '' }; })
+  };
+}
+
+/** What differs between two rate sets (built-in snapshot vs live sheets). */
+function diffRates(a, b) {
+  var out = [];
+  function num(v) { var n = Number(String(v).replace(/[$,]/g, '')); return isNaN(n) ? String(v) : n; }
+  function same(x, y, tol) { x = num(x); y = num(y); return typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) <= tol : x === y; }
+  function byKey(rows, keyOf) { var m = {}; rows.forEach(function (r) { m[keyOf(r)] = r; }); return m; }
+  function cmp(label, ra, rb, keyOf, field, tol) {
+    var ma = byKey(ra, keyOf), mb = byKey(rb, keyOf);
+    Object.keys(mb).forEach(function (k) {
+      if (!(k in ma)) out.push({ what: label + ' ' + k, was: '(none)', now: mb[k][field] });
+      else if (!same(ma[k][field], mb[k][field], tol)) out.push({ what: label + ' ' + k, was: ma[k][field], now: mb[k][field] });
+    });
+    Object.keys(ma).forEach(function (k) { if (!(k in mb)) out.push({ what: label + ' ' + k, was: ma[k][field], now: '(removed)' }); });
+  }
+  cmp('Rate', a.common.concat(a.shower), b.common.concat(b.shower), function (r) { return r.key; }, 'value', 1e-9);
+  cmp('FHC', a.fhc, b.fhc, function (r) { return r.part + ' ' + r.finish; }, 'cost', 0.005);
+  cmp('Hardware job', a.jobs.filter(function (j) { return j.include === 'yes'; }), b.jobs.filter(function (j) { return j.include === 'yes'; }),
+    function (r) { return r.supplier + ' ' + r.finish + ' ' + r.job; }, 'actual', 0.005);
+  cmp('Trulite', a.trulite || [], b.trulite || [], function (r) { return r.part + ' ' + r.finish; }, 'price', 0.005);
+  cmp('Older variance', a.legacy, b.legacy, function (r) { return [r.supplier, r.finish, r.setup].join(' '); }, 'pct', 0.0006);
+  return out;
+}
+
+if (typeof module !== 'undefined') module.exports = { AGM_SHEETS: AGM_SHEETS, sheetNum: sheetNum, ratesFromSheets: ratesFromSheets, diffRates: diffRates };
+
+</script>
+<script>
+var AGM_PGT_RATES = null; var AGM_PUBLIC = true; var AGM_DEPLOYMENT = 'AKfycbx4qcht13XhloNaRSwDscrEuHLeNiCXl5M_qpPDrQnuptA6ZjWIC7HN4fxSGO-IS10rpQ';
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+<script>
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const PKEYS = ['scope', 'scope_2', 'materials', 'glass', 'hardware', 'price_label'];
+const KEY = 'agm-pgt-job', LIVEKEY = 'agm-pgt-rates', OUTBOX = 'agm-pgt-outbox';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const usd = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usd0 = n => '$' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const blankOpening = () => ({ room: '', config: '', width: '', height: '', qty: 1, manDays: '' });
+const blankOption = n => ({ key: String(n), series: 'SGD770', label: '', costs: {}, lists: {}, off: {}, extras: [], sealant: '', screws: '' });
+const blankJob = () => ({ quoteNumber: '', date: today(), customerType: '', customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', pgtQuote: '',
+  leadTime: { pgtDays: '', asOf: '' }, openings: [blankOpening()], options: [blankOption(1)], proposal: {}, active: 0 });
+
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
+if (!S || !Array.isArray(S.openings)) S = blankJob();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
+
+// ---------- rates: built-in snapshot (private build), else the PGT and Common sheets through the backend
+let rates = null, rateNote = '';
+function ratesFrom(common, pgt) { return makeRates(common).merge(makeRates(pgt)); }
+if (window.AGM_PGT_RATES) { rates = ratesFrom(AGM_PGT_RATES.common, AGM_PGT_RATES.pgt); rateNote = 'built-in ' + AGM_PGT_RATES.asOf; }
+else { try { const s = JSON.parse(localStorage.getItem(LIVEKEY) || 'null'); if (s) { rates = ratesFrom(s.common, s.pgt); rateNote = 'saved Sheets ' + s.at; } } catch (e) { /* none */ } }
+const sheetRows = rows => (rows || []).slice(1).filter(r => r && r[0]).map(r => ({ key: r[0], value: sheetNum(r[3]), status: r[5] || 'Confirmed' }));
+async function loadLiveRates() {
+  try {
+    const [c, p] = await Promise.all([AGM_SHEETS.common, AGM_SHEETS.pgt].map(id => mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: id, range: 'Rates!A1:H' })));
+    const vals = x => (x && (x.payload.values || (x.payload.content && x.payload.content.values))) || [];
+    const common = sheetRows(vals(c)), pgt = sheetRows(vals(p));
+    if (!common.length || !pgt.length) throw new Error('a rates tab came back empty');
+    rates = ratesFrom(common, pgt); rateNote = 'Sheets ' + new Date().toLocaleDateString();
+    try { localStorage.setItem(LIVEKEY, JSON.stringify({ at: new Date().toLocaleDateString(), common, pgt })); } catch (e) { /* ok */ }
+  } catch (e) { if (!rates) note('Could not load the rates: ' + ((e && e.message) || e), true); }
+  render();
+}
+
+// ---------- the engine job from the page
+// '2026-12-16' -> '12/16/26' (lead time as of the quote date when none is typed)
+const shortDate = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ''); return m ? m[2] + '/' + m[3] + '/' + m[1].slice(2) : ''; };
+function toJob() {
+  const opts = S.options.map(o => ({
+    key: o.key, series: o.series, label: o.label || undefined,
+    lines: S.openings.map((x, i) => i).filter(i => !o.off[i]).map(i => ({ opening: i, pgtLine: i + 1, pgtCost: o.costs[i] === '' || o.costs[i] == null ? null : Number(o.costs[i]), pgtList: o.lists[i] === '' || o.lists[i] == null ? null : Number(o.lists[i]) })),
+    extras: o.extras.filter(x => x.description || Number(x.amount)).map((x, k) => ({ code: 'extra' + (k + 1), description: x.description || 'Other materials', amount: Number(x.amount) || 0 })),
+    sealant: o.sealant === '' ? null : o.sealant, screws: o.screws === '' ? null : o.screws
+  }));
+  const P = {};
+  PKEYS.forEach(k => { if (S.proposal[k] && S.proposal[k].trim()) P[k] = S.proposal[k].trim(); });
+  P.exact_sizes = !!S.proposal.exact_sizes;
+  return { quoteNumber: S.quoteNumber, date: S.date, customerType: S.customerType, customer: S.customer, jobName: S.jobName, address: S.address,
+    pgtQuote: S.pgtQuote, leadTime: { pgtDays: S.leadTime.pgtDays === '' ? null : Number(S.leadTime.pgtDays), asOf: S.leadTime.asOf || shortDate(S.date) },
+    openings: S.openings.map(o => ({ room: o.room, config: o.config, width: o.width, height: o.height, qty: Number(o.qty) || 1, manDays: o.manDays === '' ? null : Number(o.manDays) })),
+    options: opts, proposal: P };
+}
+
+// ---------- inputs
+const bind = (id, get, set) => { const el = $(id); el.value = get() == null ? '' : get(); el.addEventListener('input', () => { set(el.type === 'checkbox' ? el.checked : el.value); save(); render(); }); };
+function bindJob() {
+  ['quoteNumber', 'date', 'customerType', 'jobName', 'address', 'pgtQuote'].forEach(k => bind('j_' + k, () => S[k], v => { S[k] = v; }));
+  ['name', 'attn', 'phone', 'email'].forEach(k => bind('c_' + k, () => S.customer[k], v => { S.customer[k] = v; }));
+  ['pgtDays', 'asOf'].forEach(k => bind('l_' + k, () => S.leadTime[k], v => { S.leadTime[k] = v; }));
+  PKEYS.forEach(k => bind('p_' + k, () => S.proposal[k], v => { S.proposal[k] = v; }));
+  const ex = $('p_exact_sizes'); ex.checked = !!S.proposal.exact_sizes; ex.addEventListener('change', () => { S.proposal.exact_sizes = ex.checked; save(); render(); });
+  $('j_customerType').addEventListener('change', e => { S.customerType = e.target.value; save(); render(); });
+}
+const okDim = v => { try { return v !== '' && parseInches(v) > 0; } catch (e) { return false; } };
+function renderOpenings() {
+  $('openings').innerHTML = S.openings.map((o, i) => `<div class="op"><div class="row"><b>Opening ${i + 1}</b>${S.openings.length > 1 ? `<button class="btn sm" type="button" data-rm-op="${i}">Remove</button>` : ''}</div>
+    <div class="grid" style="margin-top:8px">
+      <label class="f wide">Room<input data-o="${i}.room" value="${esc(o.room)}" placeholder="Living room" autocomplete="off"></label>
+      <label class="f">Config<input data-o="${i}.config" value="${esc(o.config)}" placeholder="XO" autocomplete="off"></label>
+      <label class="f">Width<input data-o="${i}.width" value="${esc(o.width)}" class="${o.width && !okDim(o.width) ? 'bad' : ''}" inputmode="text" autocomplete="off"></label>
+      <label class="f">Height<input data-o="${i}.height" value="${esc(o.height)}" class="${o.height && !okDim(o.height) ? 'bad' : ''}" inputmode="text" autocomplete="off"></label>
+      <label class="f">Qty<input data-o="${i}.qty" value="${esc(o.qty)}" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">Man-days each<input data-o="${i}.manDays" value="${esc(o.manDays)}" inputmode="decimal" autocomplete="off"></label>
+    </div></div>`).join('');
+}
+function renderOption() {
+  if (S.active >= S.options.length) S.active = 0;
+  $('optTabs').innerHTML = S.options.map((o, i) => `<button type="button" data-tab="${i}" class="${i === S.active ? 'on' : ''}">Option ${esc(o.key)} ${esc(o.series)}</button>`).join('');
+  const o = S.options[S.active];
+  const series = Object.keys(PGT_SERIES);
+  $('option').innerHTML = `<div class="grid">
+      <label class="f">Series<input data-p="series" list="seriesList" value="${esc(o.series)}" autocomplete="off"><datalist id="seriesList">${series.map(s => `<option value="${s}">`).join('')}</datalist></label>
+      <label class="f">Name on the price line<input data-p="label" value="${esc(o.label)}" placeholder="PGT ${esc(o.series)}" autocomplete="off"></label>
+    </div>
+    <h3>PGT cost per unit</h3>
+    <table><thead><tr><th>In</th><th>Opening</th><th class="n">PGT net each</th><th class="n">or list each</th></tr></thead><tbody>
+    ${S.openings.map((x, i) => `<tr><td><input type="checkbox" data-off="${i}" ${o.off[i] ? '' : 'checked'} aria-label="Opening ${i + 1} in this option"></td><td>${esc(x.room || 'Opening ' + (i + 1))}${Number(x.qty) > 1 ? ' x' + esc(x.qty) : ''}</td>
+      <td><input data-cost="${i}" value="${esc(o.costs[i] == null ? '' : o.costs[i])}" inputmode="decimal" ${o.off[i] ? 'disabled' : ''} aria-label="PGT net each"></td>
+      <td><input data-list="${i}" value="${esc(o.lists[i] == null ? '' : o.lists[i])}" inputmode="decimal" ${o.off[i] ? 'disabled' : ''} aria-label="List each"></td></tr>`).join('')}
+    </tbody></table>
+    <h3>Other materials</h3>
+    ${o.extras.map((x, k) => `<div class="grid" style="margin-bottom:8px"><label class="f wide">Description<input data-xd="${k}" value="${esc(x.description)}" autocomplete="off"></label><label class="f">Amount<input data-xa="${k}" value="${esc(x.amount)}" inputmode="decimal" autocomplete="off"></label><button class="btn sm" type="button" data-rm-x="${k}" style="align-self:end">Remove</button></div>`).join('')}
+    <button class="btn add sm" type="button" id="addExtra">+ Other material</button>
+    <details style="margin-top:12px"><summary>Sealant and screws typed in (instead of by the foot)</summary>
+      <div class="grid" style="margin-top:8px"><label class="f">Sealant<input data-p="sealant" value="${esc(o.sealant)}" inputmode="decimal" autocomplete="off"></label><label class="f">Screws<input data-p="screws" value="${esc(o.screws)}" inputmode="decimal" autocomplete="off"></label></div></details>
+    ${S.options.length > 1 ? `<p><button class="btn sm" type="button" id="rmOption">Remove option ${esc(o.key)}</button></p>` : ''}`;
+}
+document.addEventListener('input', e => {
+  const t = e.target, o = S.options[S.active];
+  if (t.dataset.o) { const [i, k] = t.dataset.o.split('.'); S.openings[+i][k] = t.value; t.classList.toggle('bad', (k === 'width' || k === 'height') && t.value !== '' && !okDim(t.value)); }
+  else if (t.dataset.p) { o[t.dataset.p] = t.dataset.p === 'series' ? t.value.toUpperCase().trim() : t.value; }
+  else if (t.dataset.cost) o.costs[t.dataset.cost] = t.value.replace(/[$,\s]/g, '');
+  else if (t.dataset.list) o.lists[t.dataset.list] = t.value.replace(/[$,\s]/g, '');
+  else if (t.dataset.xd) o.extras[+t.dataset.xd].description = t.value;
+  else if (t.dataset.xa) o.extras[+t.dataset.xa].amount = t.value.replace(/[$,\s]/g, '');
+  else return;
+  save(); render(false);
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.off !== undefined) { const o = S.options[S.active]; if (t.checked) delete o.off[t.dataset.off]; else o.off[t.dataset.off] = true; save(); renderOption(); render(false); }
+  else if (t.dataset.o || t.dataset.p === 'series') { renderOption(); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) { S.active = +b.dataset.tab; save(); renderOption(); render(false); }
+  else if (b.dataset.rmOp) { if (confirm('Remove opening ' + (+b.dataset.rmOp + 1) + '?')) { removeOpening(+b.dataset.rmOp); } }
+  else if (b.dataset.rmX) { S.options[S.active].extras.splice(+b.dataset.rmX, 1); save(); renderOption(); render(false); }
+  else if (b.id === 'addExtra') { S.options[S.active].extras.push({ description: '', amount: '' }); save(); renderOption(); }
+  else if (b.id === 'rmOption') { if (confirm('Remove this option?')) { S.options.splice(S.active, 1); S.options.forEach((o, i) => { o.key = String(i + 1); }); S.active = 0; save(); renderOption(); render(false); } }
+});
+function shiftMap(m, gone) { const out = {}; Object.keys(m).forEach(k => { const n = +k; if (n < gone) out[n] = m[k]; else if (n > gone) out[n - 1] = m[k]; }); return out; }
+function removeOpening(i) {
+  S.openings.splice(i, 1);
+  S.options.forEach(o => { o.costs = shiftMap(o.costs, i); o.lists = shiftMap(o.lists, i); o.off = shiftMap(o.off, i); });
+  save(); renderOpenings(); renderOption(); render(false);
+}
+$('addOpening').addEventListener('click', () => { S.openings.push(blankOpening()); save(); renderOpenings(); renderOption(); render(false); });
+$('addOption').addEventListener('click', () => { const prev = S.options[S.options.length - 1]; const o = blankOption(S.options.length + 1); o.series = prev ? prev.series : 'SGD770'; o.off = prev ? Object.assign({}, prev.off) : {}; S.options.push(o); S.active = S.options.length - 1; save(); renderOption(); render(false); });
+$('newJob').addEventListener('click', () => { if (!confirm('Start a new job? This one is cleared from this tablet (anything saved to Drive stays there).')) return; S = blankJob(); lastPdf = null; save(); boot(); });
+
+// ---------- results
+let priced = null;
+function note(text, bad) { $('saveMsg').innerHTML = text ? `<div class="msg${bad ? ' bad' : ''}">${text}</div>` : ''; }
+function render() {
+  $('ratesLine').textContent = rates ? 'Rates: ' + rateNote : 'No rates loaded yet';
+  if (!rates) { $('resCard').innerHTML = '<p>Waiting for the rates…</p>'; return; }
+  try { priced = pricePgt(toJob(), rates); }
+  catch (e) { priced = null; $('resCard').innerHTML = `<div class="flag red">${esc(e.message || e)}</div>`; return; }
+  const job = toJob();
+  const flags = (priced.checks || []).filter(c => !priced.items.some(it => it.checks.some(k => c.msg === k.msg || c.msg.endsWith(': ' + k.msg))));
+  $('resCard').innerHTML = `<h2>Price</h2>${flags.map(c => `<div class="flag ${c.level}">${esc(c.msg)}</div>`).join('')}` + priced.items.map(it => {
+    const t = it.totals;
+    return `<div style="margin:14px 0 18px"><h3>${esc(it.proposal.priceLine.label.replace(/:$/, ''))}</h3>
+      <div class="price"><b>${it.ok ? usd0(t.sellRounded) : '–'}</b><span>${!it.ok ? 'fix the red items' : job.customerType ? esc(job.customerType) + ' x' + t.markup : 'pick the customer type'}</span></div>
+      <div class="flags">${it.checks.map(c => `<div class="flag ${c.level}">${esc(c.msg)}</div>`).join('')}</div>
+      <div class="tot">
+        <div><span>Labor: ${it.labor.manDays} man-days x ${usd(it.labor.rate)}</span><b>${usd(t.labor)}</b></div>
+        <div><span>PGT doors and windows</span><b>${usd(t.doors)}</b></div>
+        <div><span>Sealant (${t.perimeterFt.toFixed(1)} ft)</span><b>${usd(t.sealant)}</b></div>
+        <div><span>Screws</span><b>${usd(t.screws)}</b></div>
+        ${t.extras ? `<div><span>Other materials</span><b>${usd(t.extras)}</b></div>` : ''}
+        <div><span>Sales tax ${(t.taxRate * 100).toFixed(1)}% on materials</span><b>${usd(t.tax)}</b></div>
+        ${t.freight ? `<div><span>Freight</span><b>${usd(t.freight)}</b></div>` : ''}
+        <div class="sum"><span>Cost</span><b>${usd(t.cost)}</b></div>
+        <div><span>Sell (x${t.markup})</span><b>${usd(t.sellExact)}</b></div>
+        <div><span>Profit</span><b>${usd(t.profit)}</b></div>
+        <div><span>Profit per man-day</span><b>${usd(t.profitPerManDay)}</b></div>
+      </div>
+      <p class="note">${esc(it.proposal.scope)}${it.proposal.scope_2 ? '<br>' + esc(it.proposal.scope_2) : ''}<br>${esc(it.proposal.lead || '')}</p></div>`;
+  }).join('');
+  const it = priced.items[S.active] || priced.items[0];
+  $('barLabel').textContent = it ? it.proposal.priceLine.label.replace(/:$/, '') : 'Price';
+  $('barPrice').textContent = it && priced.ok ? usd0(it.totals.sellRounded) : (priced.ok ? '–' : 'Check red items');
+  PKEYS.forEach(k => { const el = $('p_' + k); if (el && priced.items[0] && k !== 'price_label') el.placeholder = priced.items[0].proposal[k] || ''; });
+  if (priced.items[0]) $('p_price_label').placeholder = priced.items[0].proposal.priceLine.label.replace(/(, OPTION .*)?:$/, '');
+  $('l_asOf').placeholder = shortDate(S.date);
+  $('saveBtn').disabled = !priced.ok;
+}
+
+// ---------- backend: the Apps Script through the app link (public build) or google.script.run
+let mcp = null, lastPdf = null;
+const backend = (() => {
+  if (!window.AGM_PUBLIC) return null;
+  const P = new URLSearchParams(location.search); let k = P.get('k') || '', a = P.get('a') || '';
+  try { if (k && a) localStorage.setItem('agm-quote-link', JSON.stringify({ k, a })); else { const s = JSON.parse(localStorage.getItem('agm-quote-link') || 'null'); if (s) { k = s.k; a = s.a; } } } catch (e) { /* private mode */ }
+  if (!k || !(a || window.AGM_DEPLOYMENT)) return { missing: true };
+  const dep = window.AGM_DEPLOYMENT || a, url = 'https://script.google.com/macros/s/' + encodeURIComponent(dep) + '/exec';
+  return { callTool: async (server, tool, input) => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), tool === 'pgt_save' ? 240000 : 60000);
+    let r, j;
+    try { r = await fetch(url, { method: 'POST', body: JSON.stringify({ a: tool, k, input }), redirect: 'follow', signal: ctl.signal }); }
+    catch (e) { clearTimeout(t); throw { code: 'server_unavailable', message: e && e.name === 'AbortError' ? 'Google took too long' : 'no signal, or Google blocked the call' }; }
+    clearTimeout(t);
+    const txt = await r.text().catch(() => '');
+    try { j = JSON.parse(txt); } catch (e) { throw { code: 'tool_error', message: 'Google answered ' + r.status + ' without data' }; }
+    if (!j.ok) throw { code: j.error === 'not allowed' ? 'not_allowed' : 'tool_error', message: j.error || 'Google said no' };
+    return { payload: j.result };
+  } };
+})();
+const gas = window.google && google.script && google.script.run ? { callTool: (server, tool, input) => new Promise((ok, bad) => google.script.run
+  .withSuccessHandler(p => ok({ payload: p })).withFailureHandler(e => bad({ code: 'tool_error', message: (e && e.message) || String(e) })).api(tool, input)) } : null;
+
+async function doSave(payload) {
+  const r = await mcp.callTool('Apps Script', 'pgt_save', payload);
+  return r.payload;
+}
+function showSaved(res) {
+  lastPdf = res.pdf && res.pdf.content ? res.pdf : null;
+  const bad = (res.checks || []).filter(c => !c.ok);
+  const a = (o, t) => o && o.viewUrl && o.viewUrl.startsWith('https://') ? `<a href="${esc(o.viewUrl)}" target="_blank" rel="noopener">${t}</a>` : '';
+  note(`Saved. <span class="links">${a(res.folder, 'Folder')}${a(res.sheet, 'Estimate Sheet')}${a(res.doc, 'Proposal Doc')}${a(res.pdf, 'PDF')}</span>` +
+    (bad.length ? `<br><b>The Sheet does not match the app on ${bad.map(c => esc(c.tab) + ' (Sheet ' + usd(c.sheetSell) + ', app ' + usd(c.appSell) + ')').join(', ')}. Check it before sending.</b>` : '<br>The Sheet matches the app on every option.'), bad.length > 0);
+  S.saved = { folder: res.folder && res.folder.viewUrl, at: new Date().toLocaleString('en-US') }; save();
+  $('draftBtn').disabled = !lastPdf;
+}
+$('saveBtn').addEventListener('click', async () => {
+  if (!mcp) { note(backend && backend.missing ? 'This page is missing the app key. Open the link from your "AGM Quote app link" email once, then use this page.' : 'Saving PGT jobs needs the AGM Quote app (the link from your email).', true); return; }
+  if (!priced || !priced.ok) { note('Fix the red items first.', true); return; }
+  if (!S.quoteNumber) { note('Enter the quote number first.', true); return; }
+  let payload;
+  try { payload = pgtSavePayload(toJob(), priced, rates, { rateNote, pdf: true }); } catch (e) { note(esc(e.message || e), true); return; }
+  const btn = $('saveBtn'); btn.disabled = true; btn.textContent = 'Saving…'; note('Making the Sheet, Doc and PDF in Drive. This takes about half a minute.');
+  try { showSaved(await doSave(payload)); }
+  catch (e) {
+    if (e && e.code === 'server_unavailable') {
+      try { const box = JSON.parse(localStorage.getItem(OUTBOX) || '[]'); payload.pdf = false; box.push(payload); localStorage.setItem(OUTBOX, JSON.stringify(box)); } catch (x) { /* full */ }
+      note('No signal: the save is kept on this tablet and goes to Drive when the page is opened with signal (' + esc(e.message) + ').', true);
+    } else note('Not saved: ' + esc((e && e.message) || e), true);
+  } finally { btn.disabled = false; btn.textContent = 'Save to Drive'; }
+});
+async function flushOutbox() {
+  let box; try { box = JSON.parse(localStorage.getItem(OUTBOX) || '[]'); } catch (e) { box = []; }
+  if (!box.length) return;
+  const left = [];
+  for (const p of box) { try { await doSave(p); } catch (e) { left.push(p); } }
+  try { localStorage.setItem(OUTBOX, JSON.stringify(left)); } catch (e) { /* ok */ }
+  note(left.length ? left.length + ' saved quote(s) still waiting for signal.' : 'Quotes kept offline are now saved to Drive.', left.length > 0);
+}
+$('draftBtn').addEventListener('click', async () => {
+  if (!mcp || !lastPdf || !priced) return;
+  const job = toJob(), btn = $('draftBtn'); btn.disabled = true;
+  const lines = priced.items.map(it => it.proposal.priceLine.label + ' ' + usd(it.proposal.priceLine.price)).join('\n');
+  try {
+    await mcp.callTool('Gmail', 'create_draft', { to: job.customer.email ? [job.customer.email] : [], subject: 'PGT quote' + (job.jobName ? ' – ' + job.jobName : '') + (job.quoteNumber ? ' (#' + job.quoteNumber + ')' : ''),
+      body: 'Attached is our proposal' + (job.jobName ? ' for ' + job.jobName : '') + '.\n\n' + lines + '\n\nThank you,\nAGM Glass (Active Glass & Mirror)',
+      attachments: [{ content: lastPdf.content, filename: lastPdf.name || 'Proposal.pdf', mimeType: 'application/pdf' }] });
+    note('Gmail draft saved with the PDF. Open Gmail to check and send it.');
+  } catch (e) { note('No draft: ' + esc((e && e.message) || e), true); }
+  finally { btn.disabled = false; }
+});
+
+function boot() {
+  bindJobValues(); renderOpenings(); renderOption(); render(); note('');
+  $('draftBtn').disabled = true;
+}
+function bindJobValues() {
+  const set = (id, v) => { const el = $(id); if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v; };
+  ['quoteNumber', 'date', 'customerType', 'jobName', 'address', 'pgtQuote'].forEach(k => set('j_' + k, S[k]));
+  ['name', 'attn', 'phone', 'email'].forEach(k => set('c_' + k, S.customer[k]));
+  ['pgtDays', 'asOf'].forEach(k => set('l_' + k, S.leadTime[k]));
+  PKEYS.forEach(k => set('p_' + k, S.proposal[k]));
+  set('p_exact_sizes', S.proposal.exact_sizes);
+}
+bindJob(); boot();
+if (backend && backend.missing) note('This page is missing the app key. Open the link from your "AGM Quote app link" email once, then use this page.', true);
+else if (backend || gas) { mcp = backend || gas; loadLiveRates().then(flushOutbox); }
+window.addEventListener('online', () => { if (mcp) flushOutbox(); });
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 // AGM Quote - keeps the app on the phone so it opens with no signal.
-const CACHE = 'agm-quote-202612170325';
-const SHELL = ['./', 'index.html', 'manifest.json', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'agm-quote-202612171228';
+const SHELL = ['./', 'index.html', 'pgt.html', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -13,7 +13,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(caches.open(CACHE).then(async c => {
-    const key = req.mode === 'navigate' ? 'index.html' : req;
+    const key = req.mode === 'navigate' ? (/\/pgt\.html$/.test(new URL(req.url).pathname) ? 'pgt.html' : 'index.html') : req;
     const hit = await c.match(key, { ignoreSearch: true });
     const fresh = fetch(req, { cache: 'no-cache' }).then(r => { if (r && r.ok) c.put(key, r.clone()); return r; });
     if (!hit) return fresh;

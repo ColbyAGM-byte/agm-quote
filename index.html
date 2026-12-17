@@ -111,7 +111,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 
 <header class="top">
   <div><h1>AGM Shower Quote</h1><small id="ratesLine"></small></div>
-  <div class="hrow"><label class="tgl"><input type="checkbox" id="custView"> Customer view</label><details class="rmenu" id="ratesMenu"><summary class="hbtn">Rates ▾</summary><div class="rpanel">
+  <div class="hrow"><a class="hbtn" href="pgt.html">PGT</a><label class="tgl"><input type="checkbox" id="custView"> Customer view</label><details class="rmenu" id="ratesMenu"><summary class="hbtn">Rates ▾</summary><div class="rpanel">
     <p class="note" id="rmSource"></p>
     <div class="row" style="gap:8px;margin:6px 0 10px"><input id="rmFind" type="search" placeholder="Find a rate (e.g. hinge, 1/2, labor)" autocomplete="off" style="flex:1"><button class="btn sm" type="button" id="rmReload">Reload from Sheets</button></div>
     <div id="rmList"></div></div></details><button class="hbtn" id="undoBtn" type="button" disabled>Undo</button><button class="hbtn" id="newJob" type="button">New job</button></div>
@@ -2351,6 +2351,7 @@ if (typeof module !== 'undefined') module.exports = { proposalShower: proposalSh
 var AGM_SHEETS = {
   showers: '1GJej2pcAlyXwZe8VGznQYXGooM-NmES2R-euL6-uMF4',
   common: '1U4hptAc2VXME3xpsPF8TlnORrfl0BFxddomlSoxI0dM',
+  pgt: '1i0S-tCPwfXnnI71xoYPv3clWOd5DHXreiRz6baifFYI',   // AGM Rates – PGT (read by the PGT page only)
   log: '171cWskyujwA0Zf8v9k7MAulko5V2-LvZ7G5Rpsjm1eE',
   logRange: 'Quotes!A1',
   reads: {
