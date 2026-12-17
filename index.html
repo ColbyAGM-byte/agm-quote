@@ -627,7 +627,10 @@ var BASCO_MODELS = {
   '1400': { kind: 'hinged', kit: 'KDINF00', hinge: 'KDINF01S', layout: 'D', maxW: 36 },
   '1413': { kind: 'hinged', kit: 'KDINF35', hinge: 'KDINF01', layout: 'DP', maxW: 60 },
   '1413NP': { kind: 'hinged', kit: 'KDINF36', hinge: 'KDINF01', layout: 'DP', noPost: true, maxW: 60 },
-  '1412': { kind: 'hinged', kit: 'KDINF25', hinge: 'KDINF01', layout: 'PDP', maxW: 60 }
+  '1412': { kind: 'hinged', kit: 'KDINF25', hinge: 'KDINF01', layout: 'PDP', maxW: 60 },
+  // door + inline panel + 90 deg return (60 x 60). NP = glass-to-glass corner, no post; brushed gold is KDINF50 only
+  '1415': { kind: 'hinged', kit: 'KDINF50', hinge: 'KDINF01', layout: 'DPR', ret: true, maxW: 60 },
+  '1415NP': { kind: 'hinged', kit: 'KDINF51', hinge: 'KDINF01', layout: 'DPR', ret: true, noPost: true, maxW: 60, noFinish: ['BG'] }
 };
 
 /** App finish -> Basco finish code (kit adders: SV none, BN/OR 'bn', the rest 'other'; handle/towel bar columns). */
@@ -648,19 +651,27 @@ function bascoEstimate(job, rates) {
   var model = String(B.model || '').trim().toUpperCase();
   var M = BASCO_MODELS[model];
   if (!M) { out.reasons.push(model ? 'Basco ' + model + ' isn\'t priced from the list yet' : 'No Basco model entered'); return out; }
-  if ((+B.notched || 0) > 0) out.reasons.push('notched panels are priced in myStro');
-  if (M.kind === 'hinged' && (+B.panels || 0) !== (M.layout === 'PDP' ? 2 : M.layout === 'DP' ? 1 : 0)) out.reasons.push('the panel count doesn\'t match a ' + model);
+  // one notched inline panel (a buttress at the panel's wall end) on a door + panel unit; the opening width is the
+  // threshold at the floor, the panel is cut from the full top width (threshold + buttress)
+  var notched = Math.max(0, Math.round(+B.notched || 0));
+  var buttW = parseInches(B.buttressWidth);
+  if (notched > 1 || (notched && M.layout !== 'DP' && M.layout !== 'DPR')) out.reasons.push('only one notched inline panel, on a door + panel unit, is priced from the list');
+  else if (notched && !(buttW > 0)) out.reasons.push('enter the buttress width for the notched panel');
+  var inline = { PDP: 2, DP: 1, DPR: 1, D: 0 }[M.layout] || 0;
+  if (M.kind === 'hinged' && (+B.panels || 0) !== inline + (M.ret ? 1 : 0)) out.reasons.push('the panel count doesn\'t match a ' + model);
   if (M.kind === 'bypass' && (+B.panels || 0) !== (M.ret ? 1 : 0)) out.reasons.push('the return panel count doesn\'t match a ' + model);
   var fin = bascoFinish(job.finish);
   if (!fin) out.reasons.push(job.finish ? 'Basco has no ' + job.finish + ' finish' : 'no finish picked');
+  else if ((M.noFinish || []).indexOf(fin) >= 0) out.reasons.push('a ' + model + ' doesn\'t come in ' + job.finish);
   var gType = (job.glass && job.glass.type) || 'clear';
   if (!rates.has('basco.glass.' + gType)) out.reasons.push('no Basco price for ' + gType + ' glass');
   if ((B.glass || '1/4') !== '1/4') out.reasons.push('these Basco models are 1/4" glass');
   var W = parseInches(job.opening && job.opening.width), H = parseInches(job.opening && job.opening.height);
   if (!(W > 0 && H > 0)) out.reasons.push('enter the opening width and height');
-  else if (W > M.maxW) out.reasons.push('a ' + model + ' fits openings up to ' + M.maxW + '"');
+  else if (W + (notched ? buttW || 0 : 0) > M.maxW) out.reasons.push('a ' + model + ' fits openings up to ' + M.maxW + '"');
   var retW = parseInches(B.returnWidth);
   if (M.ret && !(retW > 0)) out.reasons.push('enter the return width');
+  else if (M.ret && M.kind === 'hinged' && retW > M.maxW) out.reasons.push('a ' + model + ' fits returns up to ' + M.maxW + '"');
   if (out.reasons.length) return out;
 
   var up = function (x) { return Math.ceil(x * 100 - 1e-6) / 100; };
@@ -717,11 +728,20 @@ function bascoEstimate(job, rates) {
     if (M.layout === 'D') door = Math.ceil(W - 1e-9) - R('basco.swing.door_w_less');
     else if (!(door > 0)) { door = R('basco.door_width_default'); out.notes.push('No door width entered: used ' + door + '"'); }
     glass('Door', door - R('basco.door.w_less'), doorH, full, R('basco.door.holes'));
-    var nP = M.layout === 'PDP' ? 2 : M.layout === 'DP' ? 1 : 0;
-    for (var i = 0; i < nP; i++) {
-      glass('Panel', (W - door) / nP - R('basco.panel.w_less'), H - R('basco.panel.h_less'),
-        M.noPost ? function (w, h) { return h; } : none, 0);
+    // No post: each free vertical edge is polished (1413NP: the door side; 1415NP front panel: door side + corner;
+    // 1415NP return: the corner). Next to a post, seamed only. The 1415NP front panel runs into the corner.
+    var edges = function (n) { return n ? function (w, h) { return n * h; } : none; };
+    var panelLess = M.noPost && M.ret ? R('basco.corner_np.panel_w_less') : R('basco.panel.w_less');
+    var span = W + (notched ? buttW : 0);
+    for (var i = 0; i < inline; i++) {
+      glass(notched ? 'Notched panel' : 'Panel', (span - door) / inline - panelLess, H - R('basco.panel.h_less'),
+        edges(M.noPost ? (M.ret ? 2 : 1) : 0), 0);
     }
+    if (notched) {
+      line('Corner notch', R('basco.notch.corner'));
+      line('Notch fab', up(R('basco.notch.fab') * R('basco.factor.kit')));
+    }
+    if (M.ret) glass('Return panel', retW - R('basco.return.w_less'), H - R('basco.panel.h_less'), edges(M.noPost ? 1 : 0), 0);
     line('Door glazing', R('basco.door_glazing'));
     hw(B.handle === 'CELPD-008' ? 'CELPD-008' : 'CELPD-006', 1);
   }
@@ -2556,7 +2576,8 @@ function toEngine(s) {
     o.basco = { kind: s.bascoKind === 'hinged' ? 'hinged' : 'bypass', model: String(s.bascoModel || '').trim(), panels: +s.bascoPanels || 0, notched: +s.bascoNotched || 0,
       hingeSide: s.bascoHinge === 'right' ? 'right' : 'left', on: s.bascoOn || 'shower', glass: s.bascoGlass || '1/4', packagePrice: +String(s.bascoPkg || '').replace(/[$,\s]/g, '') || 0,
       quoteRef: String(s.bascoRef || '').trim(), hardware: String(s.bascoHw || '').trim(), blocks: bascoBlocks(s.bascoBlocks),
-      doorWidth: blankish(s.bascoDoor) ? undefined : dimN(s.bascoDoor), returnWidth: blankish(s.bascoReturn) ? undefined : dimN(s.bascoReturn), oosCuts: +s.bascoOos || 0 };
+      doorWidth: blankish(s.bascoDoor) ? undefined : dimN(s.bascoDoor), returnWidth: blankish(s.bascoReturn) ? undefined : dimN(s.bascoReturn),
+      buttressWidth: blankish(s.bascoButtress) ? undefined : dimN(s.bascoButtress), oosCuts: +s.bascoOos || 0 };
   }
   return o;
 }
@@ -2660,7 +2681,9 @@ function bascoCard(s) {
       ${sel('bascoPanels', hinged ? 'Fixed panels (incl. returns)' : 'Return / step panels', nums(4))}
       ${hinged ? sel('bascoNotched', 'Notched panels', nums(n)) + sel('bascoHinge', 'Door hinged on', [['left', 'left'], ['right', 'right']]) : sel('bascoOn', 'Over the', [['shower', 'shower'], ['tub', 'tub']])}
       ${sel('bascoGlass', 'Glass', [['1/4', '1/4"'], ['3/8', '3/8"']])}
-      ${hinged ? field('bascoDoor', 'Door width (1413, 1412)', 'placeholder="24"') : n ? field('bascoReturn', 'Return width (4501)', 'placeholder="30"') : ''}
+      ${hinged ? field('bascoDoor', 'Door width (1413, 1412, 1415)', 'placeholder="24"') : n ? field('bascoReturn', 'Return width (4501)', 'placeholder="30"') : ''}
+      ${hinged && n >= 2 ? field('bascoReturn', 'Return width (1415, 1415NP)', 'placeholder="36"') : ''}
+      ${hinged && +s.bascoNotched > 0 ? field('bascoButtress', 'Buttress width (opening = threshold at the floor)', 'placeholder="6"') : ''}
       ${sel('bascoOos', 'Out-of-square cuts', nums(4))}
       ${field('bascoPkg', 'myStro "Build Your Door" total $ (blank = Basco price list)', 'inputmode="decimal" placeholder="556.16"')}
       ${field('bascoRef', 'myStro quote #', 'placeholder="SQJOQ001507-1"')}
@@ -2944,7 +2967,7 @@ document.addEventListener('input', e => {
     if (lk) { const d = readDim(t.value); if (d && d.lean && s[lk] !== d.lean) { s[lk] = d.lean; const sel = $('s_' + lk); if (sel) sel.value = d.lean; } }
     if (t.dataset.s === 'label' || t.dataset.s === 'option') renderTabs();
     if (t.dataset.s === 'slider') { if (s.slider === 'saloon') { s.slider = ''; makeSaloon(s); } save(); renderShower(); }
-    if (t.dataset.s === 'bascoKind' || t.dataset.s === 'bascoPanels') { save(); renderShower(); }
+    if (t.dataset.s === 'bascoKind' || t.dataset.s === 'bascoPanels' || t.dataset.s === 'bascoNotched') { save(); renderShower(); }
     checkDims();
   } else return;
   save(); render();
