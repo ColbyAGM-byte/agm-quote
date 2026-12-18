@@ -655,8 +655,8 @@ var BASCO_MODELS = {
   '3505': { kind: 'framed_bypass', name: 'Classic 3505', kit: 'KD3505', t: '3/16', maxW: 60, noFinish: ['WI', 'BB', 'BG', 'SN'] },
   '7150': { kind: 'framed_bypass', name: 'Deluxe 7150', kit: 'KD7150', t: '3/16', deluxe: true, maxW: 60, noFinish: ['BB', 'BG'] },
   '4503': { kind: 'bypass_inline', name: 'Infinity 4503', kit: 'KD4503', maxW: 84, noFinish: ['BG'] },
-  // 1433 bifold: only the 72-1/8" KDINF33 has been seen (myStro; not in the KD list); myStro also offers brushed nickel
-  '1433': { kind: 'bifold', name: 'Infinity 1433', kit: 'KDINF33', hinge: 'KDINF01', minW: 28.0625, maxW: 36, maxH: 72.125, finishes: ['SV'], finishNote: 'myStro also offers brushed nickel; its KDINF33 adder isn\'t known' },
+  // 1433 bifold: KDINF33 isn't in the KD list; myStro priced 68-5/8, 72-1/8 and 76-1/8 (its tallest), chrome and brushed nickel
+  '1433': { kind: 'bifold', name: 'Infinity 1433', kit: 'KDINF33', hinge: 'KDINF01', minW: 28.0625, maxW: 36, maxH: 76.125, finishes: ['SV', 'BN'] },
   '100': { kind: 'hinged', name: 'Deluxe 100', kit: 'KDDLX00', hinge: 'KDDLX01S', layout: 'D', t: '3/16', deluxe: true, maxW: 36, noFinish: ['BB', 'BG'] },
   '135': { kind: 'hinged', name: 'Deluxe 135', kit: 'KDDLX35', hinge: 'KDDLX01', layout: 'DP', t: '3/16', deluxe: true, maxW: 60, noFinish: ['BB', 'BG'] },
   // 18CS: one actual size (36 x 84); any other size is an XKD
@@ -801,7 +801,7 @@ function bascoEstimate(job, rates) {
   var fin = bascoFinish(job.finish);
   if (!fin) out.reasons.push(job.finish ? 'Basco has no ' + job.finish + ' finish' : 'no finish picked');
   else if ((M.noFinish || []).indexOf(fin) >= 0) out.reasons.push('a ' + model + ' doesn\'t come in ' + job.finish);
-  else if (M.finishes && M.finishes.indexOf(fin) < 0) out.reasons.push('only chrome is priced from the list for a ' + model + (M.finishNote ? ' (' + M.finishNote + ')' : ''));
+  else if (M.finishes && M.finishes.indexOf(fin) < 0) out.reasons.push('a ' + model + ' comes in ' + M.finishes.map(function (f) { return { SV: 'chrome', BN: 'brushed nickel' }[f] || f; }).join(' or ') + ' only');
   var gType = (job.glass && job.glass.type) || 'clear';
   var g38 = { '3/8': '38', '3/16': '316' }[M.t] || '';
   if (!rates.has('basco.glass' + g38 + '.' + gType)) out.reasons.push('no Basco price for ' + (g38 ? M.t + '" ' : '') + gType + ' glass');
@@ -914,12 +914,13 @@ function bascoEstimate(job, rates) {
     glass('Sliding door', (W - fp) / 2, ih, full, R('basco.bypass.holes'));
     glass('Sliding door', (W - fp) / 2, ih, full, R('basco.bypass.holes'));
     glass('Fixed panel', fp, ih, none, 0);
-    var bs3 = bascoBarSize(W - fp, rates);
+    // bars by the sliding portion, but myStro puts 12" bars on a 42" portion (run 8 test 65; 48 takes 18": test 54)
+    var bs3 = W - fp <= R('basco.4503.bar_w012') ? '012' : bascoBarSize(W - fp, rates);
     if (main3) hw('CELTS-' + bs3, 2);
     out.hardware = '(2) ' + +bs3 + '\u201d towel bars';
   } else if (M.kind === 'bifold') {
-    // Infinity 1433 bifold: one 1/4" piece, the width range (1" steps) less 4 by the unit height less 2-1/8, polished
-    // all round, one hole (myStro run 7 test 55). KDINF33 + the KDINF01 hinge kit; the knob comes in the kit.
+    // Infinity 1433 bifold: one 1/4" piece, the width range (1" steps) less 4 by the unit height less 2-5/8, polished
+    // all round, one hole (myStro runs 7, 8: tests 55, 59-61). KDINF33 + the KDINF01 hinge kit; the knob comes in the kit.
     kit(M.kit, false);
     kit(M.hinge, false);
     glass('Bifold door', Math.ceil(W - 1e-9) - R('basco.bifold.w_less'), H - R('basco.bifold.h_less'), full, R('basco.bifold.holes'));
