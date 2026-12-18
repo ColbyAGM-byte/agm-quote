@@ -2463,7 +2463,10 @@ function proposalShower(input, line, job, single) {
     // SC4502-style knobs are "single-sided knob"
     var B = input.basco, model = String(B.model || '').trim();
     var n = Math.max(0, Math.round(+B.panels || 0)), nn = Math.max(0, Math.min(n, Math.round(+B.notched || 0)));
-    var unit = 'semi-frameless Basco ' + (model ? model + ' series ' : '');
+    // a Rotolo goes out by its series name: "Basco Rotolo Lux RTXH-905 rolling bypass" (Colby 12/17/26)
+    var series = typeof bascoSeries === 'function' && model ? bascoSeries(model) : null;
+    var rotolo = B.kind !== 'hinged' && series && /^Rotolo/.test(series.name);
+    var unit = 'semi-frameless Basco ' + (rotolo ? series.name + ' rolling ' : model ? model + ' series ' : '');
     var on = B.on === 'tub' ? ' on the tub' : '';
     var Hs = H ? propIn(parseInches(H)) : '___';
     out.type = 'semi-frameless';
@@ -2478,7 +2481,9 @@ function proposalShower(input, line, job, single) {
       out.scope = 'Furnish & install (1) ' + unit + 'bypass (sliding) shower door' + (n ? ' with ' + (n > 1 ? '(' + n + ') return panels' : 'return panel') : '') + on +
         ' per the attached brochure. Height to be ' + Hs + '.';
     }
-    var hwB = String(B.hardware || '').trim() || (B.kind === 'hinged' ? 'hinges, handle' : '(2) 24” towel bars');
+    // hardware: what Colby typed, else (sliders) what the price list priced (a Rotolo: knob & one towel bar), else a generic line
+    var priced = B.kind !== 'hinged' && line.result && line.result.basco && line.result.basco.hardware;
+    var hwB = String(B.hardware || '').trim() || String(priced || '').trim() || (B.kind === 'hinged' ? 'hinges, handle' : '(2) 24” towel bars');
     hwB = hwB.replace(/thru-glass knob/ig, 'single-sided knob');
     out.hardware = /sweeps/i.test(hwB) ? hwB : hwB.replace(/[,.\s]+$/, '') + ', all sweeps & seals included';
   } else if (slider) {
@@ -3636,9 +3641,14 @@ function paintPreview(doc) {
     x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = x.strokeStyle = '#000'; x.textBaseline = 'alphabetic';
     for (const d of pg._cmds) {
       if (d.k === 'text') {
+        // Phones without Times draw a wider serif (Android: Noto Serif), so runs overlapped. Fit each run to the width
+        // the PDF gives it (Times metrics + word spacing): the preview lines up whatever font the phone has.
         x.font = FACE[d.font] + d.size + 'px "Times New Roman", Times, "Liberation Serif", serif';
-        if ('wordSpacing' in x) x.wordSpacing = (d.ws || 0) + 'px';
-        x.fillText(d.s, d.x, 792 - d.y);
+        if ('wordSpacing' in x) x.wordSpacing = '0px';
+        const want = pdfWidth(d.s, d.font, d.size) + (d.ws || 0) * (d.s.split(' ').length - 1), got = x.measureText(d.s).width;
+        x.save(); x.translate(d.x, 792 - d.y);
+        if (got > 0 && want > 0) x.scale(want / got, 1);
+        x.fillText(d.s, 0, 0); x.restore();
       } else if (d.k === 'line') { x.lineWidth = d.width; x.beginPath(); x.moveTo(d.x1, 792 - d.y1); x.lineTo(d.x2, 792 - d.y2); x.stroke(); }
       else if (d.k === 'rect') {
         if (d.opts.fill) { x.fillStyle = 'rgb(' + d.opts.fill.map(v => Math.round(v * 255)).join(',') + ')'; x.fillRect(d.x, 792 - d.y - d.h, d.w, d.h); x.fillStyle = '#000'; }
