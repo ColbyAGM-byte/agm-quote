@@ -2397,6 +2397,32 @@ var PROPOSAL_FINISH = { CH: 'polished chrome', BN: 'brushed nickel', MBL: 'matte
   ORB: 'oil rubbed bronze', PN: 'polished nickel', BS: 'brushed stainless', BG: 'brushed gold' };
 var PROPOSAL_HINGE = { CLNF1: 'wall mount hinges', CLN02: 'offset wall mount hinges', PASF1: 'heavy-duty wall mount hinges', PAT01: 'pivot hinges' };
 var PROPOSAL_HANDLE = { PHR8X8: 'back-to-back 8” c-pull handle' };
+// Basco sell sheets in Drive (Brochures > BASCO, one folder per series), attached to the proposal email.
+// Models with no sell sheet there (1414, 1415, 1422, 1022, Fusion, Deluxe, 3505, 7150, RTGA) get none: attach by hand.
+var BASCO_BROCHURES = [
+  { id: '1_oxaxhSRrn2L3qmR0Lr54qLIyWKIcAon', title: 'Basco Rotolo RTLH-905 & 5500 brochure.pdf', models: ['5500', 'RTLH'] },
+  { id: '1OkHKFFGyjzcfctgNjlhuYAh4ksMhNqwU', title: 'Basco Rotolo Lux RTXH-905 & 5550 brochure.pdf', models: ['5550', '5450', 'RTXH', 'RZXH'] },
+  { id: '1MT_kq0G682De_fhHwGwv5w6mPM1pIo2T', title: 'Basco Rotolo Slim & Rotolo Lux Slim brochure.pdf', models: ['5600', 'RTLS', '5650', 'RTXS'] },
+  { id: '1VgiY403tcJMETrxueNs0Y-NR84poFCLT', title: 'Basco Infinity 4500 bypass brochure.pdf', models: ['4500', '4501', '4503'] },
+  { id: '1f_GJsfI5jG1rjRaITGf69_80QLrFn4Uv', title: 'Basco Celesta bypass brochure.pdf', models: ['CELA', 'CELH', 'CEL5'] },
+  { id: '1adri2L9ovTwiCj9BUn7HfD6jZDNfuYMd', title: 'Basco Infinity 1400 brochure.pdf', models: ['1400'] },
+  { id: '10rVAx97oXnWCRGrOlhFS3ODxeWwYtc5U', title: 'Basco Infinity 1413 & 1413NP brochure.pdf', models: ['1413', '1413NP'] },
+  { id: '1dfrVJ0axqFxpwVCYKp8GnHz5aph6ATQ0', title: 'Basco Infinity 1412 brochure.pdf', models: ['1412'] },
+  { id: '1Hr6RpldBk8hwpjRUsBP3QycSRZOZ1RbA', title: 'Basco Infinity 1416 neo-angle brochure.pdf', models: ['1416'] },
+  { id: '1lJ-u7gZOIoot0JoyD3qaWzb0F6ZgF-CR', title: 'Basco Infinity 1433 bifold brochure.pdf', models: ['1433'] },
+  { id: '17PU3K2BPhzl8g1hmUCJrpqlmtvSy4TYQ', title: 'Basco 18CS steam door brochure.pdf', models: ['18CS'] }
+];
+
+/** The Basco sell sheet for a model ({ id, title }), or null when Drive has none for it. */
+function bascoBrochure(model) {
+  var k = String(model || '').trim().toUpperCase();
+  if (!k) return null;
+  if (typeof bascoModelKey === 'function') k = bascoModelKey(k);
+  k = k.replace(/^ROTOLO\s*(LUX\s*)?(ZERO\s*THRESHOLD\s*)?(SLIM\s*)?/, '').replace(/^X?KD(?=\d|CEL)/, '').replace(/-905$/, '').replace(/-(48|52|56|60)$/, '').trim();
+  for (var i = 0; i < BASCO_BROCHURES.length; i++) if (BASCO_BROCHURES[i].models.indexOf(k) >= 0) return { id: BASCO_BROCHURES[i].id, title: BASCO_BROCHURES[i].title };
+  return null;
+}
+
 var PROPOSAL_SLIDER = {
   napa: { name: 'Napa series bypass (sliding)', bypass: true, hardware: 'header track & rollers, finger pull' },
   clearwater: { name: 'Clearwater series sliding' }, crescent: { name: 'Crescent series sliding' },
@@ -2574,17 +2600,28 @@ function proposalFromJob(app, inputs, priced, job, edits) {
     if (e) ['scope', 'glass', 'finish', 'hardware'].forEach(function (k) { if (e[k] !== undefined && e[k] !== null && e[k] !== '') s[k] = e[k]; });
     return s;
   });
+  // the Basco sell sheet for each Basco unit, once each; missing: models with none on file (attach by hand)
+  var brochures = [], noBrochure = [];
+  idx.forEach(function (i) {
+    var B = inputs[i] && inputs[i].basco, m = B && String(B.model || '').trim();
+    if (!B) return;
+    var br = bascoBrochure(m);
+    if (br && !brochures.some(function (x) { return x.id === br.id; })) brochures.push(br);
+    else if (!br && noBrochure.indexOf(m || 'Basco') < 0) noBrochure.push(m || 'Basco');
+  });
   return {
     quote: String(app.quoteNumber || '').trim(),
     date: app.date || undefined,
     customer: { name: app.name || '', address: app.custAddress || '', phone: app.phone || '', email: app.email || '' },
     job: { name: app.job || '', street: addr[0].trim(), city: addr.slice(1).join(',').trim() },
     showers: showers,
-    totals: !!app.totals
+    totals: !!app.totals,
+    brochures: brochures,
+    noBrochure: noBrochure
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { proposalShower: proposalShower, proposalFromJob: proposalFromJob, propAngle: propAngle };
+if (typeof module !== 'undefined') module.exports = { proposalShower: proposalShower, bascoBrochure: bascoBrochure, proposalFromJob: proposalFromJob, propAngle: propAngle };
 
 </script>
 <script>
@@ -3728,9 +3765,34 @@ async function viewPdf(e) {
 const offline = e => !navigator.onLine || (e && e.code === 'server_unavailable');
 function outbox() { try { return JSON.parse(localStorage.getItem(OUTBOX_KEY)) || []; } catch (e) { return []; } }
 function setOutbox(list) { try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(list)); } catch (e) { pmsg('This phone is out of room to hold it: try again with signal.', false); } }
+// The base64 bytes in a Drive download_file_content answer (the connector may put them in payload.content or in a resource blob).
+function b64In(r) {
+  const seen = new Set(), stack = [r];
+  while (stack.length) {
+    const o = stack.pop();
+    if (!o || typeof o !== 'object' || seen.has(o)) continue; seen.add(o);
+    for (const k of ['blob', 'data', 'content', 'base64Content']) {
+      const v = o[k];
+      if (typeof v === 'string' && v.length > 200 && /^[A-Za-z0-9+/=\s_-]+$/.test(v.slice(0, 400))) return v.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    }
+    for (const k in o) if (o[k] && typeof o[k] === 'object') stack.push(o[k]);
+  }
+  return null;
+}
 async function sendItem(it) {
   if (it.kind === 'file') return mcp.callTool(DRIVE, 'create_file', it.input);
-  return mcp.callTool(GMAIL, 'create_draft', it.input);
+  const extra = it.input.driveAttachments || [];
+  // The AGM Quote app's Apps Script fetches brochures from Drive itself; through claude.ai connectors the page fetches them
+  if (backend || gas || !extra.length) return mcp.callTool(GMAIL, 'create_draft', it.input);
+  const input = Object.assign({}, it.input, { attachments: (it.input.attachments || []).slice() }), missing = [];
+  delete input.driveAttachments;
+  for (const d of extra) {
+    let b64 = null;
+    try { b64 = b64In(await mcp.callTool(DRIVE, 'download_file_content', { fileId: d.id })); } catch (e) { /* attach by hand */ }
+    if (b64) input.attachments.push({ content: b64, filename: d.filename, mimeType: 'application/pdf' }); else missing.push(d);
+  }
+  const r = await mcp.callTool(GMAIL, 'create_draft', input);
+  return Object.assign({}, r, { payload: Object.assign({}, r.payload, { attached: input.attachments.length }) });
 }
 async function flushOutbox() {
   const list = outbox(); if (!list.length || !mcp || !navigator.onLine) return;
@@ -3775,19 +3837,28 @@ async function draftPdf(b) {
   const f = pdfOf(true); if (!f) return;
   const to = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(S.email || '') ? [S.email.trim()] : undefined;
   const who = String(S.name || '').trim();
+  // the Basco sell sheet(s) go with an unsigned proposal ("per the attached brochure"); a signed copy goes alone
+  const br = f.signed ? [] : (f.p.brochures || []), noBr = f.signed ? [] : (f.p.noBrochure || []);
+  const brTxt = br.length ? ' and the Basco brochure' + (br.length > 1 ? 's' : '') : '';
   const body = (who ? 'Hi ' + who + ',\n\n' : 'Hello,\n\n') +
     (f.signed ? 'Attached is the signed proposal for the shower glass' + (jobTitle() ? ' at ' + jobTitle() : '') + '. Thank you for choosing us.'
-      : 'Attached is our proposal for the shower glass' + (jobTitle() ? ' at ' + jobTitle() : '') + '. To accept, sign and return it, or reply to this email.') +
+      : 'Attached is our proposal for the shower glass' + (jobTitle() ? ' at ' + jobTitle() : '') + brTxt + '. To accept, sign and return the proposal, or reply to this email.') +
     '\n\nThank you,\nAGM Glass (Active Glass & Mirror)';
   const item = { kind: 'draft', input: { to, subject: 'Proposal' + (f.p.quote ? ' #' + f.p.quote : '') + (jobTitle() ? ' – ' + jobTitle() : ''), body, includeSignature: true,
     attachments: [{ content: f.b64, filename: propFileName(f.p, f.signed), mimeType: 'application/pdf' }] } };
+  if (br.length) item.input.driveAttachments = br.map(x => ({ id: x.id, filename: x.title }));
   b.disabled = true;
   try {
     if (offline()) throw { code: 'server_unavailable' };
     pmsg('Creating the Gmail draft…');
     const r = await sendItem(item);
-    const noAttach = backend && r.payload && r.payload.attached === undefined;
-    pmsg('Draft saved in Gmail' + (to ? ' to ' + to[0] : ' (no customer email: add the recipient)') + (noAttach ? '. The PDF did NOT attach: the Apps Script needs redeploying (see README).' : ' with the PDF attached. Review it there before sending.'), noAttach ? false : undefined);
+    const got = r.payload && r.payload.attached, noAttach = backend && got === undefined;
+    const brMiss = !noAttach && br.length && typeof got === 'number' && got < 1 + br.length;
+    const what = br.length && !brMiss ? ' with the PDF and the Basco brochure' + (br.length > 1 ? 's' : '') + ' attached' : ' with the PDF attached';
+    const tail = noAttach ? '. The PDF did NOT attach: the Apps Script needs redeploying (see README).'
+      : brMiss ? what + ', but the brochure did NOT attach' + (backend ? ' (the Apps Script needs redeploying)' : '') + ': add ' + br.map(x => x.title).join(', ') + ' from Drive (Brochures > BASCO) before sending.'
+      : what + (noBr.length ? '. No Basco brochure on file for ' + noBr.join(', ') + ': attach one by hand' : '') + '. Review it there before sending.';
+    pmsg('Draft saved in Gmail' + (to ? ' to ' + to[0] : ' (no customer email: add the recipient)') + tail, noAttach || brMiss ? false : undefined);
     const a = link(r.payload && r.payload.viewUrl, ' Open draft'); if (a) $('propMsg').append(a);
   } catch (e) {
     if (offline(e)) { setOutbox(outbox().concat([item])); pmsg('No signal: the draft is kept on this phone and goes to Gmail when signal is back (open the app).'); }
