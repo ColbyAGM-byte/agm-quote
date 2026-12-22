@@ -192,14 +192,14 @@ label.pt{margin-top:10px}
     <p class="note" id="qMsg" style="margin:4px 0 0">Job already on the schedule? Type the quote # and tap Look up: the rest fills in.</p>
     <div class="grid" style="margin-top:8px">
       <label class="f">Customer<input id="j_name" data-j="name" autocomplete="off"></label>
-      <label class="f">Job name (homeowner / project)<input id="j_job" data-j="job" autocomplete="off"></label>
+      <label class="f">Job name (contractor jobs: homeowner / project)<input id="j_job" data-j="job" autocomplete="off"></label>
       <label class="f">Job address (street, city)<input id="j_address" data-j="address" autocomplete="off"></label>
       <label class="f">Customer email<input id="j_email" data-j="email" type="email" inputmode="email" autocomplete="off"></label>
       <label class="f">Customer phone<input id="j_phone" data-j="phone" type="tel" inputmode="tel" autocomplete="off"></label>
       <label class="f">Customer address (if not the job)<input id="j_custAddress" data-j="custAddress" autocomplete="off"></label>
     </div>
     <h3>Customer type</h3>
-    <div class="seg" data-seg="customerType"><button type="button" data-v="contractor">Contractor</button><button type="button" data-v="homeowner">Homeowner</button></div>
+    <div class="seg" data-seg="customerType"><button type="button" data-v="contractor">Contractor</button><button type="button" data-v="homeowner">Homeowner</button><button type="button" data-v="home-contractor">Homeowner at contractor price</button></div>
     <div class="grid" style="margin-top:12px">
       <label class="f">Finish<select id="j_finish" data-j="finish"></select></label>
       <label class="f">Glass thickness<select id="j_thick" data-j="thick"><option value="3/8">3/8" (standard)</option><option value="1/2">1/2"</option></select></label>
@@ -1339,7 +1339,7 @@ function priceShower(job, rates, priceList, variance) {
   // A step panel's glass is the shower height less the knee wall: nothing left means the height typed was the glass height
   all.forEach(function (p, k) {
     if (p.type !== 'step' || inch(p.height) > 0 || !(H > 0) || !(inch(p.kneeWall) >= H)) return;
-    red(pieces[k].name + ': the knee wall (' + formatInches(inch(p.kneeWall)) + ') is as tall as the shower height (' + formatInches(H) + ') or taller. Height is the full height: knee wall plus glass.');
+    red(pieces[k].name + ': the ' + (p.on === 'tub' ? 'tub' : 'knee wall') + ' (' + formatInches(inch(p.kneeWall)) + ') is as tall as the shower height (' + formatInches(H) + ') or taller. Height is the full height: ' + (p.on === 'tub' ? 'tub' : 'knee wall') + ' plus glass.');
   });
   // Trulite's builder limits: 60" wide, 120" tall per piece
   pieces.forEach(function (p) {
@@ -2647,7 +2647,9 @@ function proposalShower(input, line, job, single) {
     var knee = alone && anchor.type === 'step' ? parseInches(anchor.kneeWall || 0) : 0;
     var gh = alone && anchor.type === 'step' ? parseInches(anchor.height || 0) || parseInches(H || 0) - knee : 0;
     var stepH = gh > 0 ? propIn(gh) : '';
-    if (stepH) height = knee > 0 ? 'sitting on a ' + propIn(knee) + ' high knee wall, glass height to be ' + stepH : 'glass height above the knee wall to be ' + stepH;
+    // it sits on a knee wall or a tub (Colby 12/22/26)
+    var under = anchor.on === 'tub' ? 'tub' : 'knee wall';
+    if (stepH) height = knee > 0 ? 'sitting on ' + (/^(8|11|18)/.test(propIn(knee)) ? 'an ' : 'a ') + propIn(knee) + ' high ' + under + ', glass height to be ' + stepH : under === 'tub' ? 'sitting on the tub, glass height to be ' + stepH : 'glass height above the knee wall to be ' + stepH;
     out.scope = 'Furnish & install (1) frameless shower ' + (stepH ? 'step ' : '') + 'panel' + (rest.length ? ' with ' + propList(rest) : '') +
       ' only (no door) per the attached drawing. Panel to be anchored on the ' + side + (side === 'left & right' ? ' sides' : ' side') + ' looking from outside the shower, ' +
       (gap && gap.width ? 'with a ' + propIn(gap.width) + ' door opening, ' : (gap ? 'with a ___ door opening, ' : 'panel to be ' + width(anchor) + ' wide, ')) + height + '.';
@@ -2905,11 +2907,19 @@ function migrate(s) {
 const example = () => null;
 let S;
 let photos = [];
-const jobTitle = () => [S.job, S.address].map(x => String(x || '').trim()).filter(Boolean).join(', ');
+// 'home-contractor' (Colby 12/22/26): a homeowner priced on the contractor markups, when they are getting several quotes
+const isHome = () => /^home/.test(S.customerType || '');
+const priceType = () => S.customerType === 'home-contractor' ? 'contractor' : S.customerType;
+// The job name is for contractor jobs only (Colby 12/22/26): a homeowner's job is just the address
+const jobName = () => isHome() ? '' : String(S.job || '').trim();
+// What the visit is, off a schedule title ("98153 - Deana Oddo - MEASURE"), is never a job name
+const noTask = v => String(v || '').split(/\s+-\s+/).filter(x => !/^\s*(re-?|field\s+|final\s+)?measure(ment)?s?\b/i.test(x)).join(' - ').trim();
+const jobTitle = () => [jobName(), S.address].map(x => String(x || '').trim()).filter(Boolean).join(', ');
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
 const blankJob = () => ({ name: '', job: '', address: '', email: '', folder: null, quoteNumber: '', customerType: '', finish: '', glass: 'clear', hinge: 'CLNF1', clamp: 'CBU4', active: 0, showers: [blank(1)] });
 if (!S || !S.showers || !S.showers.length || S.example) S = blankJob();
 S.showers.forEach(migrate);
+S.job = noTask(S.job);
 let customerView = false;
 // Undo: every saved change keeps the state before it (typing in one field within a second counts as one change).
 const hist = []; const keyOf = x => JSON.stringify(Object.assign({}, x, { active: 0 }));   // switching tabs isn't a change
@@ -2964,7 +2974,7 @@ function toEngine(s) {
       pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : dimN(p.width), hingeSide: p.hingeSide,
         notch: p.type === 'notch' ? { height: dimN(p.notchH), depth: dimN(p.notchD) } : undefined,
         notchOut: p.type === 'notch' && (lvl(p.notchTop, p.notchTopLow) || signed(p.notchFace, p.notchFaceDir)) ? { top: lvl(p.notchTop, p.notchTopLow), topLow: p.notchTopLow === 'right' ? 'right' : 'left', face: Math.abs(signed(p.notchFace, p.notchFaceDir)), faceDir: p.notchFaceDir === 'in' ? 'in' : 'out' } : undefined,
-        height: p.type === 'step' && stepByGlass(s) ? dimN(s.height) : p.type === 'step' && blankish(p.kneeWall) && !blankish(p.height) ? dimN(p.height) : undefined, kneeWall: p.type === 'step' ? dimN(kneeText(s, p)) : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: lvl(p.ool, p.oolLow), oolLow: p.oolLow === 'right' ? 'right' : 'left',
+        height: p.type === 'step' && stepByGlass(s) ? dimN(s.height) : p.type === 'step' && blankish(p.kneeWall) && !blankish(p.height) ? dimN(p.height) : undefined, kneeWall: p.type === 'step' ? dimN(kneeText(s, p)) : undefined, on: p.type === 'step' && p.on === 'tub' ? 'tub' : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: lvl(p.ool, p.oolLow), oolLow: p.oolLow === 'right' ? 'right' : 'left',
         channel: canChannel(p) && p.channel ? p.channel : undefined,
         junction: p.junction || 'square', cornerClamp: p.cornerClamp || 'sfc', corners: { clip: +p.clip || 0, radius: +p.radius || 0 } }))
     },
@@ -2985,7 +2995,7 @@ function toEngine(s) {
 function priceAll() {
   if (!R) return { error: backend && backend.missing ? 'No rates: this app is missing its key. Open the link from your "AGM Quote app link" email, then add it to your home screen again.' : 'Rates not loaded yet. Open the app once with signal.' };
   S.showers.forEach(kneeSync);
-  const job = { customer: { name: S.name, job: jobTitle() }, quoteNumber: S.quoteNumber, customerType: S.customerType, finish: S.finish,
+  const job = { customer: { name: S.name, job: jobTitle() }, quoteNumber: S.quoteNumber, customerType: priceType(), finish: S.finish,
     glass: { thickness: S.thick || '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp, handle: S.handle || undefined, showers: S.showers.map(toEngine) };
   let res;
   try { res = priceJob(job, R, PL, VT); } catch (e) { return { error: e.message }; }
@@ -2993,9 +3003,9 @@ function priceAll() {
     const bad = [];
     const chk = (v, what) => { if (!blankish(v) && !okDim(v)) bad.push(what + ' "' + v + '"'); };
     chk(s.width, 'opening width'); chk(s.height, 'height'); chk(s.leftLean, 'left wall lean'); chk(s.rightLean, 'right wall lean');
-    s.pieces.forEach((p, j) => { const n = (j + 1) + ' · ' + pieceName(p); chk(p.width, n + ' width'); chk(p.ool, n + ' curb'); chk(p.notchH, n + ' notch height'); chk(p.notchD, n + ' notch depth'); chk(p.height, n + ' height'); chk(p.kneeWall, n + ' knee wall'); chk(p.kneeDraw, n + ' knee wall'); chk(p.notchTop, n + ' knee wall top'); chk(p.notchFace, n + ' knee wall face'); });
+    s.pieces.forEach((p, j) => { const n = (j + 1) + ' · ' + pieceName(p); chk(p.width, n + ' width'); chk(p.ool, n + ' curb'); chk(p.notchH, n + ' notch height'); chk(p.notchD, n + ' notch depth'); chk(p.height, n + ' height'); chk(p.kneeWall, n + ' ' + sitsOn(p)); chk(p.kneeDraw, n + ' ' + sitsOn(p)); chk(p.notchTop, n + ' knee wall top'); chk(p.notchFace, n + ' knee wall face'); });
     if (res.showers[i] && res.showers[i].measured && lonePanel(s) && !wallsAt(s)) res.showers[i].result.checks.unshift({ level: 'red', msg: 'Pick where the panel meets a wall (Sizes): left, right or both. It sets the clamps.' });
-    if (res.showers[i] && res.showers[i].measured && !s.slider && !stepByGlass(s) && s.pieces.some(p => p.type === 'step' && !NICE(p.kneeWall) && !NICE(p.height))) res.showers[i].result.checks.unshift({ level: 'red', msg: 'Enter the knee wall height for the step panel (Sizes). Height is the full height: knee wall plus glass.' });
+    if (res.showers[i] && res.showers[i].measured && !s.slider && !stepByGlass(s) && s.pieces.some(p => p.type === 'step' && !NICE(p.kneeWall) && !NICE(p.height))) res.showers[i].result.checks.unshift({ level: 'red', msg: 'Enter the ' + sitsOnOf(s) + ' height for the step panel (Sizes). Height is the full height: ' + sitsOnOf(s) + ' plus glass.' });
     if (bad.length && res.showers[i]) res.showers[i].result.checks.unshift({ level: 'red', msg: "Can't read " + bad.join(', ') + '. Type a number like 57-13/16 or 1/4.' });
   });
   return res;
@@ -3010,7 +3020,12 @@ const lonePanel = s => panelOnly(s) && s.pieces.length === 1 && s.pieces[0].type
 // A step panel by itself: the height box is the glass height; the knee wall (kneeDraw) is optional and only goes on the
 // drawing and the proposal wording, never the price; 42" when left blank (Colby 12/22/26).
 const KNEE_BLANK = '42';
-const kneeText = (s, p) => NICE(p.kneeWall) || NICE(p.kneeDraw) || (stepByGlass(s) ? KNEE_BLANK : '');
+const kneeText = (s, p) => NICE(p.kneeWall) || NICE(p.kneeDraw) || (stepByGlass(s) && p.on !== 'tub' ? KNEE_BLANK : '');
+// what a step panel sits on: a knee wall, or a tub (Colby 12/22/26). Names only: sizes, clamps and price are the same.
+// A tub height left blank on a step panel by itself stays out of the proposal; there's no standard one like the 42" knee wall.
+const sitsOn = p => p.on === 'tub' ? 'tub' : 'knee wall';
+const SitsOn = p => p.on === 'tub' ? 'Tub' : 'Knee wall';
+const sitsOnOf = s => { const p = s.pieces.find(x => x.type === 'step'); return p ? sitsOn(p) : 'knee wall'; };
 const stepByGlass = s => lonePanel(s) && s.pieces[0].type === 'step';
 // Going to or from a step panel by itself, the height box changes meaning: move the sizes over so the glass stays the same.
 function kneeSync(s) {
@@ -3065,7 +3080,7 @@ const field = (k, label, extra = '') => `<label class="f">${label}<input id="s_$
 const dir = (k, open) => `<label class="f">${open ? 'Wall' : 'Top of wall'}<select id="s_${k}" data-s="${k}"><option value="plumb">plumb</option><option value="out">leans out</option><option value="in">leans in</option>${open ? '<option value="open">open (no wall)</option>' : ''}</select></label>`;
 // U-channel holds a panel, notch panel or step panel; under a step panel it sits on the knee wall
 const canChannel = p => p.type === 'panel' || p.type === 'notch' || p.type === 'step';
-const chanText = (c, p) => { const at = p.type === 'step' ? 'knee wall' : 'curb'; return c === 'full' ? `U-channel at wall, ${at} + ceiling` : c === 'curb' ? `U-channel at ${at}, clamps on wall` : `U-channel at wall + ${at}`; };
+const chanText = (c, p) => { const at = p.type === 'step' ? sitsOn(p) : 'curb'; return c === 'full' ? `U-channel at wall, ${at} + ceiling` : c === 'curb' ? `U-channel at ${at}, clamps on wall` : `U-channel at wall + ${at}`; };
 // a level / low-on select for a horizontal face (curb, knee wall top, ceiling)
 const lowSel = (id, attr, label) => `<label class="f">${label}<select id="${id}" ${attr}><option value="level">level</option><option value="left">low on the left</option><option value="right">low on the right</option></select></label>`;
 const pf = (i, k, label, extra = '') => `<label class="f">${label}<input id="p${i}_${k}" data-p="${i}.${k}" autocomplete="off" ${extra}></label>`;
@@ -3080,9 +3095,9 @@ function pieceSummary(p, auto) {
   if (p.type === 'door') bits.push('hinged ' + p.hingeSide);
   if (NICE(p.width)) bits.push(NICE(p.width) + '" wide'); else if (p.type !== 'door' && !+p.ret && p.type !== 'gap') bits.push('fills the rest');
   if (p.type === 'notch' && (p.notchH || p.notchD)) bits.push('notch ' + NICE(p.notchH) + ' × ' + NICE(p.notchD));
-  if (p.type === 'step' && kneeText(S.showers[S.active], p)) bits.push('on a ' + kneeText(S.showers[S.active], p) + '" knee wall');
+  if (p.type === 'step' && kneeText(S.showers[S.active], p)) bits.push('on a ' + kneeText(S.showers[S.active], p) + '" ' + sitsOn(p)); else if (p.type === 'step' && p.on === 'tub') bits.push('on a tub');
   if (p.type === 'step' && p.height) bits.push(NICE(p.height) + '" tall');
-  if (NICE(p.ool) && p.oolLow !== 'level') bits.push((p.type === 'step' ? 'knee wall ' : 'curb ') + NICE(p.ool) + ' low ' + (p.oolLow || 'left'));
+  if (NICE(p.ool) && p.oolLow !== 'level') bits.push((p.type === 'step' ? sitsOn(p) + ' ' : 'curb ') + NICE(p.ool) + ' low ' + (p.oolLow || 'left'));
   if (canChannel(p) && p.channel) bits.push(chanText(p.channel, p));
   if (p.type !== 'door' && p.type !== 'gap') { if (NICE(p.clamps)) bits.push(NICE(p.clamps) + ' clamps (set)'); else if (auto != null) bits.push(auto + ' clamps'); }
   return bits.join(' · ');
@@ -3108,7 +3123,8 @@ function pieceCard(p, i, n, auto) {
       ${isDoor ? `<label class="f">Hinges on<select id="p${i}_hingeSide" data-p="${i}.hingeSide"><option value="left">left side</option><option value="right">right side</option></select></label>` : ''}
       ${lone && !NICE(p.width) ? '' : pf(i, 'width', wLabel, `data-dim placeholder="${isDoor && !ret ? '28' : ''}"`)}
       ${p.type === 'notch' ? pf(i, 'notchH', 'Notch height (knee wall)', 'data-dim placeholder="36"') + pf(i, 'notchD', 'Notch depth', 'data-dim placeholder="4"') : ''}
-      ${p.type === 'step' && stepByGlass(S.showers[S.active]) ? pf(i, 'kneeDraw', 'Knee wall height (42 if left blank)', 'data-dim placeholder="' + KNEE_BLANK + '"') + '<p class="note" style="grid-column:1/-1">One step panel: the height above is the glass height. The knee wall only shows on the drawing and in the proposal; it doesn\'t change the price.</p>' : p.type === 'step' ? pf(i, 'kneeWall', 'Knee wall height', 'data-dim placeholder="42"') + `<p class="note" style="grid-column:1/-1">A step panel always sits on a knee wall. Its glass height is worked out: shower height − knee wall height, plus any knee wall top outage (Outages tab).</p>` : ''}
+      ${p.type === 'step' ? `<label class="f">Sits on<select id="p${i}_on" data-p="${i}.on"><option value="">Knee wall</option><option value="tub">Tub</option></select></label>` : ''}
+      ${p.type === 'step' && stepByGlass(S.showers[S.active]) ? pf(i, 'kneeDraw', p.on === 'tub' ? 'Tub height (optional)' : 'Knee wall height (42 if left blank)', 'data-dim placeholder="' + (p.on === 'tub' ? '' : KNEE_BLANK) + '"') + '<p class="note" style="grid-column:1/-1">One step panel: the height above is the glass height. The ' + sitsOn(p) + ' only shows on the drawing and in the proposal; it doesn\'t change the price.</p>' : p.type === 'step' ? pf(i, 'kneeWall', SitsOn(p) + ' height', 'data-dim placeholder="' + (p.on === 'tub' ? '' : '42') + '"') + `<p class="note" style="grid-column:1/-1">A step panel sits on a knee wall or a tub. Its glass height is worked out: shower height − ${sitsOn(p)} height, plus any ${sitsOn(p)} top outage (Outages tab).</p>` : ''}
       ${cornerSel}
       ${canChannel(p) ? `<label class="f">Held by<select id="p${i}_channel" data-p="${i}.channel"><option value="">clamps (standard)</option>${['wall', 'full', 'curb'].map(c => `<option value="${c}">${chanText(c, p)}</option>`).join('')}</select></label>` : ''}
       ${isDoor || isGap ? '' : pf(i, 'clamps', `Clamps (auto ${auto !== undefined && auto !== null ? auto : '–'}; type a number to change)`, `inputmode="numeric" placeholder="auto${auto !== undefined && auto !== null ? ' ' + auto : ''}"`)}
@@ -3120,8 +3136,8 @@ function outageCard(p, i) {
   const notch = p.type === 'notch';
   return `<div class="pc open"><div class="row"><b>${i + 1} · ${esc(pieceName(p))}</b><span class="sum">${esc(NICE(p.width) ? NICE(p.width) + '" wide' : '')}</span></div>
     <div class="grid">
-      ${pf(i, 'ool', p.type === 'step' ? 'Knee wall top out of level' : 'Curb out of level', 'data-dim placeholder="0"')}
-      ${lowSel('p' + i + '_oolLow', 'data-p="' + i + '.oolLow"', p.type === 'step' ? 'Knee wall top' : 'Curb')}
+      ${pf(i, 'ool', p.type === 'step' ? SitsOn(p) + ' top out of level' : 'Curb out of level', 'data-dim placeholder="0"')}
+      ${lowSel('p' + i + '_oolLow', 'data-p="' + i + '.oolLow"', p.type === 'step' ? SitsOn(p) + ' top' : 'Curb')}
       ${notch ? pf(i, 'notchTop', 'Notch horizontal: knee wall top out of level', 'data-dim placeholder="0"') + `${lowSel('p' + i + '_notchTopLow', 'data-p="' + i + '.notchTopLow"', 'Knee wall top')}` : ''}
       ${notch ? pf(i, 'notchFace', 'Notch vertical: knee wall face out of plumb', 'data-dim placeholder="0"') + `<label class="f">Knee wall face<select id="p${i}_notchFaceDir" data-p="${i}.notchFaceDir"><option value="plumb">plumb</option><option value="out">top leans out (toward the glass)</option><option value="in">top leans in (away from the glass)</option></select></label>` : ''}
       ${pf(i, 'clip', 'Clipped corners', 'inputmode="numeric" placeholder="0"')}${pf(i, 'radius', 'Radius corners', 'inputmode="numeric" placeholder="0"')}
@@ -3201,7 +3217,7 @@ function renderShower() {
     <h3>${lone ? 'Panel' : 'Opening'}</h3>
     <div class="grid">
       ${field('width', lone ? 'Panel width' + (s.pieces[0].type === 'step' ? '' : ' at the curb') : 'Width at the curb', `data-dim placeholder="${lone ? '30' : '57-13/16'}"`)}
-      ${field('height', stepByGlass(s) ? 'Glass height' : s.pieces.some(p => p.type === 'step') && !s.slider ? 'Full height (knee wall + glass)' : 'Height', 'data-dim placeholder="80"')}
+      ${field('height', stepByGlass(s) ? 'Glass height' : s.pieces.some(p => p.type === 'step') && !s.slider ? 'Full height (' + sitsOnOf(s) + ' + glass)' : 'Height', 'data-dim placeholder="80"')}
       <label class="f">Door type<select id="s_slider" data-s="slider"><option value="">Hinged (frameless)</option><option value="saloon">Saloon doors (pair)</option><option value="panel">Panel only (no door)</option><option value="napa">NAPA bypass</option><option value="clearwater">Clearwater single slider</option><option value="crescent">Crescent single slider</option><option value="serenity">Serenity single slider</option><option value="denali">Denali single slider</option><option value="pacifica">Pacifica single slider</option><option value="hydroslide">Hydroslide single slider</option><option value="basco">Basco semi-frameless</option></select></label>
       ${s.slider && s.slider !== 'napa' && !isBasco(s) ? `<label class="f">Fixed panel held by<select id="s_sliderMount" data-s="sliderMount"><option value="clamps">clamps</option><option value="channel">u-channel</option></select></label>` : ''}
       ${po ? `<label class="f">Meets a wall on the<select id="s_wallsAt" data-walls>${[['', 'Pick one'], ['left', 'left (right side open)'], ['right', 'right (left side open)'], ['both', 'left and right'], ['none', 'no wall']].filter(([v]) => v === wallsAt(s) || (v && v !== 'none')).map(([v, t]) => `<option value="${v}"${v === wallsAt(s) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
@@ -3273,6 +3289,7 @@ function renderShower() {
 function markSegs() {
   // no door anywhere on the job: hinges and handle don't apply
   for (const id of ['j_hinge', 'j_handle']) $(id).closest('label').hidden = allPanelOnly();
+  $('j_job').closest('label').hidden = isHome();
   for (const g of document.querySelectorAll('[data-seg]')) for (const b of g.children) b.setAttribute('aria-pressed', S[g.dataset.seg] === b.dataset.v);
 }
 function checkDims() {
@@ -3308,7 +3325,7 @@ function draw(sh, s) {
   const floor = m.t + maxH * k;
   let out = '<defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--glass)"/><stop offset="1" stop-color="var(--glass2)"/></linearGradient></defs>';
   const label = (cx, y, t, size = 14, w = 600) => `<text x="${cx}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="${w}">${esc(t)}</text>`;
-  const firstMain = P.findIndex(p => !p.ret);
+  const firstMain = P.findIndex(p => !p.ret), q0 = i => (s.pieces[i] || {}).on === 'tub';
   P.forEach((p, i) => {
     const base = floor - (p.lift || 0) * k;   // the bottom of this piece's glass
     if (p.kind === 'gap') {
@@ -3329,8 +3346,8 @@ function draw(sh, s) {
     if (p.lift) {
       out += `<polygon data-pi="${i}" points="${sk < 0 ? `${x},${base + sk} ${x + w},${base} ${x + w},${floor} ${x},${floor + sk}` : `${x},${base} ${x + w},${base - sk} ${x + w},${floor - sk} ${x},${floor}`}" fill="var(--line)" stroke="var(--mute)" stroke-width="1"/>`;
       const ky = (base + floor) / 2 + 4;
-      if (p.lift * k > 34) out += label(x + w / 2, p.kneeH ? ky - 8 : ky, w < 70 ? 'Knee' : 'Knee wall', 12, 500) + (p.kneeH ? label(x + w / 2, ky + 9, formatInches(p.kneeH) + '"', 13, 600) : '');
-      else if (p.lift * k > 14) out += label(x + w / 2, ky, (w < 70 ? '' : 'Knee wall ') + (p.kneeH ? formatInches(p.kneeH).replace(/"/g, '') + '"' : ''), 11, 500);
+      if (p.lift * k > 34) out += label(x + w / 2, p.kneeH ? ky - 8 : ky, q0(i) ? 'Tub' : w < 70 ? 'Knee' : 'Knee wall', 12, 500) + (p.kneeH ? label(x + w / 2, ky + 9, formatInches(p.kneeH) + '"', 13, 600) : '');
+      else if (p.lift * k > 14) out += label(x + w / 2, ky, (w < 70 ? '' : q0(i) ? 'Tub ' : 'Knee wall ') + (p.kneeH ? formatInches(p.kneeH).replace(/"/g, '') + '"' : ''), 11, 500);
     }
     out += `<polygon data-pi="${i}" points="${shape}" fill="url(#gl)" stroke="var(--blue)" stroke-width="${i === openPiece ? 4 : 1.5}"/>`;
     if (p.kind === 'door') {
@@ -3458,7 +3475,7 @@ async function lookupQuote(auto) {
     const r = (await mcp.callTool('AGM', 'job_lookup', { n })).payload || {};
     if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.'; return; }
     const got = [];
-    for (const [k, v, lbl] of [['name', r.customer, 'customer'], ['job', r.job, 'job name'], ['address', r.address, 'address'], ['phone', r.phone, 'phone'], ['email', r.email, 'email']])
+    for (const [k, v, lbl] of [['name', r.customer, 'customer'], ['job', noTask(r.job), 'job name'], ['address', r.address, 'address'], ['phone', r.phone, 'phone'], ['email', r.email, 'email']])
       if (v && !String(S[k] || '').trim()) { S[k] = v; got.push(lbl); }
     S.example = false; save(); setJob(); render();
     msg.textContent = (got.length ? 'Filled ' + got.join(', ') + ' from the schedule' : 'On the schedule; nothing blank to fill') + ' (' + r.title + (r.date ? ', ' + r.date : '') + ').' +
@@ -3496,7 +3513,7 @@ document.addEventListener('input', e => {
     if (k === 'notchTop') { const d = readDim(t.value); const side = d && d.side ? d.side : d && d.n > 0 && (pc.notchTopLow || 'level') === 'level' ? 'left' : null; if (side) { pc.notchTopLow = side; const sel = $('p' + i + '_notchTopLow'); if (sel) sel.value = side; } }
     if (k === 'notchFace') { const d = readDim(t.value); const ln = d && d.lean ? d.lean : d && d.n > 0 && (pc.notchFaceDir || 'plumb') === 'plumb' ? 'out' : null; if (ln) { pc.notchFaceDir = ln; const sel = $('p' + i + '_notchFaceDir'); if (sel) sel.value = ln; } }
     if (k === 'notchFaceDir' && t.value === 'plumb') { pc.notchFace = ''; const el = $('p' + i + '_notchFace'); if (el) el.value = ''; }
-    if (k === 'type' || k === 'ret') { save(); render(); renderShower(); return; }
+    if (k === 'type' || k === 'ret' || k === 'on') { save(); render(); renderShower(); return; }
     checkDims();
   }
   else if (t.dataset.s) {
@@ -3617,7 +3634,7 @@ function logRows() {
   const res = last, stamp = new Date().toLocaleString('en-US');
   return res.showers.map((sh, i) => {
     const r = sh.result, s = S.showers[i];
-    return [stamp, S.quoteNumber || '', S.name || '', jobTitle(), sh.label, s.option || '', r.config, S.customerType || '', S.finish || '', S.glass || '',
+    return [stamp, S.quoteNumber || '', S.name || '', jobTitle(), sh.label, s.option || '', r.config, priceType() || '', S.finish || '', S.glass || '',
       okDim(s.width) ? parseInches(s.width) : s.width, okDim(s.height) ? parseInches(s.height) : s.height, r.pieces.map(p => p.name + ' ' + p.block).join('; '), r.cost.glassFab, r.cost.hardware, r.cost.fromActuals ? 'Trulite' : 'calculated',
       sh.total, sh.enduroshield || 0, r.checks.map(c => c.level + ': ' + c.msg).join('; '), SHOWER_ENGINE_VERSION,
       rateSource.kind === 'built-in' ? 'built-in ' + rateSource.asOf : 'Sheets ' + rateSource.asOf + (rateSource.diffs.length ? ' (' + rateSource.diffs.length + ' changes)' : ''),
@@ -3625,11 +3642,11 @@ function logRows() {
   });
 }
 const SHOWERS_FOLDER = '12XSm4S60GTycEu9GmNNGDXvI2x3HmAgX', DRIVE = 'Google Drive', FOLDER = 'application/vnd.google-apps.folder';
-const folderName = () => [S.quoteNumber, S.name, S.job, S.address].map(x => String(x || '').trim()).filter(Boolean).join(' - ').replace(/[\/\\]/g, '-');
+const folderName = () => [S.quoteNumber, S.name, jobName(), S.address].map(x => String(x || '').trim()).filter(Boolean).join(' - ').replace(/[\/\\]/g, '-');
 const q = v => "'" + String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
 const link = (url, text) => { if (typeof url !== 'string' || !url.startsWith('https://')) return null; const a = document.createElement('a'); a.href = url; a.textContent = text; a.target = '_blank'; a.rel = 'noopener'; return a; };
 async function findFolders() {
-  const terms = [S.quoteNumber, S.job, S.name].map(x => String(x || '').trim()).filter(x => x.length > 1);
+  const terms = [S.quoteNumber, jobName(), S.name].map(x => String(x || '').trim()).filter(x => x.length > 1);
   const query = `parentId = ${q(SHOWERS_FOLDER)} and mimeType = ${q(FOLDER)} and trashed = false and (${terms.map(t => 'title contains ' + q(t)).join(' or ')})`;
   const r = await mcp.callTool(DRIVE, 'search_files', { query, pageSize: 20, excludeContentSnippets: true });
   const seen = {};
@@ -3735,7 +3752,7 @@ function estimateHtml(stamp) {
   const res = last, e = esc, td = (x, r) => `<td${r ? ' style="text-align:right"' : ''}>${x}</td>`;
   const row = (...c) => `<tr>${c.map((x, i) => td(x, i > 0 && /^[\d$×x.,\s-]+$/.test(String(x).replace(/<[^>]+>/g, '')))).join('')}</tr>`;
   const fin = (FINISHES.find(f => f[0] === S.finish) || [, S.finish])[1];
-  let h = `<h1>AGM Glass field estimate</h1><p><b>${e(S.name || '')}</b>${jobTitle() ? ' — ' + e(jobTitle()) : ''}<br>Quote # ${e(S.quoteNumber || '(not assigned)')} · ${e(S.customerType || 'customer type not set')} · ${e(stamp)}${S.email ? '<br>' + e(S.email) : ''}</p>
+  let h = `<h1>AGM Glass field estimate</h1><p><b>${e(S.name || '')}</b>${jobTitle() ? ' — ' + e(jobTitle()) : ''}<br>Quote # ${e(S.quoteNumber || '(not assigned)')} · ${e(S.customerType === 'home-contractor' ? 'homeowner at contractor price' : S.customerType || 'customer type not set')} · ${e(stamp)}${S.email ? '<br>' + e(S.email) : ''}</p>
   <p><b>Finish:</b> ${e(fin || '')} · <b>Glass:</b> ${e(S.thick || '3/8')}" ${e(S.glass)} ${allPanelOnly() ? '' : `· <b>Hinges:</b> ${e(S.hinge)} `}· <b>Clamps:</b> ${e(S.clamp)}<br>Engine ${e(SHOWER_ENGINE_VERSION)} · ${e(rateSource.kind === 'built-in' ? 'built-in rates ' + rateSource.asOf : 'Google Sheets rates ' + rateSource.asOf)}${rateSource.diffs.length ? ' (' + rateSource.diffs.length + ' changes since ' + e(baseLabel()) + ')' : ''}</p>`;
   res.showers.forEach((sh, i) => {
     const r = sh.result, s = S.showers[i], m = r.markups;
@@ -3754,8 +3771,8 @@ function estimateHtml(stamp) {
     }
     h += `<h2>${e(sh.label)}${s.option ? ' (' + e(s.option) + ')' : ''}: ${usd(sh.total)}${r.enduroshield ? ' + Enduroshield ' + usd(sh.enduroshield) : ''}</h2>
     <p>${e(layoutText(s))}. Opening ${e(s.width)}" at the curb × ${e(s.height)}" high.<br>
-    ${s.pieces.map((p, j) => (j + 1) + '. ' + e(pieceName(p)) + (p.width ? ' ' + e(p.width) + '"' : '') + (p.type === 'notch' ? ', notch ' + e(p.notchH) + ' × ' + e(p.notchD) : '') + (p.type === 'step' && kneeText(s, p) ? ', on a ' + e(kneeText(s, p)) + '" knee wall' : '') + (p.clamps ? ', ' + e(p.clamps) + ' clamps' : '') + (canChannel(p) && p.channel ? ', ' + chanText(p.channel, p) : '') + (p.ool ? ', curb out of level ' + e(p.ool) : '') + (p.type === 'notch' && p.notchTop ? ', knee wall top ' + e(p.notchTop) + ' low ' + e(p.notchTopLow || 'left') : '') + (p.type === 'notch' && p.notchFace ? ', knee wall face ' + e(p.notchFace) + ' ' + e(p.notchFaceDir || 'out') : '')).join('<br>')}<br>
-    Leans: left wall ${lean(s.leftLean, s.leftLeanDir)}, right wall ${lean(s.rightLean, s.rightLeanDir)}.${s.pieces.map((p, j) => flat((j + 1) + '. ' + (p.type === 'step' ? 'knee wall' : 'curb'), p.ool, p.oolLow)).join('')}${s.pieces.some(p => p.channel === 'full') ? flat('Ceiling', s.ceilOol, s.ceilLow) : ''}${s.pieces.some(p => +p.ret) ? ' Corner measured to the ' + ({ center: 'glass centerline', inside: 'inside face of the glass', outside: 'outside face of the glass' })[s.measuredTo || 'center'] + '.' : ''}<br>
+    ${s.pieces.map((p, j) => (j + 1) + '. ' + e(pieceName(p)) + (p.width ? ' ' + e(p.width) + '"' : '') + (p.type === 'notch' ? ', notch ' + e(p.notchH) + ' × ' + e(p.notchD) : '') + (p.type === 'step' && kneeText(s, p) ? ', on a ' + e(kneeText(s, p)) + '" ' + sitsOn(p) : p.type === 'step' && p.on === 'tub' ? ', on a tub' : '') + (p.clamps ? ', ' + e(p.clamps) + ' clamps' : '') + (canChannel(p) && p.channel ? ', ' + chanText(p.channel, p) : '') + (p.ool ? ', curb out of level ' + e(p.ool) : '') + (p.type === 'notch' && p.notchTop ? ', knee wall top ' + e(p.notchTop) + ' low ' + e(p.notchTopLow || 'left') : '') + (p.type === 'notch' && p.notchFace ? ', knee wall face ' + e(p.notchFace) + ' ' + e(p.notchFaceDir || 'out') : '')).join('<br>')}<br>
+    Leans: left wall ${lean(s.leftLean, s.leftLeanDir)}, right wall ${lean(s.rightLean, s.rightLeanDir)}.${s.pieces.map((p, j) => flat((j + 1) + '. ' + (p.type === 'step' ? sitsOn(p) : 'curb'), p.ool, p.oolLow)).join('')}${s.pieces.some(p => p.channel === 'full') ? flat('Ceiling', s.ceilOol, s.ceilLow) : ''}${s.pieces.some(p => +p.ret) ? ' Corner measured to the ' + ({ center: 'glass centerline', inside: 'inside face of the glass', outside: 'outside face of the glass' })[s.measuredTo || 'center'] + '.' : ''}<br>
     Site: stairs ${e(s.stairs === '0' ? 'none' : s.stairs === '3' ? '3+ flights' : s.stairs + ' flight(s)')}${s.elevator ? ', elevator' : ''}${s.travel ? ', travel' : ''}${s.removeDispose ? ', remove & dispose' : ''}${+s.manHours ? ', ' + e(s.manHours) + ' extra man-hours' : ''}${s.labor !== '' ? ', labor entered by hand' : ''}.</p>
     <table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Glass piece</th><th>Block</th><th>Sqft</th></tr>${r.pieces.map(p => row(e(p.name), e(p.block), p.sqft)).join('')}</table>
     <p><b>Glass + fab (${r.cost.fromActuals ? 'Trulite price' : 'calculated'}):</b></p>
@@ -3794,7 +3811,7 @@ const mySignature = () => { if (window.AGM_SIGNATURE) return AGM_SIGNATURE; try 
 const jobDefaults = () => ({ finish: S.finish, glass: { thickness: S.thick || '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp, handle: S.handle || undefined });
 function propJob() {
   if (!last || last.error) return null;
-  const app = { name: S.name, job: S.job, address: S.address, custAddress: S.custAddress, phone: S.phone, email: S.email, quoteNumber: S.quoteNumber, date: S.propDate || todayIso(), totals: !!S.propTotals };
+  const app = { name: S.name, job: jobName(), address: S.address, custAddress: S.custAddress, phone: S.phone, email: S.email, quoteNumber: S.quoteNumber, date: S.propDate || todayIso(), totals: !!S.propTotals };
   const p = proposalFromJob(app, S.showers.map(toEngine), last, jobDefaults(), S.showers.map(s => s.propEdit || null));
   if (String(S.propExcl || '').trim()) p.exclusions = S.propExcl.trim();
   if (String(S.propNote || '').trim()) p.note_extra = S.propNote.trim();
