@@ -1426,7 +1426,7 @@ function priceShower(job, rates, priceList, variance) {
     // A door hinged off a step panel: the bottom hinge is below the glass, on the knee wall (wall-mount), the top hinge is glass-to-glass
     // (Trulite design 182959, Bay Tree 2nd MST option 2: CLN180 x1 + CLNF1 x1 on that door).
     if (doorHere) { var hp = doorHere === a2 ? b2 : a2; joints.push({ type: 'hinge', angle: angle || 180, door: doorHere, panel: hp, kneeWall: hp.kind === 'step' }); hp.hingePanel = true; doorHere.hingeOff = hp.kind; }
-    else if (a2.kind !== 'door' && b2.kind !== 'door') { a2.jointRight = 'clamp'; joints.push({ type: 'clamp', angle: angle || 180, a: a2, b: b2, slip: angle === 90 || (angle === 135 && !a2.cbuR) }); }
+    else if (a2.kind !== 'door' && b2.kind !== 'door') { a2.jointRight = b2.jointLeft = 'clamp'; joints.push({ type: 'clamp', angle: angle || 180, a: a2, b: b2, slip: angle === 90 || (angle === 135 && !a2.cbuR) }); }
   }
   var minSq = R('supplier.trulite.min_sqft');
   // A panel a door hinges off (glass-to-glass hinge) is always 1/2" glass (Colby, 10/28/26).
@@ -1732,7 +1732,7 @@ function priceShower(job, rates, priceList, variance) {
   return {
     version: SHOWER_ENGINE_VERSION,
     config: L.legacyConfig || pieces.map(function (p) { return (p.ret ? p.ret + '° return ' : '') + ({ door: 'door', panel: 'panel', notch: 'notch panel', step: 'step panel', transom: 'transom' })[p.kind]; }).join(' · '),
-    pieces: pieces.map(function (p) { return { name: p.name, kind: p.kind, ret: p.ret, hingeSide: p.hingeSide, hingeOff: p.hingeOff, hingePanel: !!p.hingePanel, notch: p.notch, notchOut: p.notchOut, t: p.t, corners: p.corners, mitre: p.mitreL || p.mitreR, raw: { w: money(p.raw.w), h: money(p.raw.h) }, block: p.w + ' x ' + p.h, w: p.w, h: p.h, sqft: p.sqft, shaped: p.shaped, clamps: p.clamps, channel: p.channel || undefined, pivot: (pivot && p.kind === 'door' && !p.slider) || undefined, anchors: p.atWall, jointRight: p.jointRight }; }),
+    pieces: pieces.map(function (p) { return { name: p.name, kind: p.kind, ret: p.ret, hingeSide: p.hingeSide, hingeOff: p.hingeOff, hingePanel: !!p.hingePanel, notch: p.notch, notchOut: p.notchOut, t: p.t, corners: p.corners, mitre: p.mitreL || p.mitreR, raw: { w: money(p.raw.w), h: money(p.raw.h) }, block: p.w + ' x ' + p.h, w: p.w, h: p.h, sqft: p.sqft, shaped: p.shaped, clamps: p.clamps, channel: p.channel || undefined, pivot: (pivot && p.kind === 'door' && !p.slider) || undefined, anchors: p.atWall, jointRight: p.jointRight, jointLeft: p.jointLeft }; }),
     glass: { thickness: t, type: gtype, sqft: money(sqft), rate: glassRate, amount: glass, mixed: pieces.some(function (p) { return p.t && p.t !== t; }), lines: glassLines },
     fab: fab, fabTotal: fabTotal,
     glassFabCalc: glassFabCalc,
@@ -2071,7 +2071,7 @@ if (typeof module !== 'undefined') {
  *     adds: [{ label: 'ADD for removal & disposal of existing shower', price: 180 }],
  *     door_width: 28, block_width: 30     // optional, lets the checklist catch block size on the proposal
  *   }],
- *   totals: false,                        // true -> totals without / with Enduro Shield (only when Colby asks)
+ *   totals: false,                        // true -> totals without / with Enduro Shield, one total when it isn't offered (only when Colby asks)
  *   option_totals: [{ label, without, with }],
  *   exclusions: null, note: null, note_extra: '',
  *   deposit: { amount, pct, card_fee }    // optional: deposit lines under the prices (pct and card_fee are rates from the sheet)
@@ -2231,10 +2231,11 @@ function propPriceGroups(p) {
     var inc = p.showers.filter(function (s) { return !s.exclude_from_totals; });
     var tot = inc.reduce(function (a, s) { return a + s.price; }, 0);
     var totEs = tot + inc.reduce(function (a, s) { return a + (s.enduroshield || 0); }, 0);
-    groups.push([['TOTAL WITHOUT ENDURO SHIELD COATING', propMoney(tot)], ['TOTAL WITH ENDURO SHIELD COATING', propMoney(totEs)]]);
+    // not offered on any of them: one plain total, no Enduro Shield row at the same price (Colby 12/22/26)
+    groups.push(totEs > tot ? [['TOTAL WITHOUT ENDURO SHIELD COATING', propMoney(tot)], ['TOTAL WITH ENDURO SHIELD COATING', propMoney(totEs)]] : [['TOTAL', propMoney(tot)]]);
   }
   (p.option_totals || []).forEach(function (o) {
-    groups.push([[o.label + ' WITHOUT ENDURO SHIELD', propMoney(o.without)], [o.label + ' WITH ENDURO SHIELD', propMoney(o['with'])]]);
+    groups.push(o['with'] > o.without ? [[o.label + ' WITHOUT ENDURO SHIELD', propMoney(o.without)], [o.label + ' WITH ENDURO SHIELD', propMoney(o['with'])]] : [[o.label, propMoney(o.without)]]);
   });
   // deposit: one row each for the deposit and by card; with Enduro Shield offered, a second price column
   // (headed) rather than two more rows, and a half gap above, so a one-page proposal stays one page
@@ -2452,7 +2453,7 @@ function buildProposalPdf(p, assets) {
       var room = (H - 60 - 78) / per, low = 78 + (per - 1 - i % per) * room;
       if (multi && s.label) T(L, low + room - 22, s.label, 'B', 12);
       drawShowerPdf(pg, T, s.drawing, { x: L, y: low + 8, w: PROP.R - L, h: room - (multi ? 34 : 16) });
-      if (i % per === per - 1 || i === draws.length - 1) T(L, 62, 'Viewed from outside the shower. ' + (draws.some(function (d) { return d.drawing.pieces.some(function (g) { return g.ret; }); }) ? 'Returns are drawn turned away and narrower than they are. ' : '') + 'Hardware is shown in its usual place.', 'I', 10);
+      if (i % per === per - 1 || i === draws.length - 1) T(L, 62, 'Viewed from outside the shower.', 'I', 10);
     });
   }
   footer();
@@ -2608,7 +2609,11 @@ function showerHardware(g, r, next) {
       spots(k, k === 1 ? 0.5 : lo, k === 1 ? 0.5 : 0.88).forEach(function (y) { out.push({ t: 'clamp', edge: s, x: s === 'left' ? 0 : 1, y: y }); });
     });
     var fl = n - wall;
-    spots(fl, fl === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * 0.2, fl === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * 0.8).forEach(function (x) { out.push({ t: 'clamp', edge: 'bottom', x: x, y: 0 }); });
+    // 3" in from an open edge (no wall, no glass clamped to it), even when a door closes there or hangs off it (Colby 12/22/26)
+    var in3 = g.w ? Math.min(3 / g.w, (x1 - x0) / 2) : 0, openL = !a.left && !r.jointLeft, openR = !a.right && !r.jointRight;
+    var f0 = openL ? x0 + in3 : x0 + (x1 - x0) * 0.2, f1 = openR ? x1 - in3 : x0 + (x1 - x0) * 0.8;
+    if (fl === 1) f0 = f1 = openL === openR ? (x0 + x1) / 2 : openL ? f0 : f1;
+    spots(fl, f0, f1).forEach(function (x) { out.push({ t: 'clamp', edge: 'bottom', x: x, y: 0 }); });
   }
   if (r.jointRight === 'clamp') {
     // only where both pieces have glass: above a knee wall or a notch at the joint
@@ -3702,7 +3707,7 @@ function render() {
       : `<tr class="sum"><td>${vTxt}${upTxt ? '; ' + upTxt : ''}</td><td class="n">${usd2(r.hardware.list)}</td><td class="n">${usd2(r.hardware.calc)}</td></tr>`);
   if (unmeasured) { $('breakdown').innerHTML = ''; $('fab').innerHTML = ''; $('hw').innerHTML = ''; }
   $('totals').innerHTML = res.showers.length > 1 || res.totals.length > 1 ? res.totals.map(t =>
-    `<div><span>${esc(t.label)}</span><b>${usd(t.without)}</b></div><div><span>with Enduroshield</span><b>${usd(t.with)}</b></div>`).join('') : '';
+    `<div><span>${esc(t.label)}</span><b>${usd(t.without)}</b></div>${t.with > t.without ? `<div><span>with Enduroshield</span><b>${usd(t.with)}</b></div>` : ''}`).join('') : '';
   $('barShower').textContent = sh.label + ' ' + (unmeasured ? '—' : usd(sh.total));
   $('barTotal').textContent = res.showers.some(l => l.measured) && res.totals[0] ? 'Job ' + usd(res.totals[0].without) : 'Job —';
   draw(sh, s);
@@ -3728,7 +3733,7 @@ function summary(forCustomer = customerView) {
     lines.push(`  Shower ${usd(sh.total)}` + (r.enduroshield ? `   ADD FOR ENDURO SHIELD ${usd(sh.enduroshield)}` : ''));
     if (!forCustomer && !r.basco) lines.push(`  Cost: glass+fab ${usd2(r.cost.glassFab)}, hardware ${usd2(r.cost.hardware)}${r.cost.fromActuals ? ' (Trulite)' : ' (calculated)'}`);
   });
-  if (res.showers.length > 1) res.totals.forEach(t => lines.push('', `${t.label}: ${usd(t.without)}  /  with Enduroshield ${usd(t.with)}`));
+  if (res.showers.length > 1) res.totals.forEach(t => lines.push('', `${t.label}: ${usd(t.without)}` + (t.with > t.without ? `  /  with Enduroshield ${usd(t.with)}` : '')));
   const flags = res.checks.filter(c => c.level === 'red' || !forCustomer);
   if (flags.length) { lines.push('', 'Flags:'); flags.forEach(c => lines.push('  ' + (c.level === 'red' ? 'STOP ' : 'check ') + c.msg)); }
   return lines.join('\n');
@@ -4053,7 +4058,7 @@ function estimateHtml(stamp) {
     <table border="1" cellpadding="4" style="border-collapse:collapse">${row('Glass + fab ' + usd2(r.cost.glassFab) + ' × ' + m.glassFab, usd2(r.sell.glass))}${row('Hardware ' + usd2(r.cost.hardware) + ' × ' + m.hardware, usd2(r.sell.hardware))}${row('Sales tax', usd2(r.sell.tax))}${r.sell.labor.map(l => row(e(l.label), usd2(l.amount))).join('')}${r.sell.fees.map(f => row(e(f.label), usd2(f.amount))).join('')}${row('<b>Shower total</b>', '<b>' + usd(sh.total) + '</b>')}${r.enduroshield ? row('Enduroshield ADD ' + r.enduroshield.sqft + ' sqft', usd(sh.enduroshield)) : ''}${r.adds.map(a => row(e(a.label), usd(a.amount))).join('')}</table>
     ${r.checks.length ? '<p><b>Flags:</b><br>' + r.checks.map(c => (c.level === 'red' ? 'STOP ' : 'Check ') + e(c.msg)).join('<br>') + '</p>' : ''}`;
   });
-  if (res.showers.length > 1) h += '<h2>Totals</h2><p>' + res.totals.map(t => `${e(t.label)}: ${usd(t.without)} · with Enduroshield ${usd(t.with)}`).join('<br>') + '</p>';
+  if (res.showers.length > 1) h += '<h2>Totals</h2><p>' + res.totals.map(t => `${e(t.label)}: ${usd(t.without)}${t.with > t.without ? ' · with Enduroshield ' + usd(t.with) : ''}`).join('<br>') + '</p>';
   return '<html><body style="font-family:Arial,sans-serif">' + h + '</body></html>';
 }
 async function makeDraft(b) {
@@ -4709,7 +4714,7 @@ draw = function (sh, s) {
   const hardware = (p, r, x, w, y0, base, sk, next) => {
     const h = base - y0, up = fx => sk < 0 ? -sk * (1 - fx) : sk * fx, nd = p.nh ? Math.min(w * 0.45, Math.max(9, p.nd * k)) : 0;
     const box = (a, b, c, d, t, rx = 1) => `<rect data-hw="${t}" x="${a.toFixed(1)}" y="${b.toFixed(1)}" width="${c}" height="${d}" rx="${rx}" fill="var(--ink)" pointer-events="none"/>`;
-    return showerHardware(Object.assign({}, p, { w, nd }), r, next).map(q => {
+    return showerHardware(Object.assign({}, p, { nd: nd / w * p.w }), r, next).map(q => {
       if (q.t === 'channel') {
         const n0 = q.edge === 'bottom' && p.notchLeft ? nd : 0, n1 = q.edge === 'bottom' && !p.notchLeft ? nd : 0, ex = q.edge === 'left' ? x + 2 : x + w - 2, ey = q.edge === 'top' ? y0 : base;
         const [a, b, c, d] = q.edge === 'bottom' || q.edge === 'top' ? [x + n0, ey - up(0), x + w - n1, ey - up(1)] : [ex, y0 - up(q.edge === 'left' ? 0 : 1), ex, base - up(q.edge === 'left' ? 0 : 1)];
