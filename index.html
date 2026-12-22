@@ -2531,12 +2531,43 @@ function showerShape(input, doorWidth) {
     var knee = num(p.kneeWall);
     var lift = p.type !== 'step' ? 0 : glassOnly ? knee || 18 : num(p.height) > 0 && num(p.height) < H ? H - num(p.height) : knee > 0 && knee < H ? knee : H * (tub(p) ? 0.25 : 0.45);
     var before = ps[i - 1], after = ps[i + 1];
-    return { type: p.type, tub: tub(p), ret: +p.ret || 0, hinge: p.hingeSide === 'right' ? 'right' : 'left', w: own[i] || (W && rest > 1 ? rest : p.type === 'door' ? 28 : 26),
+    return { type: p.type, tub: tub(p), radius: +(p.corners && p.corners.radius) || 0, radiusSize: num(p.corners && p.corners.radiusSize) || 6,   // 6" unless typed (Colby 12/22/26)
+       ret: +p.ret || 0, hinge: p.hingeSide === 'right' ? 'right' : 'left', w: own[i] || (W && rest > 1 ? rest : p.type === 'door' ? 28 : 26),
       auto: !+p.ret && !(num(p.width) > 0), known: W > 0, lift: lift, knee: knee, h: H - lift,
       nh: p.type === 'notch' ? Math.min(num(p.notch && p.notch.height) || 36, H * 0.9) : 0, nd: p.type === 'notch' ? num(p.notch && p.notch.depth) || 4 : 0,
       // the notch is away from the door
       notchLeft: p.type === 'notch' && (after && after.type === 'door' ? true : before && before.type === 'door' ? false : i === 0) };
   }) });
+}
+
+/** Which edges of a piece are open: no wall there and no glass clamped to it. A door is open on its latch side. */
+function showerOpenEdges(g, r) {
+  if (g.type === 'door') return { left: g.hinge === 'right', right: g.hinge !== 'right' };
+  var a = (r && r.anchors) || {};
+  return { left: !a.left && !(r && r.jointLeft), right: !a.right && !(r && r.jointRight) };
+}
+
+/**
+ * The outline of the glass in inches from its lower left corner, notch and radius corners included. Radius corners go on the
+ * open edge first, top before bottom. Returns { pts: [[x, y], ...], at: [{ right, top, r }] } (at: the rounded corners).
+ */
+function showerOutline(g, r) {
+  var w = g.w, h = g.h, nd = g.nd, nh = g.nh, open = showerOpenEdges(g, r), at = [];
+  var pts = !nh ? [[0, 0], [w, 0], [w, h], [0, h]] : g.notchLeft ? [[nd, 0], [w, 0], [w, h], [0, h], [0, nh], [nd, nh]] : [[0, 0], [w - nd, 0], [w - nd, nh], [w, nh], [w, h], [0, h]];
+  var sides = [true, false].filter(function (s) { return s ? open.right : open.left; }), held = [true, false].filter(function (s) { return sides.indexOf(s) < 0; });
+  var order = [];
+  [sides, held].forEach(function (ss) { [true, false].forEach(function (top) { ss.forEach(function (s) { if (top || !nh || s === g.notchLeft) order.push({ right: s, top: top }); }); }); });
+  var rr = Math.min(g.radiusSize, w / 2, (h - nh) / 2);
+  order.slice(0, g.radius || 0).forEach(function (c) {
+    var cx = c.right ? w : 0, cy = c.top ? h : 0, i = pts.findIndex(function (p) { return p[0] === cx && p[1] === cy; });
+    if (i < 0) return;
+    // from the edge before the corner round to the edge after it, going counterclockwise
+    var from = c.right ? (c.top ? 0 : -90) : c.top ? 90 : 180, arc = [];
+    for (var k = 0; k <= 10; k++) { var t = (from + 9 * k) * Math.PI / 180; arc.push([(c.right ? w - rr : rr) + rr * Math.cos(t), (c.top ? h - rr : rr) + rr * Math.sin(t)]); }
+    pts.splice.apply(pts, [i, 1].concat(arc));
+    at.push({ right: c.right, top: c.top, r: rr });
+  });
+  return { pts: pts, at: at };
 }
 
 /**
@@ -2573,7 +2604,7 @@ function showerHardware(g, r, next) {
     });
     var fl = n - wall;
     // 3" in from an open edge (no wall, no glass clamped to it), even when a door closes there or hangs off it (Colby 12/22/26)
-    var in3 = g.w ? Math.min(3 / g.w, (x1 - x0) / 2) : 0, openL = !a.left && !r.jointLeft, openR = !a.right && !r.jointRight;
+    var in3 = g.w ? Math.min(3 / g.w, (x1 - x0) / 2) : 0, edges = showerOpenEdges(g, r), openL = edges.left, openR = edges.right;
     var f0 = openL ? x0 + in3 : x0 + (x1 - x0) * 0.2, f1 = openR ? x1 - in3 : x0 + (x1 - x0) * 0.8;
     if (fl === 1) f0 = f1 = openL === openR ? (x0 + x1) / 2 : openL ? f0 : f1;
     spots(fl, f0, f1).forEach(function (x) { out.push({ t: 'clamp', edge: 'bottom', x: x, y: 0 }); });
@@ -2603,6 +2634,7 @@ function showerDrawing(input, result, doorWidth) {
     // the one piece across the opening is the opening's own size; one left to fill the rest prints what's left, so it adds up
     g.size = !g.ret && inLine === 1 ? '' : txt(Math.round(g.w * 16) / 16);
     g.hw = showerHardware(g, r, S.pieces[i + 1]);
+    g.outline = g.type === 'gap' ? null : showerOutline(g, r);
   });
   var T = rp.filter(function (r) { return r.kind === 'transom'; })[0];
   if (T) S.transom = { w: T.raw.w, h: T.raw.h, size: txt(T.raw.w) + ' x ' + txt(T.raw.h) };
@@ -2654,14 +2686,15 @@ function drawShowerPdf(pg, T, D, box) {
     if (p.type === 'gap') pg.poly(quad(y0, top), { stroke: MID, width: 0.8, dash: [4, 3] });
     else {
       if (p.lift) pg.poly(quad(floor, y0), { fill: GREY, stroke: MID, width: 0.5 });
-      var pts = quad(y0, top);
       if (p.type === 'notch') {
         var nd = p.nd * turned[i] * k, nh = p.nh * k, f = nd / w;
         pg.poly(p.notchLeft ? [[x, y0 + up(0)], [x + nd, y0 + up(f)], [x + nd, y0 + nh + up(f)], [x, y0 + nh + up(0)]] : [[x + w - nd, y0 + up(1 - f)], [x + w, y0 + up(1)], [x + w, y0 + nh + up(1)], [x + w - nd, y0 + nh + up(1 - f)]], { fill: GREY, stroke: MID, width: 0.5 });
-        pts = p.notchLeft ? [[x + nd, y0 + up(f)], [x + w, y0 + up(1)], [x + w, top + up(1)], [x, top + up(0)], [x, y0 + nh + up(0)], [x + nd, y0 + nh + up(f)]]
-          : [[x, y0 + up(0)], [x + w - nd, y0 + up(1 - f)], [x + w - nd, y0 + nh + up(1 - f)], [x + w, y0 + nh + up(1)], [x + w, top + up(1)], [x, top + up(0)]];
       }
-      pg.poly(pts, { fill: GLASS, stroke: EDGE, width: 1 });
+      pg.poly(p.outline.pts.map(function (q) { return [x + q[0] / p.w * w, y0 + q[1] * k + up(q[0] / p.w)]; }), { fill: GLASS, stroke: EDGE, width: 1 });
+      p.outline.at.slice(0, 1).forEach(function (c) {   // the size once, by the corner
+        var s = formatInches(p.radiusSize) + '” radius', ty = c.top ? top - Math.max(c.r * k, 22) - 12 + up(0.5) : y0 + c.r * k + 8 + up(0.5);
+        T(c.right ? x + w - 5 - pdfWidth(s, 'R', 9) : x + 5, ty, s, 'R', 9);
+      });
     }
     // names and sizes
     mid(cx, top - 15 + up(0.5), p.ret ? (w < 52 ? 'Return' : 'Return panel') : w < 56 && p.type === 'notch' ? 'Notch' : name[p.type], 'R', 10);
@@ -2706,7 +2739,7 @@ function drawShowerPdf(pg, T, D, box) {
   return used;
 }
 
-if (typeof module !== 'undefined') module.exports = { showerShape: showerShape, showerHardware: showerHardware, showerDrawing: showerDrawing, drawShowerPdf: drawShowerPdf };
+if (typeof module !== 'undefined') module.exports = { showerShape: showerShape, showerOutline: showerOutline, showerHardware: showerHardware, showerDrawing: showerDrawing, drawShowerPdf: drawShowerPdf };
 
 /**
  * Shower proposal wording: turns the app's priced job into the proposal input that core/proposal.js draws.
@@ -3217,7 +3250,7 @@ function toEngine(s) {
         notchOut: p.type === 'notch' && (lvl(p.notchTop, p.notchTopLow) || signed(p.notchFace, p.notchFaceDir)) ? { top: lvl(p.notchTop, p.notchTopLow), topLow: p.notchTopLow === 'right' ? 'right' : 'left', face: Math.abs(signed(p.notchFace, p.notchFaceDir)), faceDir: p.notchFaceDir === 'in' ? 'in' : 'out' } : undefined,
         height: p.type === 'step' && stepByGlass(s) ? dimN(s.height) : p.type === 'step' && blankish(p.kneeWall) && !blankish(p.height) ? dimN(p.height) : undefined, kneeWall: p.type === 'step' ? dimN(kneeText(s, p)) : undefined, on: p.type === 'step' && p.on === 'tub' ? 'tub' : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: lvl(p.ool, p.oolLow), oolLow: p.oolLow === 'right' ? 'right' : 'left',
         channel: canChannel(p) && p.channel ? p.channel : undefined,
-        junction: p.junction || 'square', cornerClamp: p.cornerClamp || 'sfc', corners: { clip: +p.clip || 0, radius: +p.radius || 0 } }))
+        junction: p.junction || 'square', cornerClamp: p.cornerClamp || 'sfc', corners: { clip: +p.clip || 0, radius: +p.radius || 0, radiusSize: dimN(p.radiusSize) || undefined } }))
     },
     fees: { stairsFlights: +s.stairs || 0, elevator: s.elevator, travelFar: s.travel, extraManHours: +s.manHours || 0, removeDispose: s.removeDispose },
     enduroshield: s.endu, laborOverride: s.labor === '' ? null : +s.labor };
@@ -3244,7 +3277,7 @@ function priceAll() {
     const bad = [];
     const chk = (v, what) => { if (!blankish(v) && !okDim(v)) bad.push(what + ' "' + v + '"'); };
     chk(s.width, 'opening width'); chk(s.height, 'height'); chk(s.leftLean, 'left wall lean'); chk(s.rightLean, 'right wall lean');
-    s.pieces.forEach((p, j) => { const n = (j + 1) + ' · ' + pieceName(p); chk(p.width, n + ' width'); chk(p.ool, n + ' curb'); chk(p.notchH, n + ' notch height'); chk(p.notchD, n + ' notch depth'); chk(p.height, n + ' height'); chk(p.kneeWall, n + ' ' + sitsOn(p)); chk(p.kneeDraw, n + ' ' + sitsOn(p)); chk(p.notchTop, n + ' knee wall top'); chk(p.notchFace, n + ' knee wall face'); });
+    s.pieces.forEach((p, j) => { const n = (j + 1) + ' · ' + pieceName(p); chk(p.width, n + ' width'); chk(p.ool, n + ' curb'); chk(p.notchH, n + ' notch height'); chk(p.notchD, n + ' notch depth'); chk(p.height, n + ' height'); chk(p.kneeWall, n + ' ' + sitsOn(p)); chk(p.kneeDraw, n + ' ' + sitsOn(p)); chk(p.notchTop, n + ' knee wall top'); chk(p.notchFace, n + ' knee wall face'); chk(p.radiusSize, n + ' radius'); });
     if (res.showers[i] && res.showers[i].measured && lonePanel(s) && !wallsAt(s)) res.showers[i].result.checks.unshift({ level: 'red', msg: 'Pick where the panel meets a wall (Sizes): left, right or both. It sets the clamps.' });
     if (res.showers[i] && res.showers[i].measured && !s.slider && !stepByGlass(s) && s.pieces.some(p => p.type === 'step' && !NICE(p.kneeWall) && !NICE(p.height))) res.showers[i].result.checks.unshift({ level: 'red', msg: 'Enter the ' + sitsOnOf(s) + ' height for the step panel (Sizes). Height is the full height: ' + sitsOnOf(s) + ' plus glass.' });
     if (bad.length && res.showers[i]) res.showers[i].result.checks.unshift({ level: 'red', msg: "Can't read " + bad.join(', ') + '. Type a number like 57-13/16 or 1/4.' });
@@ -3380,7 +3413,7 @@ function outageCard(p, i) {
       ${lowSel('p' + i + '_oolLow', 'data-p="' + i + '.oolLow"', p.type === 'step' ? SitsOn(p) + ' top' : 'Curb')}
       ${notch ? pf(i, 'notchTop', 'Notch horizontal: knee wall top out of level', 'data-dim placeholder="0"') + `${lowSel('p' + i + '_notchTopLow', 'data-p="' + i + '.notchTopLow"', 'Knee wall top')}` : ''}
       ${notch ? pf(i, 'notchFace', 'Notch vertical: knee wall face out of plumb', 'data-dim placeholder="0"') + `<label class="f">Knee wall face<select id="p${i}_notchFaceDir" data-p="${i}.notchFaceDir"><option value="plumb">plumb</option><option value="out">top leans out (toward the glass)</option><option value="in">top leans in (away from the glass)</option></select></label>` : ''}
-      ${pf(i, 'clip', 'Clipped corners', 'inputmode="numeric" placeholder="0"')}${pf(i, 'radius', 'Radius corners', 'inputmode="numeric" placeholder="0"')}
+      ${pf(i, 'clip', 'Clipped corners', 'inputmode="numeric" placeholder="0"')}${pf(i, 'radius', 'Radius corners', 'inputmode="numeric" placeholder="0"')}${pf(i, 'radiusSize', 'Radius size (6 if left blank)', 'data-dim placeholder="6"')}
     </div></div>`;
 }
 // Basco series: what the typed model is, and its stock heights (the Height box takes any other: custom XKD, +$100)
