@@ -47,12 +47,11 @@ input,select,button{font:inherit;font-size:16px;color:inherit}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 110px;max-width:1240px;margin:0 auto}
 .ins{order:1}.res{order:2}
 @media(min-width:960px){.wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:16px}.steps button[data-step=price]{display:none}}
-/* one step at a time on a phone: Glass, Sizes, Outages, Extras, Price */
+/* one step at a time on a phone: Materials, Sizes, Outages, Extras, Price */
 @media(max-width:959px){body:not([data-step=price]) .res{display:none}body[data-step=price] #showerForm{display:none}}
 body:not([data-step=measure]):not([data-step=outages]) #fig,body:not([data-step=measure]):not([data-step=outages]) #figHint{display:none}
 .steps{display:grid;grid-template-columns:repeat(5,auto);gap:0;margin:4px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 @media(min-width:960px){.steps{grid-template-columns:repeat(4,auto)}}
-@media(max-width:959px){.steps .wide{display:none}}
 @media(max-width:480px){#steps button .n{display:none}}
 body:not([data-step=glass]) #matBox{display:none}
 .steps button{min-height:48px;border:0;border-right:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;padding:0 4px}
@@ -158,6 +157,10 @@ body.picking #fig,body.picking #figHint{display:none}
 .seg button:disabled{color:var(--mute);background:transparent;opacity:.6;cursor:not-allowed;text-decoration:line-through}
 .why{margin:4px 0 0;font-size:14px;color:var(--mute)}
 .lays button:disabled{opacity:.5;cursor:not-allowed}.lays small{font-size:12px;font-weight:400}
+.lays button[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+#steps{grid-template-columns:repeat(6,auto)}
+@media(min-width:960px){#steps{grid-template-columns:repeat(5,auto)}}
+@media(max-width:480px){#steps{grid-template-columns:repeat(3,1fr)}#steps button:nth-child(-n+3){border-bottom:1px solid var(--line)}#steps button:nth-child(3){border-right:0}}
 </style>
 <div class="drawnote"><span><b>Test page.</b> Same prices as the live app; quotes here are kept apart from it.</span><button type="button" class="btn sm" data-dx="live">Copy in my live quote</button><span id="drawMsg" role="status"></span></div>
 
@@ -250,7 +253,7 @@ label.pt{margin-top:10px}
     <h2>Showers</h2>
     <div class="tabs" id="tabs"></div>
     <div class="steps" id="steps" role="tablist">
-      <button type="button" data-step="glass"><span class="n">1</span>Glass<span class="wide"> &amp; hardware</span></button>
+      <button type="button" data-step="glass"><span class="n">1</span>Materials</button>
       <button type="button" data-step="measure"><span class="n">2</span>Sizes</button>
       <button type="button" data-step="outages"><span class="n">3</span>Outages</button>
       <button type="button" data-step="extras"><span class="n">4</span>Extras</button>
@@ -264,7 +267,7 @@ label.pt{margin-top:10px}
       <label class="f">Glass<select id="j_glass" data-j="glass"></select></label>
       <label class="f">Hinges<select id="j_hinge" data-j="hinge"><option value="CLNF1">Standard wall mount (CLNF1)</option><option value="CLN02">Offset (CLN02)</option><option value="PASF1">Heavy duty (PASF1)</option><option value="PAT01">Pivot (Patriot PAT01)</option></select></label>
       <label class="f">Clamps<select id="j_clamp" data-j="clamp"><option value="CBU4">Standard (CBU4)</option><option value="CBU6">Offset leg (CBU6)</option></select></label>
-      <label class="f" style="grid-column:1/-1">Handle<select id="j_handle" data-j="handle"></select></label>
+      <label class="f" style="grid-column:1/-1">Handle<select id="j_handle" data-j="handle"></select><span class="note" id="handleNote" style="margin:4px 0 0"></span></label>
     </div>
     <div id="showerForm"></div>
   </div>
@@ -3242,6 +3245,34 @@ function renderRatesMenu() {
 }
 $('j_finish').innerHTML = '<option value="">Pick a finish</option>' + FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
 // Handle choices (engine HANDLES, from FHC): grouped; the first one is the standard 8" c-pull
+// What a handle adds to one door over the standard one, on this job's finish, glass, hinges and customer type (Colby 12/22/26):
+// a plain 28 x 80 door priced both ways, so it's the engine's own number. Null until the finish and customer type are picked.
+let handleMemo = { key: '', add: null };
+function handleAdds() {
+  if (!R || !S || !S.finish || !S.customerType) return null;
+  const key = JSON.stringify([S.finish, S.thick, S.glass, S.hinge, S.clamp, priceType()]);
+  if (handleMemo.key === key && handleMemo.R === R && handleMemo.PL === PL && handleMemo.VT === VT) return handleMemo.add;
+  const one = part => {
+    const r = priceJob({ customer: {}, quoteNumber: '', customerType: priceType(), finish: S.finish, glass: { thickness: S.thick || '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp, handle: part,
+      showers: [{ label: 'x', opening: { width: 28, height: 80 }, layout: { leftLean: 0, rightLean: 0, pieces: [{ type: 'door', ret: 0, hingeSide: 'left' }] }, enduroshield: false }] }, R, PL, VT).showers[0];
+    return { total: r.total, red: r.result.checks.filter(c => c.level === 'red').length };
+  };
+  let add = null;
+  try { const std = one(HANDLES[0].part); add = {}; for (const h of HANDLES) { const x = one(h.part); add[h.part] = x.red > std.red ? null : x.total - std.total; } } catch (e) { add = null; }
+  handleMemo = { key, add, R, PL, VT };
+  return add;
+}
+const addText = n => n === null ? 'no price in this finish' : n > 0 ? '+' + usd(n) : n < 0 ? '−' + usd(-n) : '';
+// the prices in the handle lists follow the finish, glass and customer type; the picked handle stays picked
+function showHandleAdds() {
+  const add = handleAdds();
+  for (const id of ['j_handle', 's_handle']) for (const o of ($(id) ? $(id).options : [])) {
+    const h = HANDLES.find(x => x.part === o.value), t = h && add ? addText(add[h.part]) || (h === HANDLES[0] ? '' : 'same price') : '';
+    if (h) { const name = h.name + (h.fhc ? ' (FHC order)' : '') + (t ? ': ' + t : ''); if (o.textContent !== name) o.textContent = name; }
+  }
+  const el = $('handleNote'), n = add && add[S.handle || HANDLES[0].part];
+  if (el) el.textContent = !add ? 'Pick the finish and the customer type to see what each handle adds.' : n === null ? 'No price for this handle in this finish.' : n ? 'This handle ' + (n > 0 ? 'adds ' : 'takes off ') + usd(Math.abs(n)) + ' a door.' : 'Prices are what each handle adds, per door.';
+}
 const handleOpts = () => [...new Set(HANDLES.map(h => h.group))].map(g => `<optgroup label="${g}">` + HANDLES.filter(h => h.group === g).map(h => `<option value="${h.part}">${h.name.replace(/"/g, '&quot;')}${h.fhc ? ' (FHC order)' : ''}</option>`).join('') + '</optgroup>').join('');
 $('j_handle').innerHTML = handleOpts();
 function fillGlass() {
@@ -3560,6 +3591,7 @@ function bascoCard(s) {
       ${hinged ? '' : 'The two bypass panels\' Enduroshield sizes come from the opening (half the width + overlap). '}Panels are never described as reversible.</p>`;
 }
 let step = 'measure';
+let firstStep = () => S.finish ? 'measure' : 'glass';   // a new job starts on its materials
 function setStep(st) {
   if (st === 'price' && matchMedia('(min-width:960px)').matches) st = 'measure';
   step = st; document.body.dataset.step = st;
@@ -3596,7 +3628,7 @@ function renderShower() {
     ${s.pieces.map((p, i) => pieceCard(p, i, s.pieces.length, autoClamps[i])).join('')}
     <p class="note" style="margin-top:10px">Add a piece on the right end:</p>
     <div class="seg" style="margin-top:6px">${po ? '' : '<button type="button" data-pa="add:door">+ Door</button>'}<button type="button" data-pa="add:panel">+ Panel</button><button type="button" data-pa="add:notch">+ Notch panel</button><button type="button" data-pa="add:step">+ Step panel</button><button type="button" data-pa="add:gap">+ Gap</button></div>`}
-    <div class="row" style="margin-top:16px"><button class="btn" type="button" data-go="glass">Back: Glass</button><button class="btn primary" type="button" data-go="outages">Next: Outages</button></div>`;
+    <div class="row" style="margin-top:16px"><button class="btn" type="button" data-go="glass">Back: Materials</button><button class="btn primary" type="button" data-go="outages">Next: Outages</button></div>`;
   const outages = `
     <h3 style="margin-top:0">Walls</h3>
     <div class="grid">
@@ -3659,6 +3691,7 @@ function markSegs() {
   for (const id of ['j_hinge', 'j_handle']) $(id).closest('label').hidden = noHw || allPanelOnly();
   for (const id of ['j_clamp', 'j_thick']) $(id).closest('label').hidden = noHw;
   $('j_job').closest('label').hidden = isHome();
+  showHandleAdds();
   for (const g of document.querySelectorAll('[data-seg]')) for (const b of g.children) b.setAttribute('aria-pressed', S[g.dataset.seg] === b.dataset.v);
 }
 function checkDims() {
@@ -3754,6 +3787,7 @@ function draw(sh, s) {
 let last = null;
 function render() {
   const res = priceAll(); last = res;
+  showHandleAdds();
   if (res.error) { $('flags').innerHTML = `<div class="flag red">${esc(res.error)}</div>`; return; }
   const sh = res.showers[S.active], s = S.showers[S.active], r = sh.result;
   $('resTitle').textContent = sh.label;
@@ -3954,7 +3988,7 @@ document.addEventListener('click', e => {
     if (S.showers.length > 1) { S.showers.splice(S.active, 1); S.active = Math.max(0, S.active - 1); renderTabs(); renderShower(); }
   } else if (b.id === 'undoBtn') { undo(); return;
   } else if (b.id === 'newJob') {
-    if (b.dataset.arm) { S = blankJob(); custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) { /* ok */ } openPiece = 0; setStep('glass'); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
+    if (b.dataset.arm) { S = blankJob(); custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) { /* ok */ } openPiece = 0; setStep(firstStep()); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
     else { b.dataset.arm = 1; b.textContent = 'Tap again to clear'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'New job'; }, 4000); return; }
   } else if (b.id === 'copyBtn') {
     const txt = summary(), box = $('copyBox');
@@ -4669,8 +4703,8 @@ function flipShower(s) {
   for (const [a, b] of [['leftLean', 'rightLean'], ['leftLeanDir', 'rightLeanDir'], ['transomL', 'transomR']]) { const t = s[a]; s[a] = s[b]; s[b] = t; }
   for (const k of ['ceilLow', 'curbLow', 'bascoHinge', 'bascoSide']) if (s[k]) s[k] = swapSide(s[k]);
 }
-let picking = false, flipPick = false, hingePick = 'left', tab = 'dp', selWhat = 'all', selSide = 'left';
-const needPick = s => picking || (!s.picked && !NICE(s.width) && !NICE(s.height) && !s.slider && s.pieces.every(p => !NICE(p.width)));
+let flipPick = false, hingePick = 'left', tab = 'dp', selWhat = 'all', selSide = 'left';
+const needPick = s => !s.picked && !NICE(s.width) && !NICE(s.height) && !s.slider && s.pieces.every(p => !NICE(p.width));
 // a layout's pieces as picked: which side it's on, then which side the door hinges
 function layPieces(L) {
   const ps = flipPick && !L.pair ? flipPieces(L.make()) : L.make();
@@ -4690,7 +4724,7 @@ function useLayout(s, L) {
   const open = L.open ? (flipPick ? OTHER[L.open] : L.open) : '';
   s.loneBothWalls = false;
   for (const sd of ['left', 'right']) { if (sd === open) { s[sd + 'Lean'] = ''; s[sd + 'LeanDir'] = 'open'; } else if (s[sd + 'LeanDir'] === 'open') s[sd + 'LeanDir'] = 'plumb'; }
-  s.picked = L.id; S.example = false; picking = false; openPiece = 0; selWhat = 'all'; flipPick = false; hingePick = 'left';
+  s.picked = L.id; S.example = false; openPiece = 0; selWhat = 'all'; flipPick = false; hingePick = 'left';
 }
 // a small picture of a layout: same rules as the big drawing, no sizes
 function thumb(L) {
@@ -4722,18 +4756,24 @@ function thumb(L) {
 const pickRow = (what, label, opts, cur) => `<div class="fs pk"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" data-dx="${what}" data-v="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}</div></div>`;
 function pickerHtml(s) {
   const T = TABS.find(x => x.id === tab) || TABS[2];
-  return `<h3 style="margin:0 0 8px">Pick the shower</h3>
+  return `<h3 style="margin:0 0 8px">Pick a template</h3>
   <div class="laytabs" role="tablist" aria-label="Shower style">${TABS.map(x => `<button type="button" role="tab" data-dx="tab" data-v="${x.id}" aria-selected="${x === T}">${esc(x.name)}</button>`).join('')}</div>
   <div class="pks">${T.side ? pickRow('side', T.side[0], T.side[1] === 'Left' ? [['0', 'Left'], ['1', 'Right']] : [['1', 'Left'], ['0', 'Right']], flipPick ? '1' : '0') : ''}
   ${T.hinge ? pickRow('hinge', 'Door hinges on the', [['left', 'Left'], ['right', 'Right']], hingePick) : ''}</div>
-  <div class="lays">${T.lays.map(L => { const no = L.slider === 'hydroslide' ? hydroWhy() : ''; return `<button type="button" data-lay="${L.id}"${no ? ' disabled' : ''}>${thumb(L)}<span>${esc(L.name)}</span>${no ? `<small>${esc(no)}</small>` : ''}</button>`; }).join('')}</div>
+  <div class="lays">${T.lays.map(L => { const no = L.slider === 'hydroslide' ? hydroWhy() : ''; return `<button type="button" data-lay="${L.id}" aria-pressed="${L.id === s.picked}"${no ? ' disabled' : ''}>${thumb(L)}<span>${esc(L.name)}</span>${no ? `<small>${esc(no)}</small>` : ''}</button>`; }).join('')}</div>
   <p class="note">As you face it from outside. You can change any piece after.</p>
-  <div class="row" style="margin-top:12px;justify-content:flex-start"><button type="button" class="btn" data-lay="own">+ Build my own</button>${picking ? '<button type="button" class="btn" data-dx="pickcancel">Keep the layout I have</button>' : ''}</div>`;
+  <div class="row" style="margin-top:12px;justify-content:flex-start"><button type="button" class="btn" data-lay="own">+ Build my own</button>${needPick(s) ? '' : '<button type="button" class="btn primary" data-go="glass">Next: Materials</button>'}</div>`;
 }
 
 // ---------- 2. the drawing: sizes and outages typed right on it
 const ownForm = s => isBasco(s);   // Basco keeps the live page's Sizes and Outages forms
-const live = { draw, renderShower, render, setStep, kpOpen };
+const live = { draw, renderShower, render, setStep, kpOpen, firstStep };
+// Template is the first tab (Colby 12/22/26); a shower with none picked yet opens on it
+$('steps').insertAdjacentHTML('afterbegin', '<button type="button" data-step="template"><span class="n"></span>Template</button>');
+$('steps').querySelectorAll('.n').forEach((n, i) => { n.textContent = i + 1; });
+firstStep = () => needPick(S.showers[S.active]) ? 'template' : live.firstStep();
+const afterPick = () => setStep(S.finish ? 'measure' : 'glass');
+const openTemplates = () => { flipPick = false; hingePick = 'left'; const id = S.showers[S.active].picked; tab = (TABS.find(t => t.lays.some(L => L.id === id)) || { id: tab }).id; };
 $('fig').insertAdjacentHTML('beforeend', '<div id="dims"></div>');
 $('kpLabel').insertAdjacentHTML('afterend', '<span id="kpPrice"></span>');
 const inchTxt = n => formatInches(n).replace(/"/g, '');
@@ -4982,7 +5022,7 @@ function wallPanel(s, side) {
 const wallsSeg = s => segs('s_wallsAt', 'data-walls', 'The glass meets a wall on the', [['left', 'Left'], ['right', 'Right'], ['both', 'Left and right']]);
 function allPanel(s) {
   const po = panelOnly(s);
-  return `<div class="pc"><div class="row"><b>Whole shower</b><span class="pcb"><button type="button" class="btn sm" data-dx="pick">Change layout</button>${s.slider ? '' : '<button type="button" class="btn sm" data-dx="flip">⇄ Flip</button>'}</span></div>
+  return `<div class="pc"><div class="row"><b>Whole shower</b><span class="pcb"><button type="button" class="btn sm" data-dx="pick">Change template</button>${s.slider ? '' : '<button type="button" class="btn sm" data-dx="flip">⇄ Flip</button>'}</span></div>
     ${po ? wallsSeg(s) : ''}
     ${s.slider ? `<div class="grid" style="margin-top:10px"><label class="f">Slider<select id="s_slider" data-s="slider">${[['napa', 'NAPA bypass'], ...['clearwater', 'crescent', 'serenity', 'denali', 'pacifica', 'hydroslide'].map(k => [k, SLIDERS[k].name])].map(([v, t]) => { const no = v === 'hydroslide' && hydroWhy(); return `<option value="${v}"${no ? ' disabled' : ''}>${t}${no ? ' (' + no + ')' : ''}</option>`; }).join('')}</select></label></div>` +
       (s.slider !== 'napa' ? segs('s_sliderMount', 'data-s="sliderMount"', 'Fixed panel held by', [['clamps', 'Clamps'], ['channel', 'U-channel']]) : '') : ''}
@@ -5006,10 +5046,12 @@ function fillPanel() {
 }
 const onDrawing = () => (step === 'measure' || step === 'outages') && !ownForm(S.showers[S.active]);
 renderShower = function () {
-  const s = S.showers[S.active], pick = step === 'measure' && needPick(s);
+  const s = S.showers[S.active];
+  if (step === 'measure' && needPick(s)) setStep('template');
+  const pick = step === 'template';
   document.body.classList.toggle('picking', pick);
   $('figHint').textContent = ownForm(s) ? '' : step === 'outages' ? 'Type an outage in its box, or tap a wall or a piece for which way it goes.' : 'Tap a size to type it. Tap a piece of glass or a wall to change it.';
-  if (pick) { $('showerForm').innerHTML = pickerHtml(s); return; }
+  if (pick) { $('showerForm').innerHTML = pickerHtml(s); markSegs(); return; }
   if (!onDrawing()) return live.renderShower();
   kneeSync(s);
   for (const k of ['leftLean', 'rightLean']) if ((!NICE(s[k]) && s[k + 'Dir'] !== 'in' && s[k + 'Dir'] !== 'open') || (s[k + 'Dir'] === 'open' && s.slider)) s[k + 'Dir'] = s[k + 'Dir'] === 'out' && asked === k ? 'out' : 'plumb';
@@ -5018,7 +5060,7 @@ renderShower = function () {
   if (s.slider && selWhat === 'piece') selWhat = 'all';
   $('showerForm').innerHTML = (selWhat === 'piece' ? piecePanel(s, s.pieces[openPiece], openPiece, s.pieces.length) : selWhat === 'wall' ? wallPanel(s, selSide) : allPanel(s)) +
     (selWhat === 'all' ? '' : '<div class="row" style="justify-content:flex-start"><button type="button" class="btn sm" data-dx="all">Whole shower</button></div>') +
-    `<div class="row" style="margin-top:16px">${step === 'outages' ? '<button class="btn" type="button" data-go="measure">Back: Sizes</button><button class="btn primary" type="button" data-go="extras">Next: Extras</button>' : '<button class="btn" type="button" data-go="glass">Back: Glass</button><button class="btn primary" type="button" data-go="outages">Next: Outages</button>'}</div>`;
+    `<div class="row" style="margin-top:16px">${step === 'outages' ? '<button class="btn" type="button" data-go="measure">Back: Sizes</button><button class="btn primary" type="button" data-go="extras">Next: Extras</button>' : '<button class="btn" type="button" data-go="glass">Back: Materials</button><button class="btn primary" type="button" data-go="outages">Next: Outages</button>'}</div>`;
   if (useKeypad()) for (const el of $('showerForm').querySelectorAll('input[data-dim]')) el.setAttribute('inputmode', 'none');
   markSegs(); fillPanel(); checkDims();
   draw(last && !last.error ? last.showers[S.active] : null, s);
@@ -5026,10 +5068,10 @@ renderShower = function () {
 let asked = '';   // a direction just picked with no amount yet: keep it until the amount is typed
 render = function () {
   live.render();
-  const s = S.showers[S.active], pick = step === 'measure' && needPick(s);
+  const s = S.showers[S.active];
   if (!NICE($('jobSum').textContent)) $('jobSum').textContent = 'customer, address, photos';
   $('kpPrice').textContent = $('price').textContent && !(last && last.error) ? $('price').textContent : '';
-  if (pick || !onDrawing()) return;
+  if (!onDrawing()) return;
   if (last && last.error) draw(null, s);
   fillPanel();
 };
@@ -5065,12 +5107,12 @@ document.addEventListener('click', e => {   // before the page's own click code
   const b = e.target.closest('button'); if (!b) return;
   const s = S.showers[S.active], done = () => { S.example = false; save(); render(); renderShower(); };
   if (b.dataset.pa) { pickSel(b.dataset.pa.startsWith('del') ? 'all' : 'piece', openPiece); return; }
-  if (b.dataset.tab || b.id === 'newJob' || b.id === 'dupShower' || b.id === 'delShower') { picking = false; pickSel('all'); return; }
-  if (b.dataset.step || b.dataset.go) { picking = false; return; }
+  if (b.dataset.tab || b.id === 'newJob' || b.id === 'dupShower' || b.id === 'delShower') { pickSel('all'); return; }
+  if (b.dataset.step || b.dataset.go) { if (b.dataset.step === 'template') openTemplates(); return; }
   if (b.dataset.lay) {
     e.stopPropagation();
-    if (b.dataset.lay === 'own') { picking = false; s.picked = 'own'; if (s.slider) s.slider = ''; flipPick = false; hingePick = 'left'; pickSel('all'); done(); return; }
-    useLayout(s, LAYOUTS.find(L => L.id === b.dataset.lay)); done();
+    if (b.dataset.lay === 'own') { s.picked = 'own'; if (s.slider) s.slider = ''; flipPick = false; hingePick = 'left'; pickSel('all'); afterPick(); done(); return; }
+    useLayout(s, LAYOUTS.find(L => L.id === b.dataset.lay)); afterPick(); done();
     $('steps').scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
   }
   if (b.dataset.set) {
@@ -5088,20 +5130,19 @@ document.addEventListener('click', e => {   // before the page's own click code
     if (d === 'tab') { tab = b.dataset.v; renderShower(); }
     else if (d === 'side') { const f = b.dataset.v === '1'; if (f !== flipPick) { flipPick = f; hingePick = OTHER[hingePick]; } renderShower(); }   // the picture turns over, hinges and all
     else if (d === 'hinge') { hingePick = b.dataset.v; renderShower(); }
-    else if (d === 'pick') { picking = true; flipPick = false; hingePick = 'left'; tab = (TABS.find(t => t.lays.some(L => L.id === s.picked)) || { id: tab }).id; setStep('measure'); renderShower(); }
-    else if (d === 'pickcancel') { picking = false; renderShower(); }
+    else if (d === 'pick') { openTemplates(); setStep('template'); renderShower(); }
     else if (d === 'all') { pickSel('all'); renderShower(); }
     else if (d === 'flip') { flipShower(s); pickSel('all'); done(); }
     else if (d === 'live') {   // bring the quote on the live page over to try it here
       let q = null; try { q = JSON.parse(localStorage.getItem(LIVE_KEY)); } catch (x) { /* none */ }
       if (!q || !q.showers || !q.showers.length) { $('drawMsg').textContent = 'No quote on the live app on this phone.'; return; }
       S = q; S.showers.forEach(migrate); S.showers.forEach(x => { x.picked = x.picked || 'live'; }); if (S.active >= S.showers.length) S.active = 0;
-      picking = false; pickSel('all'); setJob(); renderTabs(); done(); $('drawMsg').textContent = 'Copied in. Changes here stay on this test page.';
+      pickSel('all'); setStep('measure'); setJob(); renderTabs(); done(); $('drawMsg').textContent = 'Copied in. Changes here stay on this test page.';
     }
   }
 }, true);
 
-setStep(S.finish ? 'measure' : 'glass');   // a new job starts on its glass and hardware
+setStep(firstStep());
 $('jobBox').open = false;
 setJob(); renderTabs(); renderShower(); render();
 }

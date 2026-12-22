@@ -47,12 +47,11 @@ input,select,button{font:inherit;font-size:16px;color:inherit}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 110px;max-width:1240px;margin:0 auto}
 .ins{order:1}.res{order:2}
 @media(min-width:960px){.wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:16px}.steps button[data-step=price]{display:none}}
-/* one step at a time on a phone: Glass, Sizes, Outages, Extras, Price */
+/* one step at a time on a phone: Materials, Sizes, Outages, Extras, Price */
 @media(max-width:959px){body:not([data-step=price]) .res{display:none}body[data-step=price] #showerForm{display:none}}
 body:not([data-step=measure]):not([data-step=outages]) #fig,body:not([data-step=measure]):not([data-step=outages]) #figHint{display:none}
 .steps{display:grid;grid-template-columns:repeat(5,auto);gap:0;margin:4px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 @media(min-width:960px){.steps{grid-template-columns:repeat(4,auto)}}
-@media(max-width:959px){.steps .wide{display:none}}
 @media(max-width:480px){#steps button .n{display:none}}
 body:not([data-step=glass]) #matBox{display:none}
 .steps button{min-height:48px;border:0;border-right:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;padding:0 4px}
@@ -213,7 +212,7 @@ label.pt{margin-top:10px}
     <h2>Showers</h2>
     <div class="tabs" id="tabs"></div>
     <div class="steps" id="steps" role="tablist">
-      <button type="button" data-step="glass"><span class="n">1</span>Glass<span class="wide"> &amp; hardware</span></button>
+      <button type="button" data-step="glass"><span class="n">1</span>Materials</button>
       <button type="button" data-step="measure"><span class="n">2</span>Sizes</button>
       <button type="button" data-step="outages"><span class="n">3</span>Outages</button>
       <button type="button" data-step="extras"><span class="n">4</span>Extras</button>
@@ -227,7 +226,7 @@ label.pt{margin-top:10px}
       <label class="f">Glass<select id="j_glass" data-j="glass"></select></label>
       <label class="f">Hinges<select id="j_hinge" data-j="hinge"><option value="CLNF1">Standard wall mount (CLNF1)</option><option value="CLN02">Offset (CLN02)</option><option value="PASF1">Heavy duty (PASF1)</option><option value="PAT01">Pivot (Patriot PAT01)</option></select></label>
       <label class="f">Clamps<select id="j_clamp" data-j="clamp"><option value="CBU4">Standard (CBU4)</option><option value="CBU6">Offset leg (CBU6)</option></select></label>
-      <label class="f" style="grid-column:1/-1">Handle<select id="j_handle" data-j="handle"></select></label>
+      <label class="f" style="grid-column:1/-1">Handle<select id="j_handle" data-j="handle"></select><span class="note" id="handleNote" style="margin:4px 0 0"></span></label>
     </div>
     <div id="showerForm"></div>
   </div>
@@ -3205,6 +3204,34 @@ function renderRatesMenu() {
 }
 $('j_finish').innerHTML = '<option value="">Pick a finish</option>' + FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
 // Handle choices (engine HANDLES, from FHC): grouped; the first one is the standard 8" c-pull
+// What a handle adds to one door over the standard one, on this job's finish, glass, hinges and customer type (Colby 12/22/26):
+// a plain 28 x 80 door priced both ways, so it's the engine's own number. Null until the finish and customer type are picked.
+let handleMemo = { key: '', add: null };
+function handleAdds() {
+  if (!R || !S || !S.finish || !S.customerType) return null;
+  const key = JSON.stringify([S.finish, S.thick, S.glass, S.hinge, S.clamp, priceType()]);
+  if (handleMemo.key === key && handleMemo.R === R && handleMemo.PL === PL && handleMemo.VT === VT) return handleMemo.add;
+  const one = part => {
+    const r = priceJob({ customer: {}, quoteNumber: '', customerType: priceType(), finish: S.finish, glass: { thickness: S.thick || '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp, handle: part,
+      showers: [{ label: 'x', opening: { width: 28, height: 80 }, layout: { leftLean: 0, rightLean: 0, pieces: [{ type: 'door', ret: 0, hingeSide: 'left' }] }, enduroshield: false }] }, R, PL, VT).showers[0];
+    return { total: r.total, red: r.result.checks.filter(c => c.level === 'red').length };
+  };
+  let add = null;
+  try { const std = one(HANDLES[0].part); add = {}; for (const h of HANDLES) { const x = one(h.part); add[h.part] = x.red > std.red ? null : x.total - std.total; } } catch (e) { add = null; }
+  handleMemo = { key, add, R, PL, VT };
+  return add;
+}
+const addText = n => n === null ? 'no price in this finish' : n > 0 ? '+' + usd(n) : n < 0 ? '−' + usd(-n) : '';
+// the prices in the handle lists follow the finish, glass and customer type; the picked handle stays picked
+function showHandleAdds() {
+  const add = handleAdds();
+  for (const id of ['j_handle', 's_handle']) for (const o of ($(id) ? $(id).options : [])) {
+    const h = HANDLES.find(x => x.part === o.value), t = h && add ? addText(add[h.part]) || (h === HANDLES[0] ? '' : 'same price') : '';
+    if (h) { const name = h.name + (h.fhc ? ' (FHC order)' : '') + (t ? ': ' + t : ''); if (o.textContent !== name) o.textContent = name; }
+  }
+  const el = $('handleNote'), n = add && add[S.handle || HANDLES[0].part];
+  if (el) el.textContent = !add ? 'Pick the finish and the customer type to see what each handle adds.' : n === null ? 'No price for this handle in this finish.' : n ? 'This handle ' + (n > 0 ? 'adds ' : 'takes off ') + usd(Math.abs(n)) + ' a door.' : 'Prices are what each handle adds, per door.';
+}
 const handleOpts = () => [...new Set(HANDLES.map(h => h.group))].map(g => `<optgroup label="${g}">` + HANDLES.filter(h => h.group === g).map(h => `<option value="${h.part}">${h.name.replace(/"/g, '&quot;')}${h.fhc ? ' (FHC order)' : ''}</option>`).join('') + '</optgroup>').join('');
 $('j_handle').innerHTML = handleOpts();
 function fillGlass() {
@@ -3523,6 +3550,7 @@ function bascoCard(s) {
       ${hinged ? '' : 'The two bypass panels\' Enduroshield sizes come from the opening (half the width + overlap). '}Panels are never described as reversible.</p>`;
 }
 let step = 'measure';
+let firstStep = () => S.finish ? 'measure' : 'glass';   // a new job starts on its materials
 function setStep(st) {
   if (st === 'price' && matchMedia('(min-width:960px)').matches) st = 'measure';
   step = st; document.body.dataset.step = st;
@@ -3559,7 +3587,7 @@ function renderShower() {
     ${s.pieces.map((p, i) => pieceCard(p, i, s.pieces.length, autoClamps[i])).join('')}
     <p class="note" style="margin-top:10px">Add a piece on the right end:</p>
     <div class="seg" style="margin-top:6px">${po ? '' : '<button type="button" data-pa="add:door">+ Door</button>'}<button type="button" data-pa="add:panel">+ Panel</button><button type="button" data-pa="add:notch">+ Notch panel</button><button type="button" data-pa="add:step">+ Step panel</button><button type="button" data-pa="add:gap">+ Gap</button></div>`}
-    <div class="row" style="margin-top:16px"><button class="btn" type="button" data-go="glass">Back: Glass</button><button class="btn primary" type="button" data-go="outages">Next: Outages</button></div>`;
+    <div class="row" style="margin-top:16px"><button class="btn" type="button" data-go="glass">Back: Materials</button><button class="btn primary" type="button" data-go="outages">Next: Outages</button></div>`;
   const outages = `
     <h3 style="margin-top:0">Walls</h3>
     <div class="grid">
@@ -3622,6 +3650,7 @@ function markSegs() {
   for (const id of ['j_hinge', 'j_handle']) $(id).closest('label').hidden = noHw || allPanelOnly();
   for (const id of ['j_clamp', 'j_thick']) $(id).closest('label').hidden = noHw;
   $('j_job').closest('label').hidden = isHome();
+  showHandleAdds();
   for (const g of document.querySelectorAll('[data-seg]')) for (const b of g.children) b.setAttribute('aria-pressed', S[g.dataset.seg] === b.dataset.v);
 }
 function checkDims() {
@@ -3717,6 +3746,7 @@ function draw(sh, s) {
 let last = null;
 function render() {
   const res = priceAll(); last = res;
+  showHandleAdds();
   if (res.error) { $('flags').innerHTML = `<div class="flag red">${esc(res.error)}</div>`; return; }
   const sh = res.showers[S.active], s = S.showers[S.active], r = sh.result;
   $('resTitle').textContent = sh.label;
@@ -3917,7 +3947,7 @@ document.addEventListener('click', e => {
     if (S.showers.length > 1) { S.showers.splice(S.active, 1); S.active = Math.max(0, S.active - 1); renderTabs(); renderShower(); }
   } else if (b.id === 'undoBtn') { undo(); return;
   } else if (b.id === 'newJob') {
-    if (b.dataset.arm) { S = blankJob(); custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) { /* ok */ } openPiece = 0; setStep('glass'); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
+    if (b.dataset.arm) { S = blankJob(); custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) { /* ok */ } openPiece = 0; setStep(firstStep()); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
     else { b.dataset.arm = 1; b.textContent = 'Tap again to clear'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'New job'; }, 4000); return; }
   } else if (b.id === 'copyBtn') {
     const txt = summary(), box = $('copyBox');
@@ -4583,7 +4613,7 @@ $('kp').addEventListener('click', e => {
     if (j >= 0 && all[j + 1]) all[j + 1].focus(); else kpClose();
   }
 });
-setStep(S.finish ? 'measure' : 'glass');   // a new job starts on its glass and hardware
+setStep(firstStep());
 $('jobBox').open = !(S.name || S.job || S.address);
 setJob(); renderTabs(); renderShower(); render();
 }
