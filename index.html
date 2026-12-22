@@ -67,6 +67,7 @@ body:not([data-step=measure]):not([data-step=outages]) #fig,body:not([data-step=
 /* fraction keypad */
 .kp{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 20px rgba(0,0,0,.15)}
 .kp[hidden]{display:none}
+.f[hidden]{display:none}
 .kp .shown{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 8px;font-size:15px}
 .kp .shown b{font-family:"Inter Tight",Inter,sans-serif;font-size:24px}
 .kp .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:520px;margin:0 auto}
@@ -1334,6 +1335,11 @@ function priceShower(job, rates, priceList, variance) {
     };
     if (out.notch && !(out.notch.height > 0 && out.notch.depth > 0)) red(name + ': enter the notch height and depth');
     return out;
+  });
+  // A step panel's glass is the shower height less the knee wall: nothing left means the height typed was the glass height
+  all.forEach(function (p, k) {
+    if (p.type !== 'step' || !(H > 0) || !(inch(p.kneeWall) >= H)) return;
+    red(pieces[k].name + ': the knee wall (' + formatInches(inch(p.kneeWall)) + ') is as tall as the shower height (' + formatInches(H) + ') or taller. Height is the full height: knee wall plus glass.');
   });
   // Trulite's builder limits: 60" wide, 120" tall per piece
   pieces.forEach(function (p) {
@@ -2632,11 +2638,19 @@ function proposalShower(input, line, job, single) {
     var anchor = others.filter(function (p) { return !+p.ret; })[0] || others[0] || { i: 0 };
     var rest = others.filter(function (p) { return p !== anchor; }).map(name);
     var gap = all.filter(function (p) { return p.type === 'gap'; })[0];
-    var side = wallSide(anchor) || (anchor.i === 0 ? 'left' : 'right');
-    out.scope = 'Furnish & install (1) frameless shower panel' + (rest.length ? ' with ' + propList(rest) : '') +
-      ' only (no door) per the attached drawing. Panel to be anchored on the ' + side + ' side looking from outside the shower, ' +
+    // one panel: the side with the wall (the other marked open), or both sides when it runs wall to wall
+    var alone = all.length === 1;
+    var side = alone && L.leftOpen && !L.rightOpen ? 'right' : alone && L.loneBothWalls && !L.leftOpen && !L.rightOpen ? 'left & right' :
+      wallSide(anchor) || (anchor.i === 0 ? 'left' : 'right');
+    // a step panel by itself: the glass height, not the shower height
+    var stepH = alone && anchor.type === 'step' && rp[0] && rp[0].raw && rp[0].raw.h > 0 ? propIn(Math.round(rp[0].raw.h * 8) / 8) : '';
+    if (stepH) height = 'glass height above the knee wall to be ' + stepH;
+    out.scope = 'Furnish & install (1) frameless shower ' + (stepH ? 'step ' : '') + 'panel' + (rest.length ? ' with ' + propList(rest) : '') +
+      ' only (no door) per the attached drawing. Panel to be anchored on the ' + side + (side === 'left & right' ? ' sides' : ' side') + ' looking from outside the shower, ' +
       (gap && gap.width ? 'with a ' + propIn(gap.width) + ' door opening, ' : (gap ? 'with a ___ door opening, ' : 'panel to be ' + width(anchor) + ' wide, ')) + height + '.';
-    out.hardware = clamps;
+    var chan = others.some(function (p) { return p.channel; });
+    var clamped = !chan || others.length > 1 || rp.some(function (p) { return p.clamps > 0; });
+    out.hardware = [chan && 'u-channel', clamped && clamps, L.header && 'header', L.supportBar && 'support bar'].filter(Boolean).join(', ');
   } else {
     var saloon = doors.length === 2 && doors[1].i === doors[0].i + 1 && doors[0].hingeSide !== 'right' && doors[1].hingeSide === 'right';
     var d = doors[0], dr = rp[d.i] || {};
@@ -2943,7 +2957,7 @@ function toEngine(s) {
   const o = { label: s.label, option: s.option || undefined, handle: s.handle || undefined, opening: { width: dimN(s.width), height: dimN(s.height) },
     layout: {
       leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', loneBothWalls: !!s.loneBothWalls, leftOpen: s.leftLeanDir === 'open' || undefined, rightOpen: s.rightLeanDir === 'open' || undefined, supportBar: !!s.supportBar, header: !!s.header, slider: s.slider || undefined, sliderMount: s.sliderMount || 'clamps',
-      transom: S.hinge === 'PAT01' && !s.slider && dimN(s.transomW) > 0 && dimN(s.transomH) > 0 ? { width: dimN(s.transomW), height: dimN(s.transomH), left: s.transomL || '', right: s.transomR || '', ceiling: !!s.transomCeil } : undefined,
+      transom: S.hinge === 'PAT01' && !s.slider && !panelOnly(s) && dimN(s.transomW) > 0 && dimN(s.transomH) > 0 ? { width: dimN(s.transomW), height: dimN(s.transomH), left: s.transomL || '', right: s.transomR || '', ceiling: !!s.transomCeil } : undefined,
       pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : dimN(p.width), hingeSide: p.hingeSide,
         notch: p.type === 'notch' ? { height: dimN(p.notchH), depth: dimN(p.notchD) } : undefined,
         notchOut: p.type === 'notch' && (lvl(p.notchTop, p.notchTopLow) || signed(p.notchFace, p.notchFaceDir)) ? { top: lvl(p.notchTop, p.notchTopLow), topLow: p.notchTopLow === 'right' ? 'right' : 'left', face: Math.abs(signed(p.notchFace, p.notchFaceDir)), faceDir: p.notchFaceDir === 'in' ? 'in' : 'out' } : undefined,
@@ -2976,6 +2990,7 @@ function priceAll() {
     const chk = (v, what) => { if (!blankish(v) && !okDim(v)) bad.push(what + ' "' + v + '"'); };
     chk(s.width, 'opening width'); chk(s.height, 'height'); chk(s.leftLean, 'left wall lean'); chk(s.rightLean, 'right wall lean');
     s.pieces.forEach((p, j) => { const n = (j + 1) + ' · ' + pieceName(p); chk(p.width, n + ' width'); chk(p.ool, n + ' curb'); chk(p.notchH, n + ' notch height'); chk(p.notchD, n + ' notch depth'); chk(p.height, n + ' height'); chk(p.kneeWall, n + ' knee wall'); chk(p.notchTop, n + ' knee wall top'); chk(p.notchFace, n + ' knee wall face'); });
+    if (res.showers[i] && res.showers[i].measured && lonePanel(s) && !wallsAt(s)) res.showers[i].result.checks.unshift({ level: 'red', msg: 'Pick where the panel meets a wall (Sizes): left, right or both. It sets the clamps.' });
     if (bad.length && res.showers[i]) res.showers[i].result.checks.unshift({ level: 'red', msg: "Can't read " + bad.join(', ') + '. Type a number like 57-13/16 or 1/4.' });
   });
   return res;
@@ -2983,6 +2998,33 @@ function priceAll() {
 const TYPE_NAME = { door: 'Door', panel: 'Inline panel', notch: 'Inline notch panel', step: 'Inline step panel', gap: 'Gap' };
 // Saloon doors: two doors side by side, hinged on their outer edges (Colby 12/7/26)
 const hasSaloon = s => s.pieces.some((p, i) => i && p.type === 'door' && s.pieces[i - 1].type === 'door' && s.pieces[i - 1].hingeSide !== 'right' && p.hingeSide === 'right');
+// Panel only (Colby 12/22/26): no door in the shower. Read from the pieces, so older saved panel jobs show it too.
+const panelOnly = s => !s.slider && !s.pieces.some(p => p.type === 'door');
+const allPanelOnly = () => S.showers.every(panelOnly);
+const lonePanel = s => panelOnly(s) && s.pieces.length === 1 && s.pieces[0].type !== 'gap';
+function makePanelOnly(s) {
+  s.pieces = s.pieces.filter(p => p.type !== 'door');
+  if (!s.pieces.some(p => p.type !== 'gap')) s.pieces = [P0('panel')];
+  openPiece = 0;
+}
+// back to a shower with a door: the door goes in on the left, between two walls again
+function addDoorBack(s) {
+  if (s.pieces.some(p => p.type === 'door')) return;
+  s.pieces.unshift(P0('door')); openPiece = 0;
+  for (const k of ['leftLeanDir', 'rightLeanDir']) if (s[k] === 'open') s[k] = 'plumb';
+}
+// which ends of a panel-only shower meet a wall; '' = one panel and not picked yet
+function wallsAt(s) {
+  const l = s.leftLeanDir === 'open', r = s.rightLeanDir === 'open';
+  return l && r ? 'none' : r ? 'left' : l ? 'right' : lonePanel(s) && !s.loneBothWalls ? '' : 'both';
+}
+function setWallsAt(s, v) {
+  if (!v) return;
+  for (const [k, on] of [['leftLean', v === 'left' || v === 'both'], ['rightLean', v === 'right' || v === 'both']]) {
+    if (!on) { s[k] = ''; s[k + 'Dir'] = 'open'; } else if (s[k + 'Dir'] === 'open') s[k + 'Dir'] = 'plumb';
+  }
+  s.loneBothWalls = v === 'both';
+}
 function makeSaloon(s) {
   let d = s.pieces.findIndex(p => p.type === 'door' && !+p.ret);
   if (d < 0) { s.pieces.unshift(P0('door')); d = 0; }
@@ -3024,6 +3066,7 @@ function pieceCard(p, i, n, auto) {
       <button type="button" class="btn sm" data-pa="left:${i}" aria-label="Move ${esc(pieceName(p))} left" ${i ? '' : 'disabled'}>◀</button>
       <button type="button" class="btn sm" data-pa="right:${i}" aria-label="Move ${esc(pieceName(p))} right" ${i < n - 1 ? '' : 'disabled'}>▶</button></span></div>
       <div class="sum">${esc(pieceSummary(p, auto))}</div></div>`;
+  const po = panelOnly(S.showers[S.active]), lone = lonePanel(S.showers[S.active]);
   const wLabel = isGap ? 'Gap width (opening)' : ret ? 'Return width' : isDoor ? 'Door width' : 'Width (blank = fills the rest)';
   const cornerSel = (ret === 90 && !isDoor ? `<label class="f">Corner joint<select id="p${i}_junction" data-p="${i}.junction"><option value="square">front panel overlaps (standard)</option><option value="mitre">mitred</option></select></label>` : '')
     + (ret === 135 && !isDoor ? `<label class="f">Corner clamp<select id="p${i}_cornerClamp" data-p="${i}.cornerClamp"><option value="sfc">SFC135 slip-fit (standard)</option><option value="cbu">CBU135 pair (2 holes each panel)</option></select></label>` : '');
@@ -3032,10 +3075,10 @@ function pieceCard(p, i, n, auto) {
       <button type="button" class="btn sm" data-pa="right:${i}" aria-label="Move right" ${i < n - 1 ? '' : 'disabled'}>▶</button>
       <button type="button" class="btn sm" data-pa="del:${i}" aria-label="Remove piece">✕</button></span></div>
     <div class="grid">
-      <label class="f">Piece<select id="p${i}_type" data-p="${i}.type"><option value="door">Door</option><option value="panel">Panel</option><option value="notch">Notch panel</option><option value="step">Step panel</option><option value="gap">Gap (no glass)</option></select></label>
+      <label class="f">Piece<select id="p${i}_type" data-p="${i}.type">${po ? '' : '<option value="door">Door</option>'}<option value="panel">Panel</option><option value="notch">Notch panel</option><option value="step">Step panel</option><option value="gap">Gap (no glass)</option></select></label>
       ${isGap ? '' : `<label class="f">Lines up<select id="p${i}_ret" data-p="${i}.ret"><option value="0">In line (180°)</option><option value="90">90° return</option><option value="135">135° return</option></select></label>`}
       ${isDoor ? `<label class="f">Hinges on<select id="p${i}_hingeSide" data-p="${i}.hingeSide"><option value="left">left side</option><option value="right">right side</option></select></label>` : ''}
-      ${pf(i, 'width', wLabel, `data-dim placeholder="${isDoor && !ret ? '28' : ''}"`)}
+      ${lone && !NICE(p.width) ? '' : pf(i, 'width', wLabel, `data-dim placeholder="${isDoor && !ret ? '28' : ''}"`)}
       ${p.type === 'notch' ? pf(i, 'notchH', 'Notch height (knee wall)', 'data-dim placeholder="36"') + pf(i, 'notchD', 'Notch depth', 'data-dim placeholder="4"') : ''}
       ${p.type === 'step' ? pf(i, 'kneeWall', 'Knee wall height', 'data-dim placeholder="42"') + `<p class="note" style="grid-column:1/-1">A step panel always sits on a knee wall. Its glass height is worked out: shower height − knee wall height, plus any knee wall top outage (Outages tab).</p>` : ''}
       ${cornerSel}
@@ -3118,7 +3161,7 @@ function renderShower() {
   const s = S.showers[S.active];
   const canOpen = !s.slider;   // a wall can be open (no wall) on hinged layouts; sliders and Basco keep both walls
   for (const k of ['leftLean', 'rightLean']) if ((!NICE(s[k]) && s[k + 'Dir'] !== 'in' && s[k + 'Dir'] !== 'open') || (s[k + 'Dir'] === 'open' && !canOpen)) s[k + 'Dir'] = 'plumb';
-  const anyOpen = s.leftLeanDir === 'open' || s.rightLeanDir === 'open';
+  const po = panelOnly(s), lone = lonePanel(s);
   for (const p of s.pieces) if (!NICE(p.ool) && p.oolLow === 'left') p.oolLow = 'level';
   const res = last && !last.error ? last.showers[S.active] : null;
   const autoClamps = res ? res.result.pieces.map(p => p.clamps) : [];
@@ -3126,20 +3169,20 @@ function renderShower() {
   const measure = `
     <div class="grid">${field('label', 'Name (as on paperwork)')}${field('option', 'Option (blank if none)', 'placeholder="option #1"')}
       <label class="f">Finish (whole job)<select data-j="finish"><option value=""${S.finish ? '' : ' selected'}>Pick a finish</option>${FINISHES.map(([v, t]) => `<option value="${v}"${(S.finish || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
-    <h3>Opening</h3>
+    <h3>${lone ? 'Panel' : 'Opening'}</h3>
     <div class="grid">
-      ${field('width', 'Width at the curb', 'data-dim placeholder="57-13/16"')}
-      ${field('height', 'Height', 'data-dim placeholder="80"')}
-      <label class="f">Door type<select id="s_slider" data-s="slider"><option value="">Hinged (frameless)</option><option value="saloon">Saloon doors (pair)</option><option value="napa">NAPA bypass</option><option value="clearwater">Clearwater single slider</option><option value="crescent">Crescent single slider</option><option value="serenity">Serenity single slider</option><option value="denali">Denali single slider</option><option value="pacifica">Pacifica single slider</option><option value="hydroslide">Hydroslide single slider</option><option value="basco">Basco semi-frameless</option></select></label>
+      ${field('width', lone ? 'Panel width' + (s.pieces[0].type === 'step' ? '' : ' at the curb') : 'Width at the curb', `data-dim placeholder="${lone ? '30' : '57-13/16'}"`)}
+      ${field('height', s.pieces.some(p => p.type === 'step') && !s.slider ? 'Full height (knee wall + glass)' : 'Height', 'data-dim placeholder="80"')}
+      <label class="f">Door type<select id="s_slider" data-s="slider"><option value="">Hinged (frameless)</option><option value="saloon">Saloon doors (pair)</option><option value="panel">Panel only (no door)</option><option value="napa">NAPA bypass</option><option value="clearwater">Clearwater single slider</option><option value="crescent">Crescent single slider</option><option value="serenity">Serenity single slider</option><option value="denali">Denali single slider</option><option value="pacifica">Pacifica single slider</option><option value="hydroslide">Hydroslide single slider</option><option value="basco">Basco semi-frameless</option></select></label>
       ${s.slider && s.slider !== 'napa' && !isBasco(s) ? `<label class="f">Fixed panel held by<select id="s_sliderMount" data-s="sliderMount"><option value="clamps">clamps</option><option value="channel">u-channel</option></select></label>` : ''}
-      ${!isBasco(s) && !anyOpen && s.pieces.length === 1 && s.pieces[0].type !== 'door' ? `<label class="chk" style="grid-column:1/-1"><input type="checkbox" id="s_loneBothWalls" data-s="loneBothWalls"> Panel meets a wall at both ends (usually one end is free)</label>` : ''}
+      ${po ? `<label class="f">Meets a wall on the<select id="s_wallsAt" data-walls>${[['', 'Pick one'], ['left', 'left (right side open)'], ['right', 'right (left side open)'], ['both', 'left and right'], ['none', 'no wall']].filter(([v]) => v === wallsAt(s) || (v && v !== 'none')).map(([v, t]) => `<option value="${v}"${v === wallsAt(s) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
       ${!isBasco(s) && s.pieces.some(p => +p.ret) ? `<label class="f">At the corner, measured to<select id="s_measuredTo" data-s="measuredTo"><option value="center">glass centerline (standard)</option><option value="inside">inside face of glass</option><option value="outside">outside face of glass</option></select></label>` : ''}
     </div>
     ${isBasco(s) ? bascoCard(s) : `<h3>Glass, left to right</h3>
     <p class="note">As you face the shower. A return is any piece not in line at 180°. Use ◀ ▶ on any piece to change the order; the sizes you entered move with it.</p>
     ${s.pieces.map((p, i) => pieceCard(p, i, s.pieces.length, autoClamps[i])).join('')}
     <p class="note" style="margin-top:10px">Add a piece on the right end:</p>
-    <div class="seg" style="margin-top:6px"><button type="button" data-pa="add:door">+ Door</button><button type="button" data-pa="add:panel">+ Panel</button><button type="button" data-pa="add:notch">+ Notch panel</button><button type="button" data-pa="add:step">+ Step panel</button><button type="button" data-pa="add:gap">+ Gap</button></div>`}
+    <div class="seg" style="margin-top:6px">${po ? '' : '<button type="button" data-pa="add:door">+ Door</button>'}<button type="button" data-pa="add:panel">+ Panel</button><button type="button" data-pa="add:notch">+ Notch panel</button><button type="button" data-pa="add:step">+ Step panel</button><button type="button" data-pa="add:gap">+ Gap</button></div>`}
     <div class="row" style="margin-top:16px"><span></span><button class="btn primary" type="button" data-go="outages">Next: Outages</button></div>`;
   const outages = `
     <h3 style="margin-top:0">Walls</h3>
@@ -3170,8 +3213,8 @@ function renderShower() {
     <label class="chk"><input type="checkbox" id="s_removeDispose" data-s="removeDispose"> Remove &amp; dispose existing shower</label>
     ${isBasco(s) ? '' : `<label class="chk"><input type="checkbox" id="s_header" data-s="header"> Header across the top (adds PHK95, $90 labor; glass shorter under it)</label>
     <label class="chk"><input type="checkbox" id="s_supportBar" data-s="supportBar"> Support bar needed (only when noted on the paperwork)</label>
-    <div class="grid"><label class="f">Handle on this shower<select id="s_handle" data-s="handle"><option value="">Same as the job</option>${handleOpts()}</select></label></div>
-    ${S.hinge === 'PAT01' && !s.slider ? `<details ${s.transomW ? 'open' : ''}><summary>Transom over the pivot door (no header)</summary>
+    ${po ? '' : `<div class="grid"><label class="f">Handle on this shower<select id="s_handle" data-s="handle"><option value="">Same as the job</option>${handleOpts()}</select></label></div>`}
+    ${S.hinge === 'PAT01' && !s.slider && !po ? `<details ${s.transomW ? 'open' : ''}><summary>Transom over the pivot door (no header)</summary>
       <div class="grid">${field('transomW', 'Transom width', 'inputmode="decimal" placeholder="none"')}${field('transomH', 'Transom height', 'inputmode="decimal"')}
       <label class="f">Left side<select id="s_transomL" data-s="transomL"><option value="">Auto (from the pieces)</option><option value="glass">Glass (CBU180)</option><option value="wall">Wall (clamps)</option></select></label><label class="f">Right side<select id="s_transomR" data-s="transomR"><option value="">Auto (from the pieces)</option><option value="glass">Glass (CBU180)</option><option value="wall">Wall (clamps)</option></select></label></div>
       <label class="chk"><input type="checkbox" id="s_transomCeil" data-s="transomCeil"> Top clamped to the ceiling</label>
@@ -3188,7 +3231,7 @@ function renderShower() {
     const k = el.dataset.s;
     if (el.type === 'checkbox') el.checked = !!s[k]; else el.value = s[k] == null ? '' : s[k];
     if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
-    if (k === 'slider' && !s.slider && hasSaloon(s)) el.value = 'saloon';
+    if (k === 'slider' && !s.slider) el.value = hasSaloon(s) ? 'saloon' : po ? 'panel' : '';
   }
   for (const el of $('showerForm').querySelectorAll('[data-p]')) {
     const [i, k] = el.dataset.p.split('.'); const v = s.pieces[+i][k]; if (el.tagName === 'SELECT' && (v == null || v === '')) el.selectedIndex = 0; else el.value = v == null ? '' : v;
@@ -3199,6 +3242,8 @@ function renderShower() {
   if (last && !last.error && last.showers[S.active]) draw(last.showers[S.active], s);
 }
 function markSegs() {
+  // no door anywhere on the job: hinges and handle don't apply
+  for (const id of ['j_hinge', 'j_handle']) $(id).closest('label').hidden = allPanelOnly();
   for (const g of document.querySelectorAll('[data-seg]')) for (const b of g.children) b.setAttribute('aria-pressed', S[g.dataset.seg] === b.dataset.v);
 }
 function checkDims() {
@@ -3397,6 +3442,7 @@ function setJob() {
 }
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.dataset.walls !== undefined) { const s = S.showers[S.active]; setWallsAt(s, t.value); S.example = false; save(); render(); renderShower(); return; }
   if (t.id === 's_bascoStdH') {
     const s = S.showers[S.active], hf = $('s_height');
     if (+t.value) { s.height = formatInches(+t.value); if (hf) hf.value = s.height; }
@@ -3427,7 +3473,7 @@ document.addEventListener('input', e => {
     if (hv) { const d = readDim(t.value); const side = d && d.side ? d.side : d && d.n > 0 && (s[hv] || 'level') === 'level' ? 'left' : null; if (side) { s[hv] = side; const sel = $('s_' + hv); if (sel) sel.value = side; } }
     if (t.dataset.s === 'bascoModel') { const a = $('bascoAbout'); if (a) a.textContent = bascoAbout(s); }
     if (t.dataset.s === 'label' || t.dataset.s === 'option') renderTabs();
-    if (t.dataset.s === 'slider') { if (s.slider === 'saloon') { s.slider = ''; makeSaloon(s); } save(); renderShower(); }
+    if (t.dataset.s === 'slider') { if (s.slider === 'saloon') { s.slider = ''; makeSaloon(s); } else if (s.slider === 'panel') { s.slider = ''; makePanelOnly(s); } else addDoorBack(s); save(); renderShower(); }
     if (t.dataset.s === 'bascoKind' || t.dataset.s === 'bascoPanels' || t.dataset.s === 'bascoNotched') { save(); renderShower(); }
     checkDims();
   } else return;
@@ -3639,7 +3685,7 @@ function estimateHtml(stamp) {
   const row = (...c) => `<tr>${c.map((x, i) => td(x, i > 0 && /^[\d$×x.,\s-]+$/.test(String(x).replace(/<[^>]+>/g, '')))).join('')}</tr>`;
   const fin = (FINISHES.find(f => f[0] === S.finish) || [, S.finish])[1];
   let h = `<h1>AGM Glass field estimate</h1><p><b>${e(S.name || '')}</b>${jobTitle() ? ' — ' + e(jobTitle()) : ''}<br>Quote # ${e(S.quoteNumber || '(not assigned)')} · ${e(S.customerType || 'customer type not set')} · ${e(stamp)}${S.email ? '<br>' + e(S.email) : ''}</p>
-  <p><b>Finish:</b> ${e(fin || '')} · <b>Glass:</b> ${e(S.thick || '3/8')}" ${e(S.glass)} · <b>Hinges:</b> ${e(S.hinge)} · <b>Clamps:</b> ${e(S.clamp)}<br>Engine ${e(SHOWER_ENGINE_VERSION)} · ${e(rateSource.kind === 'built-in' ? 'built-in rates ' + rateSource.asOf : 'Google Sheets rates ' + rateSource.asOf)}${rateSource.diffs.length ? ' (' + rateSource.diffs.length + ' changes since ' + e(baseLabel()) + ')' : ''}</p>`;
+  <p><b>Finish:</b> ${e(fin || '')} · <b>Glass:</b> ${e(S.thick || '3/8')}" ${e(S.glass)} ${allPanelOnly() ? '' : `· <b>Hinges:</b> ${e(S.hinge)} `}· <b>Clamps:</b> ${e(S.clamp)}<br>Engine ${e(SHOWER_ENGINE_VERSION)} · ${e(rateSource.kind === 'built-in' ? 'built-in rates ' + rateSource.asOf : 'Google Sheets rates ' + rateSource.asOf)}${rateSource.diffs.length ? ' (' + rateSource.diffs.length + ' changes since ' + e(baseLabel()) + ')' : ''}</p>`;
   res.showers.forEach((sh, i) => {
     const r = sh.result, s = S.showers[i], m = r.markups;
     const lean = (v, d) => d === 'open' ? 'open (no wall)' : v && d !== 'plumb' ? `${e(v)}" ${d === 'in' ? 'in' : 'out'}` : 'plumb';
