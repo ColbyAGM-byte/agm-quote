@@ -1363,8 +1363,9 @@ function priceShower(job, rates, priceList, variance) {
     var auto = walls * wallClamps(tall) + floorClamps(floorW);
     // AGM's own count for an in-line fixed panel on one wall (Colby 12/16/26): 24" wide or less, 3 clamps; over 34" wide, 4;
     // 24-34" wide and taller than 84", 4; otherwise 3. Saved designs: 35 of 37 such panels match (Trulite's auto count: 9).
-    // Not under a header, not over 96" tall (those keep Trulite's count), not notch, step, return or slider panels.
-    if (p.kind === 'panel' && !p.ret && !p.slider && !src.channel && !L.header && walls === 1 && tall + JGH <= 96) {
+    // Not under a header, not over 96" tall (those keep Trulite's count), not notch, return or slider panels, and a step
+    // panel only when it's the whole shower (Colby 12/22/26).
+    if ((p.kind === 'panel' || (p.kind === 'step' && lonePanel)) && !p.ret && !p.slider && !src.channel && !L.header && walls === 1 && tall + JGH <= 96) {
       var pw = p.raw.w, ph = tall + JGH;
       auto = pw <= 24 ? 3 : pw > 34 ? 4 : ph > 84 ? 4 : 3;
     }
@@ -2991,6 +2992,7 @@ function priceAll() {
     chk(s.width, 'opening width'); chk(s.height, 'height'); chk(s.leftLean, 'left wall lean'); chk(s.rightLean, 'right wall lean');
     s.pieces.forEach((p, j) => { const n = (j + 1) + ' · ' + pieceName(p); chk(p.width, n + ' width'); chk(p.ool, n + ' curb'); chk(p.notchH, n + ' notch height'); chk(p.notchD, n + ' notch depth'); chk(p.height, n + ' height'); chk(p.kneeWall, n + ' knee wall'); chk(p.notchTop, n + ' knee wall top'); chk(p.notchFace, n + ' knee wall face'); });
     if (res.showers[i] && res.showers[i].measured && lonePanel(s) && !wallsAt(s)) res.showers[i].result.checks.unshift({ level: 'red', msg: 'Pick where the panel meets a wall (Sizes): left, right or both. It sets the clamps.' });
+    if (res.showers[i] && res.showers[i].measured && !s.slider && !stepByGlass(s) && s.pieces.some(p => p.type === 'step' && !NICE(p.kneeWall) && !NICE(p.height))) res.showers[i].result.checks.unshift({ level: 'red', msg: 'Enter the knee wall height for the step panel (Sizes). Height is the full height: knee wall plus glass.' });
     if (bad.length && res.showers[i]) res.showers[i].result.checks.unshift({ level: 'red', msg: "Can't read " + bad.join(', ') + '. Type a number like 57-13/16 or 1/4.' });
   });
   return res;
@@ -3002,6 +3004,9 @@ const hasSaloon = s => s.pieces.some((p, i) => i && p.type === 'door' && s.piece
 const panelOnly = s => !s.slider && !s.pieces.some(p => p.type === 'door');
 const allPanelOnly = () => S.showers.every(panelOnly);
 const lonePanel = s => panelOnly(s) && s.pieces.length === 1 && s.pieces[0].type !== 'gap';
+// A step panel by itself: the height box is the glass height and there's no knee wall to enter (Colby 12/22/26).
+// One saved with a knee wall keeps it (full height less knee wall) until the knee wall is cleared.
+const stepByGlass = s => lonePanel(s) && s.pieces[0].type === 'step' && !NICE(s.pieces[0].kneeWall);
 function makePanelOnly(s) {
   s.pieces = s.pieces.filter(p => p.type !== 'door');
   if (!s.pieces.some(p => p.type !== 'gap')) s.pieces = [P0('panel')];
@@ -3080,7 +3085,7 @@ function pieceCard(p, i, n, auto) {
       ${isDoor ? `<label class="f">Hinges on<select id="p${i}_hingeSide" data-p="${i}.hingeSide"><option value="left">left side</option><option value="right">right side</option></select></label>` : ''}
       ${lone && !NICE(p.width) ? '' : pf(i, 'width', wLabel, `data-dim placeholder="${isDoor && !ret ? '28' : ''}"`)}
       ${p.type === 'notch' ? pf(i, 'notchH', 'Notch height (knee wall)', 'data-dim placeholder="36"') + pf(i, 'notchD', 'Notch depth', 'data-dim placeholder="4"') : ''}
-      ${p.type === 'step' ? pf(i, 'kneeWall', 'Knee wall height', 'data-dim placeholder="42"') + `<p class="note" style="grid-column:1/-1">A step panel always sits on a knee wall. Its glass height is worked out: shower height − knee wall height, plus any knee wall top outage (Outages tab).</p>` : ''}
+      ${p.type === 'step' && stepByGlass(S.showers[S.active]) ? '<p class="note" style="grid-column:1/-1">One step panel: type the glass height above. No knee wall height needed.</p>' : p.type === 'step' ? pf(i, 'kneeWall', 'Knee wall height', 'data-dim placeholder="42"') + `<p class="note" style="grid-column:1/-1">A step panel always sits on a knee wall. Its glass height is worked out: shower height − knee wall height, plus any knee wall top outage (Outages tab).</p>` : ''}
       ${cornerSel}
       ${p.type === 'panel' || p.type === 'notch' ? `<label class="f">Held by<select id="p${i}_channel" data-p="${i}.channel"><option value="">clamps (standard)</option><option value="wall">U-channel at wall + curb</option><option value="full">U-channel at wall, curb + ceiling</option><option value="curb">U-channel at curb, clamps on wall</option></select></label>` : ''}
       ${isDoor || isGap ? '' : pf(i, 'clamps', `Clamps (auto ${auto !== undefined && auto !== null ? auto : '–'}; type a number to change)`, `inputmode="numeric" placeholder="auto${auto !== undefined && auto !== null ? ' ' + auto : ''}"`)}
@@ -3172,7 +3177,7 @@ function renderShower() {
     <h3>${lone ? 'Panel' : 'Opening'}</h3>
     <div class="grid">
       ${field('width', lone ? 'Panel width' + (s.pieces[0].type === 'step' ? '' : ' at the curb') : 'Width at the curb', `data-dim placeholder="${lone ? '30' : '57-13/16'}"`)}
-      ${field('height', s.pieces.some(p => p.type === 'step') && !s.slider ? 'Full height (knee wall + glass)' : 'Height', 'data-dim placeholder="80"')}
+      ${field('height', stepByGlass(s) ? 'Glass height' : s.pieces.some(p => p.type === 'step') && !s.slider ? 'Full height (knee wall + glass)' : 'Height', 'data-dim placeholder="80"')}
       <label class="f">Door type<select id="s_slider" data-s="slider"><option value="">Hinged (frameless)</option><option value="saloon">Saloon doors (pair)</option><option value="panel">Panel only (no door)</option><option value="napa">NAPA bypass</option><option value="clearwater">Clearwater single slider</option><option value="crescent">Crescent single slider</option><option value="serenity">Serenity single slider</option><option value="denali">Denali single slider</option><option value="pacifica">Pacifica single slider</option><option value="hydroslide">Hydroslide single slider</option><option value="basco">Basco semi-frameless</option></select></label>
       ${s.slider && s.slider !== 'napa' && !isBasco(s) ? `<label class="f">Fixed panel held by<select id="s_sliderMount" data-s="sliderMount"><option value="clamps">clamps</option><option value="channel">u-channel</option></select></label>` : ''}
       ${po ? `<label class="f">Meets a wall on the<select id="s_wallsAt" data-walls>${[['', 'Pick one'], ['left', 'left (right side open)'], ['right', 'right (left side open)'], ['both', 'left and right'], ['none', 'no wall']].filter(([v]) => v === wallsAt(s) || (v && v !== 'none')).map(([v, t]) => `<option value="${v}"${v === wallsAt(s) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
@@ -3481,6 +3486,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.dataset.j || e.target.dataset.s || e.target.dataset.p) e.target.dispatchEvent(new Event('input', { bubbles: true }));
+  if (/\.kneeWall$/.test(e.target.dataset.p || '') && lonePanel(S.showers[S.active])) renderShower();   // cleared: the height box is the glass height
   if (e.target.id === 's_bascoModel') { const s = S.showers[S.active]; if (useSeries(s, bascoSeries(s.bascoModel))) { save(); render(); renderShower(); } }
   if (e.target.id === 's_height' && $('s_bascoStdH')) renderShower();
   if (e.target.id === 'j_quote' && !String(S.name || '').trim()) lookupQuote(true);
