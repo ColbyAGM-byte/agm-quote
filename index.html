@@ -2628,8 +2628,8 @@ function drawShowerPdf(pg, T, D, box) {
     else [x1, x2].forEach(function (x) { pg.line(x, y1 - 3, x, y1 + 3, 0.6); });
   };
   // walls
-  [['left', D.leftOpen, x0 - 9], ['right', D.rightOpen, x0 + wide + 3]].forEach(function (w) {
-    if (w[1]) { pg.poly([[w[2] + 3, floor], [w[2] + 3, top + tr * k + 6]], { stroke: MID, width: 0.8, dash: [3, 3], open: true }); mid(w[2] + 3, top + tr * k + 9, 'open', 'I', 9); }
+  [['left', D.leftOpen, x0 - 6], ['right', D.rightOpen, x0 + wide]].forEach(function (w) {
+    if (w[1]) { w[2] += w[0] === 'left' ? -3 : 3; pg.poly([[w[2] + 3, floor], [w[2] + 3, top + tr * k + 6]], { stroke: MID, width: 0.8, dash: [3, 3], open: true }); mid(w[2] + 3, top + tr * k + 9, 'open', 'I', 9); }
     else pg.poly([[w[2], floor], [w[2] + 6, floor], [w[2] + 6, top + tr * k + 6], [w[2], top + tr * k + 6]], { fill: GREY, stroke: MID, width: 0.5 });
   });
   var name = { door: 'Door', panel: 'Panel', notch: 'Notch panel', step: 'Panel', gap: 'Opening' };
@@ -2675,9 +2675,11 @@ function drawShowerPdf(pg, T, D, box) {
     (p.hw || []).forEach(function (q) {
       used[q.t] = 1;
       if (q.t === 'channel') {
-        var a = q.edge, c = 1.6, ln = a === 'bottom' ? [[x, y0 + up(0)], [x + w, y0 + up(1)]] : a === 'top' ? [[x, top + up(0)], [x + w, top + up(1)]] : a === 'left' ? [[x + c, y0 + up(0)], [x + c, top + up(0)]] : [[x + w - c, y0 + up(1)], [x + w - c, top + up(1)]];
-        if (a === 'bottom' && p.type === 'notch') ln = p.notchLeft ? [[x + p.nd * turned[i] * k, y0], [x + w, y0]] : [[x, y0], [x + w - p.nd * turned[i] * k, y0]];
-        marks.push(function () { pg.poly(ln, { stroke: METAL, width: 3.2, open: true }); }); return;
+        // 3/4" profile to scale, over the edge of the glass; never so thin that it gets lost on a small drawing (Colby 12/22/26)
+        var a = q.edge, c = Math.max(0.75 * k, 4), nx = p.nh ? p.nd * turned[i] * k : 0;
+        var L = a === 'right' ? x + w - c : x + (a === 'bottom' && p.notchLeft ? nx : 0), Rt = a === 'left' ? x + c : x + w - (a === 'bottom' && !p.notchLeft ? nx : 0);
+        var lo = a === 'top' ? top - c : y0 + ((a === 'left') === p.notchLeft && a !== 'bottom' ? p.nh * k : 0), hi = a === 'bottom' ? y0 + c : top, ul = up((L - x) / w), ur = up((Rt - x) / w);
+        marks.push(function () { pg.poly([[L, lo + ul], [Rt, lo + ur], [Rt, hi + ur], [L, hi + ul]], { fill: METAL }); }); return;
       }
       var px = x + q.x * w, py = y0 + q.y * h + up(q.x);
       if (q.t === 'handle') { marks.push(function () { block(px - 1.5, py - 14, 3, 28); }); return; }
