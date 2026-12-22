@@ -85,6 +85,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mu
 label.f input,label.f select{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 label.f input:focus,label.f select:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 label.f input.bad{border-color:var(--red)}
+.qrow{display:flex;gap:8px;align-items:flex-end;margin-top:8px}.qrow label.f{flex:1;max-width:260px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
@@ -183,16 +184,19 @@ label.pt{margin-top:10px}
 
 <section class="ins">
   <details class="card" id="jobBox" open><summary>Job<span class="note" id="jobSum"></span></summary>
+    <div class="qrow">
+      <label class="f">Quote #<input id="j_quote" data-j="quoteNumber" inputmode="numeric" autocomplete="off"></label>
+      <button type="button" class="btn primary" id="qLookup">Look up</button>
+    </div>
+    <p class="note" id="qMsg" style="margin:4px 0 0">Job already on the schedule? Type the quote # and tap Look up: the rest fills in.</p>
     <div class="grid" style="margin-top:8px">
       <label class="f">Customer<input id="j_name" data-j="name" autocomplete="off"></label>
       <label class="f">Job name (homeowner / project)<input id="j_job" data-j="job" autocomplete="off"></label>
       <label class="f">Job address (street, city)<input id="j_address" data-j="address" autocomplete="off"></label>
-      <label class="f">Quote #<input id="j_quote" data-j="quoteNumber" inputmode="numeric" autocomplete="off"></label>
       <label class="f">Customer email<input id="j_email" data-j="email" type="email" inputmode="email" autocomplete="off"></label>
       <label class="f">Customer phone<input id="j_phone" data-j="phone" type="tel" inputmode="tel" autocomplete="off"></label>
       <label class="f">Customer address (if not the job)<input id="j_custAddress" data-j="custAddress" autocomplete="off"></label>
     </div>
-    <div class="row" style="gap:8px;margin-top:8px;justify-content:flex-start;flex-wrap:wrap"><button type="button" class="btn sm" id="qLookup">Fill from the schedule (quote #)</button><span class="note" id="qMsg">Job already on the schedule? Type just the quote # and the rest fills in.</span></div>
     <h3>Customer type</h3>
     <div class="seg" data-seg="customerType"><button type="button" data-v="contractor">Contractor</button><button type="button" data-v="homeowner">Homeowner</button></div>
     <div class="grid" style="margin-top:12px">
@@ -3350,7 +3354,8 @@ async function lookupQuote(auto) {
     for (const [k, v, lbl] of [['name', r.customer, 'customer'], ['job', r.job, 'job name'], ['address', r.address, 'address'], ['phone', r.phone, 'phone'], ['email', r.email, 'email']])
       if (v && !String(S[k] || '').trim()) { S[k] = v; got.push(lbl); }
     S.example = false; save(); setJob(); render();
-    msg.textContent = (got.length ? 'Filled ' + got.join(', ') + ' from the schedule' : 'On the schedule; nothing blank to fill') + ' (' + r.title + (r.date ? ', ' + r.date : '') + ').';
+    msg.textContent = (got.length ? 'Filled ' + got.join(', ') + ' from the schedule' : 'On the schedule; nothing blank to fill') + ' (' + r.title + (r.date ? ', ' + r.date : '') + ').' +
+      (!r.email && !String(S.email || '').trim() ? ' No email on the schedule for this job: type it in.' : '');
   } catch (e) {
     const m = String((e && e.message) || e);
     msg.textContent = /Unknown action/.test(m) ? 'The look-up needs the new AGM Quote script version (Deploy > Manage deployments > New version).' : 'Look-up failed: ' + m;
