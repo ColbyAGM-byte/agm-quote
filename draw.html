@@ -2654,15 +2654,70 @@ function showerHardware(g, r, next) {
   return out;
 }
 
+/** Sliding doors and what they pass, drawn as one piece: parts are the names of the glass, left to right. */
+function slidePiece(w, h, lift, parts) { return { type: 'slide', ret: 0, w: w, h: h, lift: lift, parts: parts, size: '', hw: [] }; }
+
+/**
+ * A Basco unit's layout by model (BASCO_SERIES descriptions): D door, F french doors, P inline panel, R 90 deg return,
+ * A 135 deg panel, S sliding doors. '' when the model and its panel count don't settle it: no drawing rather than a guess.
+ */
+var BASCO_LAYOUTS = { '1400': 'D', '100': 'D', '18CS': 'D', '1433': 'D', '1422': 'F', '1022': 'F', '1413': 'DP', '1413NP': 'DP', '1435': 'DP', '135': 'DP', '1412': 'PDP', '125': 'PDP',
+  '1414': 'DR', '145': 'DR', '1415': 'DPR', '1415NP': 'DPR', '1450': 'DPR', '150': 'DPR', '1416': 'ADA', '160': 'ADA', '4501': 'SR', '4503': 'SP',
+  '900': 'D', '922': 'F', '935': 'DP', '925': 'PDP', '945': 'DR', '950': 'DPR', '960': 'ADA' };
+function bascoLayout(B) {
+  var n = Math.max(0, Math.round(+B.panels || 0)), S = String(B.model || '').trim() ? bascoSeries(B.model) : null, hinged = B.kind === 'hinged';
+  if (!S) return n ? '' : hinged ? 'D' : 'S';   // a model not on the list: only the plain one is certain
+  if (S.kind !== (hinged ? 'hinged' : 'bypass')) return '';
+  var L = BASCO_LAYOUTS[S.roda ? S.model.slice(-3) : S.model] || (!hinged && !S.p ? 'S' : '');
+  return L.replace(/[DFS]/g, '').length === n ? L : '';
+}
+
+/**
+ * The drawing for a Basco unit, from the sizes entered. A door hinges on the wall, so its panel and return are on the other
+ * side; for sliding doors B.side says which end the panel or return is on.
+ */
+function bascoDrawing(input) {
+  var B = input.basco, L = bascoLayout(B), op = input.opening || {}, W = parseInches(op.width || 0), H = parseInches(op.height || 0);
+  if (!L || !(W > 0 && H > 0)) return null;
+  var S = bascoSeries(B.model), roda = !!(S && S.roda), txt = function (x) { return x > 0 ? formatInches(x) + '”' : ''; };
+  var tub = B.on === 'tub' && B.kind !== 'hinged' ? 18 : 0, door = parseInches(B.doorWidth || 0), ret = parseInches(B.returnWidth || 0);
+  var inl = L.split('P').length - 1, butt = +B.notched === 1 && inl === 1 ? parseInches(B.buttressWidth || 0) : 0;
+  // with a notched panel the opening is the threshold at the floor: the glass runs over the buttress too
+  var run = W + butt, main = L[0] === 'S' ? (inl ? run - (ret || run * 0.3) : run) : inl ? door || Math.min(28, run / (inl + 1)) : run, known = L[0] === 'S' ? ret : door;
+  var piece = function (type, w, o) { return Object.assign({ type: type, tub: !!tub, ret: 0, hinge: 'left', w: w, lift: tub, knee: 0, h: H, nh: 0, nd: 0, notchLeft: false, radius: 0, radiusSize: 6, size: '', hw: [] }, o); };
+  var doorPiece = function (w, hinge, size) {
+    var g = piece('door', w, { hinge: hinge, size: size, label: S && S.model === '1433' ? 'Bifold door' : '' });
+    g.hw = showerHardware(g, {}).filter(function (q) { return roda || q.t !== 'hinge'; });
+    if (!roda) g.hw.push({ t: 'channel', edge: hinge });   // the hinge runs the height of the door
+    return g;
+  };
+  var hinge = B.hingeSide === 'right' ? 'right' : 'left', pieces = [];
+  L.split('').forEach(function (c, i) {
+    if (c === 'S') pieces.push(slidePiece(main, H, tub, ['Sliding door', 'Sliding door']));
+    else if (c === 'D') pieces.push(doorPiece(L === 'ADA' ? door || 28 : main, hinge, inl || L === 'ADA' ? txt(door) : ''));
+    else if (c === 'F') { pieces.push(doorPiece(run / 2, 'left', ''), doorPiece(run / 2, 'right', '')); }
+    else if (c === 'P') pieces.push(piece('panel', (run - main) / inl, { size: known ? txt((run - main) / inl) : '' }));
+    else pieces.push(piece('panel', ret && c === 'R' ? ret : 26, { ret: c === 'A' ? 135 : 90, size: c === 'R' ? txt(ret) : '' }));
+  });
+  // drawn with the door on the left; turned over when it hinges on the right (or the slider's panel is on the left)
+  if (L.length > 1 && L !== 'PDP' && L !== 'ADA' && (L[0] === 'S' ? B.side === 'left' : hinge === 'right')) pieces.reverse();
+  pieces.forEach(function (g, i) {
+    if (g.type === 'panel' && !g.ret && +B.notched === 1 && inl === 1) Object.assign(g, { type: 'notch', nd: butt || 6, nh: Math.min(36, H / 2), notchText: 'Notch', notchLeft: i === 0 || (pieces[i - 1] && pieces[i - 1].ret > 0) });
+    if (g.type !== 'slide') g.outline = showerOutline(g, {});
+  });
+  return { W: run, H: H + tub, glassOnly: !!tub, header: false, slider: '', leftOpen: false, rightOpen: false, pieces: pieces, width: L === 'ADA' ? '' : txt(run), height: txt(H) };
+}
+
 /** The drawing for one shower's proposal: the shape, the sizes to print and the hardware. Null when there's nothing to draw. */
 function showerDrawing(input, result, doorWidth) {
-  if (!input || !input.layout || input.basco || !result || !result.pieces) return null;
+  if (input && input.basco) return bascoDrawing(input);
+  if (!input || !input.layout || !result || !result.pieces) return null;
   if (!input.layout.slider && !(input.layout.pieces || []).length) return null;
   var S = showerShape(input, doorWidth), rp = result.pieces;
   var txt = function (n) { return n ? formatInches(n) + '”' : ''; };
   S.width = txt(parseInches((input.opening || {}).width || 0)); S.height = txt(parseInches((input.opening || {}).height || 0));
   if (S.slider) {
-    S.pieces = rp.filter(function (r) { return r.kind !== 'transom'; }).slice(0, 2).map(function (r) { return { type: r.kind }; });
+    S.pieces = [slidePiece(S.W, S.H, 0, rp.filter(function (r) { return r.kind !== 'transom'; }).slice(0, 2).map(function (r) { return r.kind === 'door' ? 'Sliding door' : 'Fixed panel'; }))];
     return S;
   }
   var inLine = S.pieces.filter(function (g) { return !g.ret; }).length;
@@ -2685,12 +2740,11 @@ function showerDrawing(input, result, doorWidth) {
 function drawShowerPdf(pg, T, D, box) {
   var GLASS = [0.90, 0.955, 0.98], EDGE = [0.10, 0.42, 0.62], GREY = [0.86, 0.88, 0.90], DARK = [0.13, 0.17, 0.22], MID = [0.45, 0.5, 0.55], METAL = [0.32, 0.37, 0.43];
   var mid = function (x, y, s, f, z) { T(x - pdfWidth(s, f || 'R', z || 10) / 2, y, s, f || 'R', z || 10); };
-  var used = {};
   var turned = D.pieces.map(function (p) { return p.ret ? 0.5 : 1; });
-  var tr = D.transom ? D.transom.h + 1 : 0, HH = D.H + tr, WW = D.slider ? D.W : D.pieces.reduce(function (a, p, i) { return a + p.w * turned[i]; }, 0);
+  var tr = D.transom ? D.transom.h + 1 : 0, HH = D.H + tr, WW = D.pieces.reduce(function (a, p, i) { return a + p.w * turned[i]; }, 0);
   var gap = 2, m = { l: 62, r: 34, t: 20, b: 48 };
   var k = Math.min((box.w - m.l - m.r - gap * D.pieces.length) / WW, (box.h - m.t - m.b) / HH);
-  var wide = WW * k + (D.slider ? 0 : gap * (D.pieces.length - 1)), x0 = box.x + m.l + (box.w - m.l - m.r - wide) / 2, floor = box.y + m.b + (box.h - m.t - m.b - HH * k) * 0.7, top = floor + D.H * k;
+  var wide = WW * k + gap * (D.pieces.length - 1), x0 = box.x + m.l + (box.w - m.l - m.r - wide) / 2, floor = box.y + m.b + (box.h - m.t - m.b - HH * k) * 0.7, top = floor + D.H * k;
   var dim = function (x1, y1, x2, y2) {
     pg.line(x1, y1, x2, y2, 0.6);
     if (x1 === x2) [y1, y2].forEach(function (y) { pg.line(x1 - 3, y, x1 + 3, y, 0.6); });
@@ -2704,21 +2758,19 @@ function drawShowerPdf(pg, T, D, box) {
   var name = { door: 'Door', panel: 'Panel', notch: 'Notch panel', step: 'Panel', gap: 'Opening' };
   var block = function (x, y, w, h) { pg.poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], { fill: METAL }); };
   var firstMain = D.pieces.findIndex(function (p) { return !p.ret; });
-  if (D.slider) {
-    var pw = wide * 0.53;
-    D.pieces.forEach(function (p, i) {
-      var x = i ? x0 + wide - pw : x0;
-      pg.poly([[x, floor], [x + pw, floor], [x + pw, top - 5], [x, top - 5]], { fill: GLASS, stroke: EDGE, width: 1 });
-    });
-    D.pieces.forEach(function (p, i) { mid(i ? x0 + wide - pw / 2 : x0 + pw / 2, floor + D.H * k * 0.55, p.type === 'door' ? 'Sliding door' : 'Fixed panel', 'R', 10); });
-    pg.poly([[x0, top - 5], [x0 + wide, top - 5], [x0 + wide, top], [x0, top]], { fill: DARK }); used.track = 1;
-  }
   var x = x0, marks = [];
   D.pieces.forEach(function (p, i) {
-    if (D.slider) return;
     var w = p.w * turned[i] * k, sk = p.ret ? Math.min(14, w * 0.3) * (i < firstMain ? -1 : 1) : 0, y0 = floor + p.lift * k, h = top - y0, cx = x + w / 2;
     // how far a point across the piece is raised by the turn (a return's far edge is drawn higher, as seen from the front)
     var up = function (fx) { return sk < 0 ? -sk * (1 - fx) : sk * fx; };
+    if (p.type === 'slide') {
+      var n = p.parts.length, pw = w * (1 + 0.06 * (n - 1)) / n;
+      if (p.lift) { pg.poly([[x, floor], [x + w, floor], [x + w, y0], [x, y0]], { fill: GREY, stroke: MID, width: 0.5 }); mid(cx, floor + p.lift * k / 2 - 3, 'Tub', 'R', 10); }
+      p.parts.forEach(function (s, j) { var a = x + (w - pw) * (n > 1 ? j / (n - 1) : 0); pg.poly([[a, y0], [a + pw, y0], [a + pw, top - 5], [a, top - 5]], { fill: GLASS, stroke: EDGE, width: 1 }); });
+      p.parts.forEach(function (s, j) { mid(x + (w - pw) * (n > 1 ? j / (n - 1) : 0) + pw / 2, y0 + h * 0.55, s, 'R', pw < 62 ? 8 : 10); });
+      pg.poly([[x, top - 5], [x + w, top - 5], [x + w, top], [x, top]], { fill: DARK });
+      x += w + gap; return;
+    }
     var quad = function (a, b) { return [[x, a + up(0)], [x + w, a + up(1)], [x + w, b + up(1)], [x, b + up(0)]]; };
     if (p.type === 'gap') pg.poly(quad(y0, top), { stroke: MID, width: 0.8, dash: [4, 3] });
     else {
@@ -2734,16 +2786,15 @@ function drawShowerPdf(pg, T, D, box) {
       });
     }
     // names and sizes
-    mid(cx, top - 15 + up(0.5), p.ret ? (w < 52 ? 'Return' : 'Return panel') : w < 56 && p.type === 'notch' ? 'Notch' : name[p.type], 'R', 10);
+    mid(cx, top - 15 + up(0.5), p.ret ? (w < 52 ? 'Return' : 'Return panel') : w < 56 && p.type === 'notch' ? 'Notch' : p.label || name[p.type], 'R', 10);
     if (p.lift) {
       var what = p.tub ? 'Tub' : 'Knee wall', kt = p.knee ? formatInches(p.knee) + '”' : '', ky = floor + p.lift * k / 2 + up(0.5) - 3;
       if (w > 74 || !kt) mid(cx, ky, what + (kt ? ' ' + kt : ''), 'R', 10); else { mid(cx, ky + 6, what, 'R', w < 44 ? 8 : 10); mid(cx, ky - 6, kt, 'R', 10); }
     }
-    if (p.type === 'notch') { var ny = y0 + p.nh * k * 0.5 + up(0.5), nx = cx + (p.notchLeft ? 1 : -1) * p.nd * k / 2; mid(nx, ny + 5, 'Notch', 'R', 9); mid(nx, ny - 6, formatInches(p.nh) + '” x ' + formatInches(p.nd) + '”', 'R', 9); }
+    if (p.type === 'notch') { var ny = y0 + p.nh * k * 0.5 + up(0.5), nx = cx + (p.notchLeft ? 1 : -1) * p.nd * k / 2; mid(nx, ny + 5, 'Notch', 'R', 9); if (!p.notchText) mid(nx, ny - 6, formatInches(p.nh) + '” x ' + formatInches(p.nd) + '”', 'R', 9); }
     if (D.pieces.length > 1 && p.size) mid(cx, floor - 13, p.size, 'R', 10);
     // hardware on top of all the glass
     (p.hw || []).forEach(function (q) {
-      used[q.t] = 1;
       if (q.t === 'channel') {
         // 3/4" profile to scale, over the edge of the glass; never so thin that it gets lost on a small drawing (Colby 12/22/26)
         var a = q.edge, c = Math.max(0.75 * k, 4), nx = p.nh ? p.nd * turned[i] * k : 0;
@@ -2766,17 +2817,16 @@ function drawShowerPdf(pg, T, D, box) {
     mid(tx + D.transom.w * k / 2, top + k + (tr - 1) * k / 2 - 3, 'Transom ' + D.transom.size, 'R', 9);
   }
   marks.forEach(function (f) { f(); });
-  if (D.header && !D.slider) { pg.poly([[x0, top], [x0 + wide, top], [x0 + wide, top + 5], [x0, top + 5]], { fill: DARK }); used.header = 1; }
+  if (D.header) { pg.poly([[x0, top], [x0 + wide, top], [x0 + wide, top + 5], [x0, top + 5]], { fill: DARK }); }
   pg.line(x0 - 16, floor, x0 + wide + 16, floor, 1);
   // overall sizes: the in-line run across the bottom, the height up the left side
   var run = D.pieces.map(function (p, i) { return i; }).filter(function (i) { return !D.pieces[i].ret; }), at = function (n) { var v = x0; for (var i = 0; i < n; i++) v += D.pieces[i].w * turned[i] * k + gap; return v; };
-  var a = D.slider ? x0 : at(run[0]), b = D.slider ? x0 + wide : at(run[run.length - 1]) + D.pieces[run[run.length - 1]].w * k, wy = floor - (D.slider || D.pieces.length === 1 ? 14 : 24);
+  var a = at(run[0]), b = at(run[run.length - 1]) + D.pieces[run[run.length - 1]].w * k, wy = floor - (D.pieces.length === 1 ? 14 : 24);
   if (D.width) { dim(a, wy, b, wy); mid((a + b) / 2, wy - 12, D.width, 'B', 11); }
   if (D.height) { var hb = D.glassOnly ? floor + D.pieces[0].lift * k : floor, hx = x0 - 22; dim(hx, hb, hx, top); T(hx - 6 - pdfWidth(D.height, 'B', 11), (hb + top) / 2 - 4, D.height, 'B', 11); }
-  return used;
 }
 
-if (typeof module !== 'undefined') module.exports = { showerShape: showerShape, showerOutline: showerOutline, showerHardware: showerHardware, showerDrawing: showerDrawing, drawShowerPdf: drawShowerPdf };
+if (typeof module !== 'undefined') module.exports = { bascoLayout: bascoLayout, bascoDrawing: bascoDrawing, showerShape: showerShape, showerOutline: showerOutline, showerHardware: showerHardware, showerDrawing: showerDrawing, drawShowerPdf: drawShowerPdf };
 
 /**
  * Shower proposal wording: turns the app's priced job into the proposal input that core/proposal.js draws.
@@ -3296,7 +3346,7 @@ function toEngine(s) {
     o.layout = { leftLean: o.layout.leftLean, rightLean: o.layout.rightLean };
     delete o.actuals;
     o.basco = { kind: s.bascoKind === 'hinged' ? 'hinged' : 'bypass', model: String(s.bascoModel || '').trim(), panels: +s.bascoPanels || 0, notched: +s.bascoNotched || 0,
-      hingeSide: s.bascoHinge === 'right' ? 'right' : 'left', on: s.bascoOn || 'shower', glass: s.bascoGlass || undefined, packagePrice: +String(s.bascoPkg || '').replace(/[$,\s]/g, '') || 0,
+      hingeSide: s.bascoHinge === 'right' ? 'right' : 'left', on: s.bascoOn || 'shower', side: s.bascoSide === 'left' ? 'left' : 'right', glass: s.bascoGlass || undefined, packagePrice: +String(s.bascoPkg || '').replace(/[$,\s]/g, '') || 0,
       quoteRef: String(s.bascoRef || '').trim(), hardware: String(s.bascoHw || '').trim(), blocks: bascoBlocks(s.bascoBlocks),
       doorWidth: blankish(s.bascoDoor) ? undefined : dimN(s.bascoDoor), returnWidth: blankish(s.bascoReturn) ? undefined : dimN(s.bascoReturn),
       buttressWidth: blankish(s.bascoButtress) ? undefined : dimN(s.bascoButtress), oosCuts: +s.bascoOos || 0 };
@@ -3486,7 +3536,7 @@ function bascoCard(s) {
       ${sel('bascoPanels', hinged ? 'Fixed panels (incl. returns)' : 'Return / step panels', nums(4))}
       ${hinged ? sel('bascoNotched', 'Notched panels', nums(n)) + sel('bascoHinge', 'Door hinged on', [['left', 'left'], ['right', 'right']]) : sel('bascoOn', 'Over the', [['shower', 'shower'], ['tub', 'tub']])}
       ${sel('bascoGlass', 'Glass', [['', 'by model (Rotolo 905, Celesta: 3/8"; Classic, Deluxe, Steam: 3/16"; else 1/4")'], ['3/16', '3/16"'], ['1/4', '1/4"'], ['3/8', '3/8"']])}
-      ${hinged ? field('bascoDoor', 'Door width (1413, 1412, 1415, 135)', 'placeholder="24"') : n ? field('bascoReturn', 'Return width (4501) / fixed panel width (4503)', 'placeholder="30"') : ''}
+      ${hinged ? field('bascoDoor', 'Door width (1413, 1412, 1415, 135)', 'placeholder="24"') : n ? field('bascoReturn', 'Return width (4501) / fixed panel width (4503)', 'placeholder="30"') + sel('bascoSide', 'Fixed panel or return on the', [['right', 'right'], ['left', 'left']]) : ''}
       ${hinged && n >= 2 ? field('bascoReturn', 'Return width (1415, 1415NP)', 'placeholder="36"') : ''}
       ${hinged && +s.bascoNotched > 0 ? field('bascoButtress', 'Buttress width (opening = threshold at the floor)', 'placeholder="6"') : ''}
       ${sel('bascoOos', 'Out-of-square cuts', nums(4))}
@@ -4608,7 +4658,7 @@ const flipPieces = ps => ps.slice().reverse().map(p => Object.assign({}, p, { hi
 function flipShower(s) {
   s.pieces = flipPieces(s.pieces);
   for (const [a, b] of [['leftLean', 'rightLean'], ['leftLeanDir', 'rightLeanDir'], ['transomL', 'transomR']]) { const t = s[a]; s[a] = s[b]; s[b] = t; }
-  for (const k of ['ceilLow', 'curbLow', 'bascoHinge']) if (s[k]) s[k] = swapSide(s[k]);
+  for (const k of ['ceilLow', 'curbLow', 'bascoHinge', 'bascoSide']) if (s[k]) s[k] = swapSide(s[k]);
 }
 let picking = false, flipPick = false, hingePick = 'left', tab = 'dp', selWhat = 'all', selSide = 'left';
 const needPick = s => picking || (!s.picked && !NICE(s.width) && !NICE(s.height) && !s.slider && s.pieces.every(p => !NICE(p.width)));
