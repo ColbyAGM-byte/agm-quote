@@ -3635,13 +3635,26 @@ async function findFolders() {
   const seen = {};
   return ((r.payload && r.payload.files) || []).filter(f => f.id && !seen[f.id] && (seen[f.id] = 1)).map(f => ({ id: f.id, title: String(f.title || ''), url: f.viewUrl }));
 }
+// the folder for this quote #: "98153 - ..." or, once it has a work order, "194449 (98124) - ..."
+const isQuoteFolder = f => { const n = String(S.quoteNumber || '').trim(), t = f.title; return !!n && (t === n || t.startsWith(n + ' ') || t.includes('(' + n + ')')); };
+// a pasted Drive folder link (or bare ID) -> its ID
+const folderIdOf = t => { const m = String(t || '').match(/\/folders\/([\w-]{20,})/) || String(t || '').trim().match(/^([\w-]{20,})$/); return m ? m[1] : ''; };
 function pickFolder(list) {
   const box = $('folderPick'); box.innerHTML = '';
   const p = document.createElement('p'); p.className = 'note';
-  p.textContent = list.length ? 'Which job folder in 01 ESTIMATES › Showers?' : 'No folder found for this job in 01 ESTIMATES › Showers.';
+  p.textContent = list.length ? 'Which job folder in 01 ESTIMATES › Showers?' : 'The search found no folder for this job in 01 ESTIMATES › Showers. Check Drive before making a new one.';
   box.append(p);
   const add = (text, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.textAlign = 'left'; b.textContent = text; b.addEventListener('click', fn); box.append(b); };
   list.slice(0, 8).forEach(f => add(f.title, () => { S.folder = f; save(); setJob(); box.innerHTML = ''; saveInto(f); }));
+  // by link: works when the search misses a folder that is there, so nobody makes a second one
+  const row = document.createElement('div'); row.className = 'qrow';
+  row.innerHTML = '<label class="f" style="max-width:none">Already have a folder? Paste its Drive link<input id="folderUrl" autocomplete="off" placeholder="https://drive.google.com/drive/folders/..."></label><button type="button" class="btn" id="folderUse">Use it</button>';
+  box.append(row);
+  row.querySelector('button').addEventListener('click', () => {
+    const id = folderIdOf(row.querySelector('input').value);
+    if (!id) { msg('That isn\'t a Drive folder link. Open the job folder in Drive and copy the address.', false); return; }
+    S.folder = { id, title: folderName(), url: 'https://drive.google.com/drive/folders/' + id }; save(); setJob(); box.innerHTML = ''; saveInto(S.folder);
+  });
   add('Create new folder: ' + folderName(), () => { box.innerHTML = ''; createFolderAndSave(); });
 }
 async function createFolderAndSave() {
@@ -3661,7 +3674,7 @@ async function saveJob(b) {
   b.disabled = true; msg('Looking for the job folder…');
   try {
     const found = await findFolders();
-    const exact = S.quoteNumber ? found.filter(f => f.title.startsWith(String(S.quoteNumber).trim() + ' ')) : [];
+    const exact = found.filter(isQuoteFolder);
     if (exact.length === 1) { S.folder = exact[0]; save(); setJob(); b.disabled = false; return saveInto(S.folder, b); }
     msg(''); pickFolder(found);
   } catch (e) { msg(why(e, DRIVE), false); }
@@ -4023,7 +4036,7 @@ async function propFolder() {
   if (S.folder) return S.folder;
   if (!String(S.name || S.job || '').trim()) throw { code: 'bad_request', message: 'Enter the customer or job name first.' };
   const found = await findFolders();
-  const exact = S.quoteNumber ? found.filter(f => f.title.startsWith(String(S.quoteNumber).trim() + ' ')) : [];
+  const exact = found.filter(isQuoteFolder);
   if (exact.length === 1) { S.folder = exact[0]; save(); setJob(); return S.folder; }
   throw { code: 'bad_request', message: 'Pick the job folder first: close this, tap "Save to job folder" and choose or create it.' };
 }
