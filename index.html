@@ -232,6 +232,8 @@ label.pt{margin-top:10px}
     <div class="grid" style="margin-top:10px">
       <label class="f">Proposal date<input id="pp_date" type="date"></label>
       <label class="tgl" style="color:var(--ink)"><input id="pp_totals" type="checkbox" style="accent-color:var(--blue)"> Bottom totals (only if asked)</label>
+      <label class="f">Deposit ($)<input id="pp_dep" inputmode="decimal" autocomplete="off"></label>
+      <p class="note" id="pp_depNote" style="align-self:end;margin:0"></p>
     </div>
     <div id="propShowers"></div>
     <label class="f pt">Exclusions<textarea id="pp_excl" rows="2"></textarea></label>
@@ -2010,7 +2012,8 @@ if (typeof module !== 'undefined') {
  *   }],
  *   totals: false,                        // true -> totals without / with Enduro Shield (only when Colby asks)
  *   option_totals: [{ label, without, with }],
- *   exclusions: null, note: null, note_extra: ''
+ *   exclusions: null, note: null, note_extra: '',
+ *   deposit: { amount, pct, card_fee }    // optional: deposit lines under the prices (pct and card_fee are rates from the sheet)
  * }
  * assets = {
  *   logo: JPEG (Uint8Array or base64),           // AGM logo, from the proposal template
@@ -2172,7 +2175,33 @@ function propPriceGroups(p) {
   (p.option_totals || []).forEach(function (o) {
     groups.push([[o.label + ' WITHOUT ENDURO SHIELD', propMoney(o.without)], [o.label + ' WITH ENDURO SHIELD', propMoney(o['with'])]]);
   });
+  var d = propDeposit(p);
+  if (d) {
+    var g = [[d.pct ? 'DEPOSIT REQUIRED (' + propPct(d.pct) + ')' : 'DEPOSIT REQUIRED', propMoney(d.amount)]];
+    if (d.card) g.push(['DEPOSIT BY CREDIT CARD (INCLUDES ' + propPct(d.fee) + ' FEE)', propMoney(d.card)]);
+    groups.push(g);
+  }
   return groups;
+}
+
+function propPct(x) { return String(Math.round(x * 1000) / 10) + '%'; }
+
+/**
+ * The deposit lines. p.deposit = { amount, pct, card_fee }: amount in dollars (the form works it out from the
+ * deposit rate, or Colby types it); pct only when the amount is that share of the price (prints "(50%)");
+ * card_fee is the credit card fee rate. Returns null when there is no deposit to show.
+ */
+function propDeposit(p) {
+  var d = p.deposit;
+  if (!d || !(Number(d.amount) > 0)) return null;
+  var amount = Math.round(Number(d.amount) * 100) / 100, fee = Number(d.card_fee) || 0;
+  return { amount: amount, pct: d.pct || null, fee: fee, card: fee > 0 ? Math.round(amount * (1 + fee) * 100) / 100 : null };
+}
+
+function propTermsLine(p) {
+  var d = propDeposit(p);
+  var dep = !d || !d.pct ? (d ? propMoney(d.amount) : '50%') : propPct(d.pct);
+  return 'Terms: ' + dep + ' Deposit, Balance due upon Completion.';
 }
 
 /**
@@ -2222,8 +2251,9 @@ function buildProposalPdf(p, assets) {
   var TERMS_H = 657 - 482;
   var terms = { h: TERMS_H, gap: 34, draw: function (top) {
     var o = top - 484;
-    pg.rect(L, H - (495.7 + o), 288.9 - L, 13.8, { fill: [1, 1, 0] });
-    T(L, propB(484 + o, 12), 'Terms: 50% Deposit, Balance due upon Completion.', 'BI', 12);
+    var termsTxt = propTermsLine(p);
+    pg.rect(L, H - (495.7 + o), Math.max(288.9 - L, pdfWidth(termsTxt, 'BI', 12) + 2), 13.8, { fill: [1, 1, 0] });
+    T(L, propB(484 + o, 12), termsTxt, 'BI', 12);
     [497, 505, 513].forEach(function (t, k) { T(L, propB(t + o, 6.96), PROP.TERMS_7[k], 'R', 6.96); });
     T(L, propB(521.7 + o, 12), 'Acceptance of Proposal', 'BI', 12);
     T(148.5, propB(525.6 + o, 6.96), PROP.ACCEPT_7[0], 'R', 6.96);
@@ -2380,13 +2410,23 @@ function proposalChecklist(p, built) {
       if (s.enduroshield && txt.indexOf(propMoney(s.enduroshield)) < 0) E('Proposal text: Enduroshield ' + propMoney(s.enduroshield) + ' not found');
     });
     if (p.showers.length === 1 && !p.showers[0].label && txt.replace(/\n/g, ' ').indexOf(spellDollars(p.showers[0].price)) < 0) E('Proposal text: spelled-out price does not match the number');
-    if (txt.indexOf('Terms: 50% Deposit') < 0) E('Proposal text: terms block missing');
+    if (!/Terms: \S+ Deposit/.test(txt)) E('Proposal text: terms block missing');
+    var dd = propDeposit(p);
+    if (dd && txt.indexOf(propMoney(dd.amount)) < 0) E('Proposal text: deposit ' + propMoney(dd.amount) + ' not found');
+  }
+  if (p.deposit && p.deposit.amount !== undefined && p.deposit.amount !== null && p.deposit.amount !== '' && !(Number(p.deposit.amount) > 0)) E('Deposit amount is not a number above $0');
+  var dep = propDeposit(p);
+  if (dep) {
+    var all = p.showers.filter(function (s) { return !s.exclude_from_totals; }).reduce(function (a, s) {
+      return a + (s.price || 0) + (s.enduroshield || 0) + (s.adds || []).reduce(function (b, x) { return b + (x.price || 0); }, 0);
+    }, 0);
+    if (all > 0 && dep.amount > all) W('Deposit ' + propMoney(dep.amount) + ' is more than everything on the proposal (' + propMoney(all) + ')');
   }
   return { errors: errs, notes: warns };
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { buildProposalPdf: buildProposalPdf, proposalChecklist: proposalChecklist, propWrap: propWrap, propMoney: propMoney, propDate: propDate, PROP: PROP };
+  module.exports = { buildProposalPdf: buildProposalPdf, proposalChecklist: proposalChecklist, propWrap: propWrap, propMoney: propMoney, propDate: propDate, propDeposit: propDeposit, PROP: PROP };
 }
 
 /**
@@ -3605,7 +3645,20 @@ function propJob() {
   if (String(S.propExcl || '').trim()) p.exclusions = S.propExcl.trim();
   if (String(S.propNote || '').trim()) p.note_extra = S.propNote.trim();
   if (p.totals) p.totals = last.totals.map(t => ({ label: t.label, without: t.without, with: t.with }));
+  const dep = propDepositFor(p);
+  if (dep) p.deposit = dep;
   return p;
+}
+// Deposit: the deposit rate (AGM Rates – Common, terms.deposit) of the proposal price, or the amount Colby typed;
+// the card amount adds fee.credit_card. Rates missing (an old saved copy): no deposit lines until rates are refreshed.
+const depositBase = p => p.showers.filter(s => !s.exclude_from_totals).reduce((a, s) => a + (s.price || 0), 0);
+function propDepositFor(p) {
+  if (!R || !R.has('terms.deposit') || !R.has('fee.credit_card')) return null;
+  const typed = String(S.propDeposit == null ? '' : S.propDeposit).replace(/[$,\s]/g, '');
+  const fee = R.get('fee.credit_card');
+  if (typed) return { amount: Number(typed), pct: null, card_fee: fee };
+  const base = depositBase(p);
+  return base > 0 ? { amount: Math.round(base * R.get('terms.deposit') * 100) / 100, pct: R.get('terms.deposit'), card_fee: fee } : null;
 }
 const propHash = p => JSON.stringify(Object.assign({}, p, { date: '' }));
 const signedFor = p => custSigned && p && custSigned.hash === propHash(p) ? custSigned : null;
@@ -3631,6 +3684,7 @@ function renderProposal(full) {
   const p = propJob(); propLast = p;
   if (full) {
     $('pp_date').value = S.propDate || todayIso(); $('pp_totals').checked = !!S.propTotals;
+    $('pp_dep').value = S.propDeposit || '';
     $('pp_excl').value = S.propExcl || ''; $('pp_excl').placeholder = PROP.EXCLUSIONS; $('pp_note').value = S.propNote || '';
     const box = $('propShowers'); box.innerHTML = '';
     const drafts = S.showers.map((s, i) => last.showers[i].measured ? proposalShower(toEngine(s), last.showers[i], jobDefaults(), p.showers.length === 1) : null);
@@ -3648,6 +3702,11 @@ function renderProposal(full) {
     box.querySelectorAll('textarea').forEach(autoSize);
   }
   const built = propBuild(p, true), ck = propChecks(p, built);
+  const dp = propDeposit(p);
+  if (R && R.has('terms.deposit')) $('pp_dep').placeholder = usd2(Math.round(depositBase(p) * R.get('terms.deposit') * 100) / 100) + ' (' + Math.round(R.get('terms.deposit') * 100) + '%)';
+  $('pp_depNote').textContent = !R || !R.has('terms.deposit') ? 'Deposit rates not loaded: refresh the rates to show the deposit.'
+    : dp ? (dp.pct ? Math.round(dp.pct * 100) + '% deposit ' : 'Deposit ') + usd2(dp.amount) + (dp.card ? ' · by credit card (+' + Math.round(dp.fee * 1000) / 10 + '%) ' + usd2(dp.card) : '') +
+      (dp.pct ? '. Type an amount if they pay more.' : '. Clear the box to go back to ' + Math.round(R.get('terms.deposit') * 100) + '%.') : '';
   $('propCheck').innerHTML = ck.errs.map(e => `<div class="flag red">Fix: ${esc(e)}</div>`).join('') + ck.notes.map(e => `<div class="flag yellow">Check: ${esc(e)}</div>`).join('') +
     (ck.errs.length ? '' : `<div class="flag ok2">Ready: ${built.pages} page${built.pages > 1 ? 's' : ''}${signedFor(p) ? ', signed by ' + esc(signedFor(p).name || 'the customer') : ''}.</div>`);
   paintPreview(built.doc);
@@ -3903,6 +3962,7 @@ $('prop').addEventListener('input', e => {
   else if (t.id === 'pp_totals') S.propTotals = t.checked;
   else if (t.id === 'pp_excl') S.propExcl = t.value;
   else if (t.id === 'pp_note') S.propNote = t.value;
+  else if (t.id === 'pp_dep') S.propDeposit = t.value.trim();
   else return;
   save(); renderProposal(false);
 });
