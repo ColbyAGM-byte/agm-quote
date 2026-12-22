@@ -1202,7 +1202,7 @@ function priceShower(job, rates, priceList, variance) {
   // A fixed panel set in U-channel (Colby 12/16/26): 3/16 of clearance on every edge in channel, not the 1/16 of a clamped edge.
   // 'wall' = channel at the wall(s) and the curb; 'full' = wall(s), curb and ceiling. (A slider's channel panel is set up apart.)
   // 'curb' = U-channel at the curb only, clamps on the wall (Colby 12/21/26): 3/16 off the height, 1/16 at the clamped wall edge.
-  function inChannel(p) { return !!p && !p.slider && !p.channelRefused && (p.channel === 'wall' || p.channel === 'full' || p.channel === 'curb') && (p.type === 'panel' || p.type === 'notch'); }
+  function inChannel(p) { return !!p && !p.slider && !p.channelRefused && (p.channel === 'wall' || p.channel === 'full' || p.channel === 'curb') && (p.type === 'panel' || p.type === 'notch' || p.type === 'step'); }   // a step panel's 'curb' is its knee wall (Colby 12/22/26)
   function wallGap(p) { return inChannel(p) && p.channel !== 'curb' ? R('size.uchannel_gap') : R('size.clamp_gap'); }
   function endGap(p, side) { return isDoor(p) ? doorGap(p, side) : isGap(p) ? 0 : wallGap(p); }
   function jointGap(a, b) {
@@ -2643,9 +2643,10 @@ function proposalShower(input, line, job, single) {
     var alone = all.length === 1;
     var side = alone && L.leftOpen && !L.rightOpen ? 'right' : alone && L.loneBothWalls && !L.leftOpen && !L.rightOpen ? 'left & right' :
       wallSide(anchor) || (anchor.i === 0 ? 'left' : 'right');
-    // a step panel by itself: the glass height, not the shower height
-    var stepH = alone && anchor.type === 'step' && rp[0] && rp[0].raw && rp[0].raw.h > 0 ? propIn(Math.round(rp[0].raw.h * 8) / 8) : '';
-    var knee = stepH ? parseInches(anchor.kneeWall || 0) : 0;
+    // a step panel by itself: the glass height as measured (like every other height here), not the shower height or the cut size
+    var knee = alone && anchor.type === 'step' ? parseInches(anchor.kneeWall || 0) : 0;
+    var gh = alone && anchor.type === 'step' ? parseInches(anchor.height || 0) || parseInches(H || 0) - knee : 0;
+    var stepH = gh > 0 ? propIn(gh) : '';
     if (stepH) height = knee > 0 ? 'sitting on a ' + propIn(knee) + ' high knee wall, glass height to be ' + stepH : 'glass height above the knee wall to be ' + stepH;
     out.scope = 'Furnish & install (1) frameless shower ' + (stepH ? 'step ' : '') + 'panel' + (rest.length ? ' with ' + propList(rest) : '') +
       ' only (no door) per the attached drawing. Panel to be anchored on the ' + side + (side === 'left & right' ? ' sides' : ' side') + ' looking from outside the shower, ' +
@@ -2964,7 +2965,7 @@ function toEngine(s) {
         notch: p.type === 'notch' ? { height: dimN(p.notchH), depth: dimN(p.notchD) } : undefined,
         notchOut: p.type === 'notch' && (lvl(p.notchTop, p.notchTopLow) || signed(p.notchFace, p.notchFaceDir)) ? { top: lvl(p.notchTop, p.notchTopLow), topLow: p.notchTopLow === 'right' ? 'right' : 'left', face: Math.abs(signed(p.notchFace, p.notchFaceDir)), faceDir: p.notchFaceDir === 'in' ? 'in' : 'out' } : undefined,
         height: p.type === 'step' && stepByGlass(s) ? dimN(s.height) : p.type === 'step' && blankish(p.kneeWall) && !blankish(p.height) ? dimN(p.height) : undefined, kneeWall: p.type === 'step' ? dimN(kneeText(s, p)) : undefined, clamps: blankish(p.clamps) ? undefined : +p.clamps, ool: lvl(p.ool, p.oolLow), oolLow: p.oolLow === 'right' ? 'right' : 'left',
-        channel: (p.type === 'panel' || p.type === 'notch') && p.channel ? p.channel : undefined,
+        channel: canChannel(p) && p.channel ? p.channel : undefined,
         junction: p.junction || 'square', cornerClamp: p.cornerClamp || 'sfc', corners: { clip: +p.clip || 0, radius: +p.radius || 0 } }))
     },
     fees: { stairsFlights: +s.stairs || 0, elevator: s.elevator, travelFar: s.travel, extraManHours: +s.manHours || 0, removeDispose: s.removeDispose },
@@ -3062,7 +3063,9 @@ const layoutText = s => s.pieces.map(p => pieceName(p) + (p.type === 'door' ? ' 
 // ---------- shower form
 const field = (k, label, extra = '') => `<label class="f">${label}<input id="s_${k}" data-s="${k}" autocomplete="off" ${extra}></label>`;
 const dir = (k, open) => `<label class="f">${open ? 'Wall' : 'Top of wall'}<select id="s_${k}" data-s="${k}"><option value="plumb">plumb</option><option value="out">leans out</option><option value="in">leans in</option>${open ? '<option value="open">open (no wall)</option>' : ''}</select></label>`;
-const chanText = c => c === 'full' ? 'U-channel at wall, curb + ceiling' : c === 'curb' ? 'U-channel at curb, clamps on wall' : 'U-channel at wall + curb';
+// U-channel holds a panel, notch panel or step panel; under a step panel it sits on the knee wall
+const canChannel = p => p.type === 'panel' || p.type === 'notch' || p.type === 'step';
+const chanText = (c, p) => { const at = p.type === 'step' ? 'knee wall' : 'curb'; return c === 'full' ? `U-channel at wall, ${at} + ceiling` : c === 'curb' ? `U-channel at ${at}, clamps on wall` : `U-channel at wall + ${at}`; };
 // a level / low-on select for a horizontal face (curb, knee wall top, ceiling)
 const lowSel = (id, attr, label) => `<label class="f">${label}<select id="${id}" ${attr}><option value="level">level</option><option value="left">low on the left</option><option value="right">low on the right</option></select></label>`;
 const pf = (i, k, label, extra = '') => `<label class="f">${label}<input id="p${i}_${k}" data-p="${i}.${k}" autocomplete="off" ${extra}></label>`;
@@ -3080,7 +3083,7 @@ function pieceSummary(p, auto) {
   if (p.type === 'step' && kneeText(S.showers[S.active], p)) bits.push('on a ' + kneeText(S.showers[S.active], p) + '" knee wall');
   if (p.type === 'step' && p.height) bits.push(NICE(p.height) + '" tall');
   if (NICE(p.ool) && p.oolLow !== 'level') bits.push((p.type === 'step' ? 'knee wall ' : 'curb ') + NICE(p.ool) + ' low ' + (p.oolLow || 'left'));
-  if ((p.type === 'panel' || p.type === 'notch') && p.channel) bits.push(chanText(p.channel));
+  if (canChannel(p) && p.channel) bits.push(chanText(p.channel, p));
   if (p.type !== 'door' && p.type !== 'gap') { if (NICE(p.clamps)) bits.push(NICE(p.clamps) + ' clamps (set)'); else if (auto != null) bits.push(auto + ' clamps'); }
   return bits.join(' · ');
 }
@@ -3107,7 +3110,7 @@ function pieceCard(p, i, n, auto) {
       ${p.type === 'notch' ? pf(i, 'notchH', 'Notch height (knee wall)', 'data-dim placeholder="36"') + pf(i, 'notchD', 'Notch depth', 'data-dim placeholder="4"') : ''}
       ${p.type === 'step' && stepByGlass(S.showers[S.active]) ? pf(i, 'kneeDraw', 'Knee wall height (42 if left blank)', 'data-dim placeholder="' + KNEE_BLANK + '"') + '<p class="note" style="grid-column:1/-1">One step panel: the height above is the glass height. The knee wall only shows on the drawing and in the proposal; it doesn\'t change the price.</p>' : p.type === 'step' ? pf(i, 'kneeWall', 'Knee wall height', 'data-dim placeholder="42"') + `<p class="note" style="grid-column:1/-1">A step panel always sits on a knee wall. Its glass height is worked out: shower height − knee wall height, plus any knee wall top outage (Outages tab).</p>` : ''}
       ${cornerSel}
-      ${p.type === 'panel' || p.type === 'notch' ? `<label class="f">Held by<select id="p${i}_channel" data-p="${i}.channel"><option value="">clamps (standard)</option><option value="wall">U-channel at wall + curb</option><option value="full">U-channel at wall, curb + ceiling</option><option value="curb">U-channel at curb, clamps on wall</option></select></label>` : ''}
+      ${canChannel(p) ? `<label class="f">Held by<select id="p${i}_channel" data-p="${i}.channel"><option value="">clamps (standard)</option>${['wall', 'full', 'curb'].map(c => `<option value="${c}">${chanText(c, p)}</option>`).join('')}</select></label>` : ''}
       ${isDoor || isGap ? '' : pf(i, 'clamps', `Clamps (auto ${auto !== undefined && auto !== null ? auto : '–'}; type a number to change)`, `inputmode="numeric" placeholder="auto${auto !== undefined && auto !== null ? ' ' + auto : ''}"`)}
     </div></div>`;
 }
@@ -3738,7 +3741,7 @@ function estimateHtml(stamp) {
     }
     h += `<h2>${e(sh.label)}${s.option ? ' (' + e(s.option) + ')' : ''}: ${usd(sh.total)}${r.enduroshield ? ' + Enduroshield ' + usd(sh.enduroshield) : ''}</h2>
     <p>${e(layoutText(s))}. Opening ${e(s.width)}" at the curb × ${e(s.height)}" high.<br>
-    ${s.pieces.map((p, j) => (j + 1) + '. ' + e(pieceName(p)) + (p.width ? ' ' + e(p.width) + '"' : '') + (p.type === 'notch' ? ', notch ' + e(p.notchH) + ' × ' + e(p.notchD) : '') + (p.type === 'step' && kneeText(s, p) ? ', on a ' + e(kneeText(s, p)) + '" knee wall' : '') + (p.clamps ? ', ' + e(p.clamps) + ' clamps' : '') + ((p.type === 'panel' || p.type === 'notch') && p.channel ? ', ' + chanText(p.channel) : '') + (p.ool ? ', curb out of level ' + e(p.ool) : '') + (p.type === 'notch' && p.notchTop ? ', knee wall top ' + e(p.notchTop) + ' low ' + e(p.notchTopLow || 'left') : '') + (p.type === 'notch' && p.notchFace ? ', knee wall face ' + e(p.notchFace) + ' ' + e(p.notchFaceDir || 'out') : '')).join('<br>')}<br>
+    ${s.pieces.map((p, j) => (j + 1) + '. ' + e(pieceName(p)) + (p.width ? ' ' + e(p.width) + '"' : '') + (p.type === 'notch' ? ', notch ' + e(p.notchH) + ' × ' + e(p.notchD) : '') + (p.type === 'step' && kneeText(s, p) ? ', on a ' + e(kneeText(s, p)) + '" knee wall' : '') + (p.clamps ? ', ' + e(p.clamps) + ' clamps' : '') + (canChannel(p) && p.channel ? ', ' + chanText(p.channel, p) : '') + (p.ool ? ', curb out of level ' + e(p.ool) : '') + (p.type === 'notch' && p.notchTop ? ', knee wall top ' + e(p.notchTop) + ' low ' + e(p.notchTopLow || 'left') : '') + (p.type === 'notch' && p.notchFace ? ', knee wall face ' + e(p.notchFace) + ' ' + e(p.notchFaceDir || 'out') : '')).join('<br>')}<br>
     Leans: left wall ${lean(s.leftLean, s.leftLeanDir)}, right wall ${lean(s.rightLean, s.rightLeanDir)}.${s.pieces.map((p, j) => flat((j + 1) + '. ' + (p.type === 'step' ? 'knee wall' : 'curb'), p.ool, p.oolLow)).join('')}${s.pieces.some(p => p.channel === 'full') ? flat('Ceiling', s.ceilOol, s.ceilLow) : ''}${s.pieces.some(p => +p.ret) ? ' Corner measured to the ' + ({ center: 'glass centerline', inside: 'inside face of the glass', outside: 'outside face of the glass' })[s.measuredTo || 'center'] + '.' : ''}<br>
     Site: stairs ${e(s.stairs === '0' ? 'none' : s.stairs === '3' ? '3+ flights' : s.stairs + ' flight(s)')}${s.elevator ? ', elevator' : ''}${s.travel ? ', travel' : ''}${s.removeDispose ? ', remove & dispose' : ''}${+s.manHours ? ', ' + e(s.manHours) + ' extra man-hours' : ''}${s.labor !== '' ? ', labor entered by hand' : ''}.</p>
     <table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Glass piece</th><th>Block</th><th>Sqft</th></tr>${r.pieces.map(p => row(e(p.name), e(p.block), p.sqft)).join('')}</table>
