@@ -616,7 +616,7 @@ function sliderLayout(L, SL, W) {
  * Basco semi-frameless (Basco Knowledge File, 10 Basco estimates 2026). The price comes from Basco's
  * own myStro "Build Your Door" total, entered from the quote; there is no glass or hardware calculation.
  *   cost  = myStro total rounded UP to the dollar (every estimate so far rounds up: 556.16 -> 557, 649.48 -> 650)
- *   sell  = cost x metal surcharge x markup (1.7 contractor / 1.85 homeowner) + 8% tax on that
+ *   sell  = cost x metal surcharge x markup (contractor or homeowner, from the rates) + tax on that
  *           + Seal & Bits + Basco labor + stairs/elevator/travel. No service fee on Basco.
  * Enduroshield comes from Trulite (frameless formula) on block sizes: bypass panels are half the opening + 1",
  * wall lean out added to its own panel; other glass from Basco's Price Details sizes.
@@ -2475,28 +2475,51 @@ var PROPOSAL_FINISH = { CH: 'polished chrome', BN: 'brushed nickel', MBL: 'matte
 var PROPOSAL_HINGE = { CLNF1: 'wall mount hinges', CLN02: 'offset wall mount hinges', PASF1: 'heavy-duty wall mount hinges', PAT01: 'pivot hinges' };
 var PROPOSAL_HANDLE = { PHR8X8: 'back-to-back 8” c-pull handle' };
 // Basco sell sheets in Drive (Brochures > BASCO, one folder per series), attached to the proposal email.
-// Models with no sell sheet there (1414, 1415, 1422, 1022, Fusion, Deluxe, 3505, 7150, RTGA) get none: attach by hand.
+// From Basco's sell-sheet page (12/21/26). Basco has none for 1414, 1415, 1415NP, 4501, Deluxe 125/145/150, 400S/400H,
+// the other CELN models or the Dresden/Geolux/Tresor/Vonse/Lux doors: those get none (attach by hand).
 var BASCO_BROCHURES = [
   { id: '1_oxaxhSRrn2L3qmR0Lr54qLIyWKIcAon', title: 'Basco Rotolo RTLH-905 & 5500 brochure.pdf', models: ['5500', 'RTLH'] },
-  { id: '1OkHKFFGyjzcfctgNjlhuYAh4ksMhNqwU', title: 'Basco Rotolo Lux RTXH-905 & 5550 brochure.pdf', models: ['5550', '5450', 'RTXH', 'RZXH'] },
+  { id: '1OkHKFFGyjzcfctgNjlhuYAh4ksMhNqwU', title: 'Basco Rotolo Lux RTXH-905 & 5550 brochure.pdf', models: ['5550', '5450', 'RTXH'] },
+  { id: '1ghj9xvyfTMj5Luhk4kaRFq4bMu6xHpXY', title: 'Basco Rotolo Lux Zero Threshold RZXH-905 brochure.pdf', models: ['RZXH'] },
   { id: '1MT_kq0G682De_fhHwGwv5w6mPM1pIo2T', title: 'Basco Rotolo Slim & Rotolo Lux Slim brochure.pdf', models: ['5600', 'RTLS', '5650', 'RTXS'] },
-  { id: '1VgiY403tcJMETrxueNs0Y-NR84poFCLT', title: 'Basco Infinity 4500 bypass brochure.pdf', models: ['4500', '4501', '4503'] },
-  { id: '1f_GJsfI5jG1rjRaITGf69_80QLrFn4Uv', title: 'Basco Celesta bypass brochure.pdf', models: ['CELA', 'CELH', 'CEL5'] },
+  { id: '1SlJx4j9Lwd3lw3W78CP4aUHlzLseJ0wG', title: 'Basco GridGlass RTGA-905 & ROGA-935 brochure.pdf', models: ['RTGA', 'ROGA-935'] },
+  { id: '1kJ9fpPOpoowm313dN_0lOBHJIfrUsRq9', title: 'Basco Rolaire ROLH custom brochure.pdf', models: ['ROLH-925', 'ROLH-935', 'ROLH-950'] },
+  { id: '1VgiY403tcJMETrxueNs0Y-NR84poFCLT', title: 'Basco Infinity 4500 bypass brochure.pdf', models: ['4500', '4501'] },
+  { id: '1ZpTlzWA5vVXoS7odtV9uom26HZ8Amptv', title: 'Basco Infinity 4503 bypass & panel brochure.pdf', models: ['4503'] },
+  { id: '1f_GJsfI5jG1rjRaITGf69_80QLrFn4Uv', title: 'Basco Celesta CELA-905 bypass brochure.pdf', models: ['CELA'] },
+  { id: '1-6-UP1vZD2llQeyRXCB0uRaSmrc0KTPF', title: 'Basco Celesta CELH-905 bypass brochure.pdf', models: ['CELH', 'CEL5'] },
+  { id: '1veOu7FUAcHtxC24MvsNvw8IENNwtFy_D', title: 'Basco Classic 3505 bypass brochure.pdf', models: ['3505'] },
+  { id: '1aCWrpm_PKYJHQmtsfmtL_Y_f_bckLykO', title: 'Basco Deluxe 7150 bypass brochure.pdf', models: ['7150'] },
   { id: '1adri2L9ovTwiCj9BUn7HfD6jZDNfuYMd', title: 'Basco Infinity 1400 brochure.pdf', models: ['1400'] },
   { id: '10rVAx97oXnWCRGrOlhFS3ODxeWwYtc5U', title: 'Basco Infinity 1413 & 1413NP brochure.pdf', models: ['1413', '1413NP'] },
   { id: '1dfrVJ0axqFxpwVCYKp8GnHz5aph6ATQ0', title: 'Basco Infinity 1412 brochure.pdf', models: ['1412'] },
+  { id: '1g-tdHpdwf7fXulMxML0S8-WIxxl74hKr', title: 'Basco Infinity 1422 & 1022 French doors brochure.pdf', models: ['1422', '1022'] },
   { id: '1Hr6RpldBk8hwpjRUsBP3QycSRZOZ1RbA', title: 'Basco Infinity 1416 neo-angle brochure.pdf', models: ['1416'] },
   { id: '1lJ-u7gZOIoot0JoyD3qaWzb0F6ZgF-CR', title: 'Basco Infinity 1433 bifold brochure.pdf', models: ['1433'] },
+  { id: '1tFdYFR2urbi1oiRbPGZw8C6Y35mOTmTc', title: 'Basco Fusion 1435 & 1450 brochure.pdf', models: ['1435', '1450'] },
+  { id: '1EuxFyqdLhF4nB84sRkEQNmSbnYFH1P_Q', title: 'Basco Deluxe 100 swing door brochure.pdf', models: ['100'] },
+  { id: '1hg0yP_GzmVx7K7X-LlqE8k8MeZrCsrUf', title: 'Basco Deluxe 135 door & panel brochure.pdf', models: ['135'] },
+  { id: '1-VQoLR_dIG1TagfiqbnC6KbYEVL6JLCc', title: 'Basco Deluxe 160 neo-angle brochure.pdf', models: ['160'] },
+  { id: '1PeFkkK6KFXXqjOs7PRgE54Q-_g0syllj', title: 'Basco Deluxe 410 splash screen brochure.pdf', models: ['410'] },
+  { id: '1euVtcy_WIfVdd08CqtZNhSv0uhzjVEOE', title: 'Basco Celesta CELN-900 frameless door brochure.pdf', models: ['CELN-900'] },
   { id: '17PU3K2BPhzl8g1hmUCJrpqlmtvSy4TYQ', title: 'Basco 18CS steam door brochure.pdf', models: ['18CS'] }
 ];
 
-/** The Basco sell sheet for a model ({ id, title }), or null when Drive has none for it. */
+/** The Basco sell sheet for a model ({ id, title }), or null when Drive has none for it. Aliases (KDDLX00, KDROL935 ...) go by their series. */
 function bascoBrochure(model) {
   var k = String(model || '').trim().toUpperCase();
   if (!k) return null;
   if (typeof bascoModelKey === 'function') k = bascoModelKey(k);
-  k = k.replace(/^ROTOLO\s*(LUX\s*)?(ZERO\s*THRESHOLD\s*)?(SLIM\s*)?/, '').replace(/^X?KD(?=\d|CEL)/, '').replace(/-905$/, '').replace(/-(48|52|56|60)$/, '').trim();
-  for (var i = 0; i < BASCO_BROCHURES.length; i++) if (BASCO_BROCHURES[i].models.indexOf(k) >= 0) return { id: BASCO_BROCHURES[i].id, title: BASCO_BROCHURES[i].title };
+  var keys = [k];
+  var S = typeof bascoSeries === 'function' ? bascoSeries(k) : null;
+  if (S && S.model) keys.push(String(S.model).toUpperCase());
+  keys = keys.map(function (x) {
+    return x.replace(/^ROTOLO\s*(LUX\s*)?(ZERO\s*THRESHOLD\s*)?(SLIM\s*)?/, '').replace(/^X?KD(?=\d|CEL)/, '').replace(/-905$/, '').replace(/-(48|52|56|60)$/, '').trim();
+  });
+  for (var i = 0; i < BASCO_BROCHURES.length; i++) {
+    var B = BASCO_BROCHURES[i];
+    if (keys.some(function (x) { return B.models.indexOf(x) >= 0; })) return { id: B.id, title: B.title };
+  }
   return null;
 }
 
