@@ -47,11 +47,14 @@ input,select,button{font:inherit;font-size:16px;color:inherit}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 110px;max-width:1240px;margin:0 auto}
 .ins{order:1}.res{order:2}
 @media(min-width:960px){.wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:16px}.steps button[data-step=price]{display:none}}
-/* one step at a time on a phone: Measure, Extras, Price */
+/* one step at a time on a phone: Glass, Sizes, Outages, Extras, Price */
 @media(max-width:959px){body:not([data-step=price]) .res{display:none}body[data-step=price] #showerForm{display:none}}
 body:not([data-step=measure]):not([data-step=outages]) #fig,body:not([data-step=measure]):not([data-step=outages]) #figHint{display:none}
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:4px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-@media(min-width:960px){.steps{grid-template-columns:repeat(3,1fr)}}
+.steps{display:grid;grid-template-columns:repeat(5,auto);gap:0;margin:4px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+@media(min-width:960px){.steps{grid-template-columns:repeat(4,auto)}}
+@media(max-width:959px){.steps .wide{display:none}}
+@media(max-width:480px){#steps button .n{display:none}}
+body:not([data-step=glass]) #matBox{display:none}
 .steps button{min-height:48px;border:0;border-right:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;padding:0 4px}
 .steps button:last-child{border-right:0}
 .steps button.on{background:var(--blue);color:#fff}
@@ -200,14 +203,6 @@ label.pt{margin-top:10px}
     </div>
     <h3>Customer type</h3>
     <div class="seg" data-seg="customerType"><button type="button" data-v="contractor">Contractor</button><button type="button" data-v="homeowner">Homeowner</button><button type="button" data-v="home-contractor">Homeowner at contractor price</button></div>
-    <div class="grid" style="margin-top:12px">
-      <label class="f">Finish<select id="j_finish" data-j="finish"></select></label>
-      <label class="f">Glass thickness<select id="j_thick" data-j="thick"><option value="3/8">3/8" (standard)</option><option value="1/2">1/2"</option></select></label>
-      <label class="f">Glass<select id="j_glass" data-j="glass"></select></label>
-      <label class="f">Hinges<select id="j_hinge" data-j="hinge"><option value="CLNF1">Standard wall mount (CLNF1)</option><option value="CLN02">Offset (CLN02)</option><option value="PASF1">Heavy duty (PASF1)</option><option value="PAT01">Pivot (Patriot PAT01)</option></select></label>
-      <label class="f">Clamps<select id="j_clamp" data-j="clamp"><option value="CBU4">Standard (CBU4)</option><option value="CBU6">Offset leg (CBU6)</option></select></label>
-      <label class="f">Handle<select id="j_handle" data-j="handle"></select></label>
-    </div>
     <div class="grid" style="margin-top:12px"><label class="f">Measure photos<input id="photos" type="file" accept="image/*" multiple></label></div>
     <p class="note" id="photoMsg"></p>
     <p class="note" id="folderLine"></p>
@@ -218,13 +213,22 @@ label.pt{margin-top:10px}
     <h2>Showers</h2>
     <div class="tabs" id="tabs"></div>
     <div class="steps" id="steps" role="tablist">
-      <button type="button" data-step="measure"><span class="n">1</span>Sizes</button>
-      <button type="button" data-step="outages"><span class="n">2</span>Outages</button>
-      <button type="button" data-step="extras"><span class="n">3</span>Extras</button>
-      <button type="button" data-step="price"><span class="n">4</span>Price<span class="badge" id="stepBadge" hidden></span></button>
+      <button type="button" data-step="glass"><span class="n">1</span>Glass<span class="wide"> &amp; hardware</span></button>
+      <button type="button" data-step="measure"><span class="n">2</span>Sizes</button>
+      <button type="button" data-step="outages"><span class="n">3</span>Outages</button>
+      <button type="button" data-step="extras"><span class="n">4</span>Extras</button>
+      <button type="button" data-step="price"><span class="n">5</span>Price<span class="badge" id="stepBadge" hidden></span></button>
     </div>
     <div class="fig" id="fig"><svg id="drawing" role="img" aria-label="Glass pieces drawn to scale. Tap a piece to edit it."></svg></div>
     <p class="note" id="figHint">Tap a piece to edit it, or a wall to set its lean.</p>
+    <div class="grid" id="matBox">
+      <label class="f">Finish<select id="j_finish" data-j="finish"></select></label>
+      <label class="f">Glass thickness<select id="j_thick" data-j="thick"><option value="3/8">3/8" (standard)</option><option value="1/2">1/2"</option></select></label>
+      <label class="f">Glass<select id="j_glass" data-j="glass"></select></label>
+      <label class="f">Hinges<select id="j_hinge" data-j="hinge"><option value="CLNF1">Standard wall mount (CLNF1)</option><option value="CLN02">Offset (CLN02)</option><option value="PASF1">Heavy duty (PASF1)</option><option value="PAT01">Pivot (Patriot PAT01)</option></select></label>
+      <label class="f">Clamps<select id="j_clamp" data-j="clamp"><option value="CBU4">Standard (CBU4)</option><option value="CBU6">Offset leg (CBU6)</option></select></label>
+      <label class="f" style="grid-column:1/-1">Handle<select id="j_handle" data-j="handle"></select></label>
+    </div>
     <div id="showerForm"></div>
   </div>
 </section>
@@ -3534,9 +3538,13 @@ function renderShower() {
   const res = last && !last.error ? last.showers[S.active] : null;
   const autoClamps = res ? res.result.pieces.map(p => p.clamps) : [];
   if (openPiece >= s.pieces.length) openPiece = s.pieces.length - 1;
+  // finish, glass, hinges, clamps and handle for the whole job are #matBox, above this (Colby 12/22/26)
+  const glass = `
+    ${!isBasco(s) && !po && (S.showers.length > 1 || s.handle) ? `<div class="grid" style="margin-top:12px"><label class="f">Handle on this shower only<select id="s_handle" data-s="handle"><option value="">Same as the job</option>${handleOpts()}</select></label></div>` : ''}
+    <p class="note">These go on every shower on the job.${S.showers.every(isBasco) ? ' The handle for a Basco unit goes with its model (Sizes).' : ''}</p>
+    <div class="row" style="margin-top:16px"><span></span><button class="btn primary" type="button" data-go="measure">Next: Sizes</button></div>`;
   const measure = `
-    <div class="grid">${field('label', 'Name (as on paperwork)')}${field('option', 'Option (blank if none)', 'placeholder="option #1"')}
-      <label class="f">Finish (whole job)<select data-j="finish"><option value=""${S.finish ? '' : ' selected'}>Pick a finish</option>${FINISHES.map(([v, t]) => `<option value="${v}"${(S.finish || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
+    <div class="grid">${field('label', 'Name (as on paperwork)')}${field('option', 'Option (blank if none)', 'placeholder="option #1"')}</div>
     <h3>${lone ? 'Panel' : 'Opening'}</h3>
     <div class="grid">
       ${field('width', lone ? 'Panel width' + (s.pieces[0].type === 'step' ? '' : ' at the curb') : 'Width at the curb', `data-dim placeholder="${lone ? '30' : '57-13/16'}"`)}
@@ -3551,7 +3559,7 @@ function renderShower() {
     ${s.pieces.map((p, i) => pieceCard(p, i, s.pieces.length, autoClamps[i])).join('')}
     <p class="note" style="margin-top:10px">Add a piece on the right end:</p>
     <div class="seg" style="margin-top:6px">${po ? '' : '<button type="button" data-pa="add:door">+ Door</button>'}<button type="button" data-pa="add:panel">+ Panel</button><button type="button" data-pa="add:notch">+ Notch panel</button><button type="button" data-pa="add:step">+ Step panel</button><button type="button" data-pa="add:gap">+ Gap</button></div>`}
-    <div class="row" style="margin-top:16px"><span></span><button class="btn primary" type="button" data-go="outages">Next: Outages</button></div>`;
+    <div class="row" style="margin-top:16px"><button class="btn" type="button" data-go="glass">Back: Glass</button><button class="btn primary" type="button" data-go="outages">Next: Outages</button></div>`;
   const outages = `
     <h3 style="margin-top:0">Walls</h3>
     <div class="grid">
@@ -3581,7 +3589,6 @@ function renderShower() {
     <label class="chk"><input type="checkbox" id="s_removeDispose" data-s="removeDispose"> Remove &amp; dispose existing shower</label>
     ${isBasco(s) ? '' : `<label class="chk"><input type="checkbox" id="s_header" data-s="header"> Header across the top (adds PHK95, $90 labor; glass shorter under it)</label>
     <label class="chk"><input type="checkbox" id="s_supportBar" data-s="supportBar"> Support bar needed (only when noted on the paperwork)</label>
-    ${po ? '' : `<div class="grid"><label class="f">Handle on this shower<select id="s_handle" data-s="handle"><option value="">Same as the job</option>${handleOpts()}</select></label></div>`}
     ${S.hinge === 'PAT01' && !s.slider && !po ? `<details ${s.transomW ? 'open' : ''}><summary>Transom over the pivot door (no header)</summary>
       <div class="grid">${field('transomW', 'Transom width', 'inputmode="decimal" placeholder="none"')}${field('transomH', 'Transom height', 'inputmode="decimal"')}
       <label class="f">Left side<select id="s_transomL" data-s="transomL"><option value="">Auto (from the pieces)</option><option value="glass">Glass (CBU180)</option><option value="wall">Wall (clamps)</option></select></label><label class="f">Right side<select id="s_transomR" data-s="transomR"><option value="">Auto (from the pieces)</option><option value="glass">Glass (CBU180)</option><option value="wall">Wall (clamps)</option></select></label></div>
@@ -3594,7 +3601,7 @@ function renderShower() {
       <p class="note">When both are in, they replace the calculated glass and hardware cost.</p></details>`}
     <div class="row" style="margin-top:16px"><span class="pcb"><button class="btn" type="button" id="dupShower">Copy as an option</button><button class="btn" type="button" id="delShower">Remove shower</button></span>
       <button class="btn primary" type="button" data-go="price">See the price</button></div>`;
-  $('showerForm').innerHTML = step === 'extras' ? extras : step === 'outages' ? outages : step === 'measure' ? measure : '';
+  $('showerForm').innerHTML = step === 'extras' ? extras : step === 'outages' ? outages : step === 'measure' ? measure : step === 'glass' ? glass : '';
   for (const el of $('showerForm').querySelectorAll('[data-s]')) {
     const k = el.dataset.s;
     if (el.type === 'checkbox') el.checked = !!s[k]; else el.value = s[k] == null ? '' : s[k];
@@ -3611,7 +3618,9 @@ function renderShower() {
 }
 function markSegs() {
   // no door anywhere on the job: hinges and handle don't apply
-  for (const id of ['j_hinge', 'j_handle']) $(id).closest('label').hidden = allPanelOnly();
+  const noHw = S.showers.every(isBasco);   // Basco brings its own hinges, clamps and handle, and its glass by model
+  for (const id of ['j_hinge', 'j_handle']) $(id).closest('label').hidden = noHw || allPanelOnly();
+  for (const id of ['j_clamp', 'j_thick']) $(id).closest('label').hidden = noHw;
   $('j_job').closest('label').hidden = isHome();
   for (const g of document.querySelectorAll('[data-seg]')) for (const b of g.children) b.setAttribute('aria-pressed', S[g.dataset.seg] === b.dataset.v);
 }
@@ -3908,7 +3917,7 @@ document.addEventListener('click', e => {
     if (S.showers.length > 1) { S.showers.splice(S.active, 1); S.active = Math.max(0, S.active - 1); renderTabs(); renderShower(); }
   } else if (b.id === 'undoBtn') { undo(); return;
   } else if (b.id === 'newJob') {
-    if (b.dataset.arm) { S = blankJob(); custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) { /* ok */ } openPiece = 0; setStep('measure'); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
+    if (b.dataset.arm) { S = blankJob(); custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) { /* ok */ } openPiece = 0; setStep('glass'); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
     else { b.dataset.arm = 1; b.textContent = 'Tap again to clear'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'New job'; }, 4000); return; }
   } else if (b.id === 'copyBtn') {
     const txt = summary(), box = $('copyBox');
@@ -4574,7 +4583,7 @@ $('kp').addEventListener('click', e => {
     if (j >= 0 && all[j + 1]) all[j + 1].focus(); else kpClose();
   }
 });
-setStep('measure');
+setStep(S.finish ? 'measure' : 'glass');   // a new job starts on its glass and hardware
 $('jobBox').open = !(S.name || S.job || S.address);
 setJob(); renderTabs(); renderShower(); render();
 }
