@@ -2175,10 +2175,15 @@ function propPriceGroups(p) {
   (p.option_totals || []).forEach(function (o) {
     groups.push([[o.label + ' WITHOUT ENDURO SHIELD', propMoney(o.without)], [o.label + ' WITH ENDURO SHIELD', propMoney(o['with'])]]);
   });
+  // deposit: one row each for the deposit and by card; with Enduro Shield offered, a second price column
+  // (headed) rather than two more rows, and a half gap above, so a one-page proposal stays one page
   var d = propDeposit(p);
   if (d) {
-    var g = [[d.pct ? 'DEPOSIT REQUIRED (' + propPct(d.pct) + ')' : 'DEPOSIT REQUIRED', propMoney(d.amount)]];
-    if (d.card) g.push(['DEPOSIT BY CREDIT CARD (INCLUDES ' + propPct(d.fee) + ' FEE)', propMoney(d.card)]);
+    var pc = d.pct ? ' (' + propPct(d.pct) + ')' : '';
+    var g = [['DEPOSIT REQUIRED' + pc, propMoney(d.amount), d.es ? propMoney(d.es) : null]];
+    if (d.card) g.push(['DEPOSIT BY CREDIT CARD (INCLUDES ' + propPct(d.fee) + ' FEE)', propMoney(d.card), d.esCard ? propMoney(d.esCard) : null]);
+    g.gap = 14;
+    if (d.es) g.header = ['WITHOUT ENDURO SHIELD', 'WITH ENDURO SHIELD'];
     groups.push(g);
   }
   return groups;
@@ -2189,19 +2194,35 @@ function propPct(x) { return String(Math.round(x * 1000) / 10) + '%'; }
 /**
  * The deposit lines. p.deposit = { amount, pct, card_fee }: amount in dollars (the form works it out from the
  * deposit rate, or Colby types it); pct only when the amount is that share of the price (prints "(50%)");
- * card_fee is the credit card fee rate. Returns null when there is no deposit to show.
+ * card_fee is the credit card fee rate; with_es is the deposit if they add Enduro Shield (same share, only
+ * when the amount was not typed). Returns null when there is no deposit to show.
  */
 function propDeposit(p) {
   var d = p.deposit;
   if (!d || !(Number(d.amount) > 0)) return null;
-  var amount = Math.round(Number(d.amount) * 100) / 100, fee = Number(d.card_fee) || 0;
-  return { amount: amount, pct: d.pct || null, fee: fee, card: fee > 0 ? Math.round(amount * (1 + fee) * 100) / 100 : null };
+  var r2 = function (x) { return Math.round(x * 100) / 100; };
+  var amount = r2(Number(d.amount)), fee = Number(d.card_fee) || 0, es = Number(d.with_es) > 0 ? r2(Number(d.with_es)) : null;
+  return { amount: amount, pct: d.pct || null, fee: fee, card: fee > 0 ? r2(amount * (1 + fee)) : null,
+    es: es, esCard: es && fee > 0 ? r2(es * (1 + fee)) : null };
+}
+
+/** The deposit price lines, [{ label, amount }]: the deposit, by card, and the same with Enduro Shield when offered. */
+function propDepositLines(p) {
+  var d = propDeposit(p), out = [];
+  if (!d) return out;
+  var pc = d.pct ? ' (' + propPct(d.pct) + ')' : '', fee = ' (INCLUDES ' + propPct(d.fee) + ' FEE)';
+  out.push({ label: 'DEPOSIT REQUIRED' + pc, amount: d.amount });
+  if (d.card) out.push({ label: 'DEPOSIT BY CREDIT CARD' + fee, amount: d.card });
+  if (d.es) out.push({ label: 'DEPOSIT WITH ENDURO SHIELD' + pc, amount: d.es });
+  if (d.esCard) out.push({ label: 'DEPOSIT WITH ENDURO SHIELD BY CREDIT CARD' + fee, amount: d.esCard });
+  return out;
 }
 
 function propTermsLine(p) {
   var d = propDeposit(p);
   var dep = !d || !d.pct ? (d ? propMoney(d.amount) : '50%') : propPct(d.pct);
-  return 'Terms: ' + dep + ' Deposit, Balance due upon Completion.';
+  var fee = p.deposit && Number(p.deposit.card_fee) > 0 ? ' ' + propPct(Number(p.deposit.card_fee)) + ' fee on all credit card payments.' : '';
+  return 'Terms: ' + dep + ' Deposit, Balance due upon Completion.' + fee;
 }
 
 /**
@@ -2283,21 +2304,29 @@ function buildProposalPdf(p, assets) {
     }
   } };
 
-  var groups = propPriceGroups(p), LINE = 14, GAP = 28;
-  var prices = { h: groups.reduce(function (a, g) { return a + g.length * LINE; }, 0) + GAP * (groups.length - 1), draw: function (top) {
+  var groups = propPriceGroups(p), LINE = 14, GAP = 28, HEAD = 10, COL1 = PROP.R - 125;
+  var prices = { h: groups.reduce(function (a, g, i) { return a + g.length * LINE + (g.header ? HEAD : 0) + (i ? g.gap || GAP : 0); }, 0), draw: function (top) {
     var t = top;
-    groups.forEach(function (g) {
+    groups.forEach(function (g, i) {
+      if (i) t += g.gap || GAP;
+      var two = g.some(function (x) { return x[2]; }), right1 = two ? COL1 : PROP.R;
+      if (g.header) {
+        var hb = propB(t, 8);
+        pg.textRight(right1, hb, g.header[0], 'B', 8); pg.textRight(PROP.R, hb, g.header[1], 'B', 8);
+        text.push(g.header.join(' '));
+        t += HEAD;
+      }
       g.forEach(function (x) {
         var label = x[0], ptxt = x[1], size = 12, base = propB(t, size);
         T(L, base, label, 'B', size);
-        var start = L + pdfWidth(label + ' ', 'B', size), end = PROP.R - pdfWidth(' ' + ptxt, 'B', size), dw = pdfWidth('-', 'B', size);
+        var start = L + pdfWidth(label + ' ', 'B', size), end = right1 - pdfWidth(' ' + ptxt, 'B', size), dw = pdfWidth('-', 'B', size);
         var n = Math.max(3, Math.floor((end - start) / dw));
         pg.text(start, base, new Array(n + 1).join('-'), 'B', size);
-        text.push(label + ' ' + ptxt);
-        pg.textRight(PROP.R, base, ptxt, 'B', size);
+        text.push(label + ' ' + ptxt + (x[2] ? ' ' + x[2] : ''));
+        pg.textRight(right1, base, ptxt, 'B', size);
+        if (x[2]) pg.textRight(PROP.R, base, x[2], 'B', size);
         t += LINE;
       });
-      t += GAP;
     });
   } };
 
@@ -2411,8 +2440,7 @@ function proposalChecklist(p, built) {
     });
     if (p.showers.length === 1 && !p.showers[0].label && txt.replace(/\n/g, ' ').indexOf(spellDollars(p.showers[0].price)) < 0) E('Proposal text: spelled-out price does not match the number');
     if (!/Terms: \S+ Deposit/.test(txt)) E('Proposal text: terms block missing');
-    var dd = propDeposit(p);
-    if (dd && txt.indexOf(propMoney(dd.amount)) < 0) E('Proposal text: deposit ' + propMoney(dd.amount) + ' not found');
+    propDepositLines(p).forEach(function (x) { if (txt.indexOf(propMoney(x.amount)) < 0) E('Proposal text: ' + x.label.toLowerCase() + ' ' + propMoney(x.amount) + ' not found'); });
   }
   if (p.deposit && p.deposit.amount !== undefined && p.deposit.amount !== null && p.deposit.amount !== '' && !(Number(p.deposit.amount) > 0)) E('Deposit amount is not a number above $0');
   var dep = propDeposit(p);
@@ -2426,7 +2454,7 @@ function proposalChecklist(p, built) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { buildProposalPdf: buildProposalPdf, proposalChecklist: proposalChecklist, propWrap: propWrap, propMoney: propMoney, propDate: propDate, propDeposit: propDeposit, PROP: PROP };
+  module.exports = { buildProposalPdf: buildProposalPdf, proposalChecklist: proposalChecklist, propWrap: propWrap, propMoney: propMoney, propDate: propDate, propDeposit: propDeposit, propDepositLines: propDepositLines, PROP: PROP };
 }
 
 /**
@@ -3657,8 +3685,13 @@ function propDepositFor(p) {
   const typed = String(S.propDeposit == null ? '' : S.propDeposit).replace(/[$,\s]/g, '');
   const fee = R.get('fee.credit_card');
   if (typed) return { amount: Number(typed), pct: null, card_fee: fee };
-  const base = depositBase(p);
-  return base > 0 ? { amount: Math.round(base * R.get('terms.deposit') * 100) / 100, pct: R.get('terms.deposit'), card_fee: fee } : null;
+  const base = depositBase(p), pct = R.get('terms.deposit'), inc = p.showers.filter(s => !s.exclude_from_totals);
+  if (!(base > 0)) return null;
+  const dep = { amount: Math.round(base * pct * 100) / 100, pct, card_fee: fee };
+  // with Enduro Shield: the same share of the price plus the Enduro Shield ADD, when it is offered
+  const es = inc.reduce((a, s) => a + (s.enduroshield || 0), 0);
+  if (es > 0) dep.with_es = Math.round((base + es) * pct * 100) / 100;
+  return dep;
 }
 const propHash = p => JSON.stringify(Object.assign({}, p, { date: '' }));
 const signedFor = p => custSigned && p && custSigned.hash === propHash(p) ? custSigned : null;
@@ -3706,6 +3739,7 @@ function renderProposal(full) {
   if (R && R.has('terms.deposit')) $('pp_dep').placeholder = usd2(Math.round(depositBase(p) * R.get('terms.deposit') * 100) / 100) + ' (' + Math.round(R.get('terms.deposit') * 100) + '%)';
   $('pp_depNote').textContent = !R || !R.has('terms.deposit') ? 'Deposit rates not loaded: refresh the rates to show the deposit.'
     : dp ? (dp.pct ? Math.round(dp.pct * 100) + '% deposit ' : 'Deposit ') + usd2(dp.amount) + (dp.card ? ' · by credit card (+' + Math.round(dp.fee * 1000) / 10 + '%) ' + usd2(dp.card) : '') +
+      (dp.es ? ' · with Enduro Shield ' + usd2(dp.es) + (dp.esCard ? ' (card ' + usd2(dp.esCard) + ')' : '') : '') +
       (dp.pct ? '. Type an amount if they pay more.' : '. Clear the box to go back to ' + Math.round(R.get('terms.deposit') * 100) + '%.') : '';
   $('propCheck').innerHTML = ck.errs.map(e => `<div class="flag red">Fix: ${esc(e)}</div>`).join('') + ck.notes.map(e => `<div class="flag yellow">Check: ${esc(e)}</div>`).join('') +
     (ck.errs.length ? '' : `<div class="flag ok2">Ready: ${built.pages} page${built.pages > 1 ? 's' : ''}${signedFor(p) ? ', signed by ' + esc(signedFor(p).name || 'the customer') : ''}.</div>`);
@@ -3901,6 +3935,15 @@ async function savePdf(b) {
   }
   b.disabled = false;
 }
+// the deposit for the email: the same amounts as the proposal's deposit lines
+function depositText(p) {
+  const d = propDeposit(p);
+  if (!d) return '';
+  const card = x => x ? ' (' + usd2(x) + ' by credit card)' : '';
+  return '\n\nDeposit' + (d.pct ? ' (' + Math.round(d.pct * 100) + '%)' : '') + ': ' + usd2(d.amount) + card(d.card) +
+    (d.es ? ', or ' + usd2(d.es) + card(d.esCard) + ' with Enduro Shield' : '') + '.' +
+    (d.fee ? ' Credit card payments carry a ' + Math.round(d.fee * 1000) / 10 + '% fee.' : '');
+}
 async function draftPdf(b) {
   if (!mcp) { pmsg('Drafting needs the AGM Quote app or the Claude app.', false); return; }
   const f = pdfOf(true); if (!f) return;
@@ -3912,6 +3955,7 @@ async function draftPdf(b) {
   const body = (who ? 'Hi ' + who + ',\n\n' : 'Hello,\n\n') +
     (f.signed ? 'Attached is the signed proposal for the shower glass' + (jobTitle() ? ' at ' + jobTitle() : '') + '. Thank you for choosing us.'
       : 'Attached is our proposal for the shower glass' + (jobTitle() ? ' at ' + jobTitle() : '') + brTxt + '. To accept, sign and return the proposal, or reply to this email.') +
+    depositText(f.p) +
     '\n\nThank you,\nAGM Glass (Active Glass & Mirror)';
   const item = { kind: 'draft', input: { to, subject: 'Proposal' + (f.p.quote ? ' #' + f.p.quote : '') + (jobTitle() ? ' – ' + jobTitle() : ''), body, includeSignature: true,
     attachments: [{ content: f.b64, filename: propFileName(f.p, f.signed), mimeType: 'application/pdf' }] } };
