@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* Same look as the shower page: white ground, AGM blue header, big touch targets for a tablet in the field. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1622);--ink:light-dark(#10202f,#e7eef5);--mute:light-dark(#5b6b7a,#9fb0c0);--line:light-dark(#d9e2ea,#22384b);--panel:light-dark(#f4f8fb,#102233);--blue:light-dark(#1384c4,#4fb5ec);--amber:light-dark(#9a5b00,#ffc266);--amberbg:light-dark(#fff4e0,#3a2a0e);--red:light-dark(#b3261e,#ff8a80);--redbg:light-dark(#fde8e6,#3d1512)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1622);--ink:light-dark(#10202f,#e7eef5);--mute:light-dark(#5b6b7a,#9fb0c0);--line:light-dark(#d9e2ea,#22384b);--panel:light-dark(#f4f8fb,#102233);--blue:light-dark(#1384c4,#4fb5ec);--amber:light-dark(#9a5b00,#ffc266);--amberbg:light-dark(#fff4e0,#3a2a0e);--glass:light-dark(#dbeef9,#1c3a50);--red:light-dark(#b3261e,#ff8a80);--redbg:light-dark(#fde8e6,#3d1512)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
@@ -58,6 +58,13 @@ td input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--b
 .price{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin:6px 0}
 .price b{font-family:"Inter Tight",Inter,sans-serif;font-size:clamp(36px,6vw,52px);line-height:1;white-space:nowrap}
 .price span{color:var(--mute)}
+.tw{overflow-x:auto;margin:10px 0}
+.prices{width:100%;border-collapse:collapse}
+.prices th,.prices td{text-align:right;padding:6px 0 6px 12px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.prices th:first-child,.prices td:first-child{text-align:left;padding-left:0}
+.prices th{font-weight:500;color:var(--mute)}
+.prices .all td{font-weight:600;border-bottom:2px solid var(--ink)}
+@media (max-width:560px){.prices{font-size:13px}.prices th,.prices td{padding-left:7px}}
 .flags{display:grid;gap:6px;margin:10px 0}
 .flag{padding:8px 12px;border-radius:8px;font-size:14px}
 .flag.red{background:var(--redbg);color:var(--red)}
@@ -78,7 +85,6 @@ td input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--b
 .unit{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:8px}
 .draw svg{display:block;margin:12px auto 0;max-width:100%;color:var(--ink)}
 .fc:empty{display:none}
-.fc.short{color:var(--amber);font-weight:600}
 td.un{padding-left:14px}
 td.un input{text-align:left;margin-top:4px}
 @media(max-width:560px){.tscroll{overflow-x:auto}.tscroll table{min-width:560px}}
@@ -86,6 +92,37 @@ tr.head td{font-weight:600;border-bottom:0}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.08)}
 .bar b{font-family:"Inter Tight",Inter,sans-serif;font-size:24px}
 @media(min-width:1000px){.bar{display:none}}
+/* tabs, as on the shower page: one step at a time; the price is beside them on a wide screen */
+.card>summary{cursor:pointer;font-family:"Inter Tight",Inter,sans-serif;font-size:20px;font-weight:700;letter-spacing:-.02em}
+.card>summary .note{margin-left:10px;font-family:Inter,sans-serif;font-weight:400;letter-spacing:0}
+details.card[open]>summary{margin-bottom:12px}
+.steps{display:grid;grid-template-columns:repeat(5,auto);margin:4px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;scroll-margin-top:8px}
+.steps button{min-height:48px;border:0;border-right:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;padding:0 4px}
+.steps button:last-child{border-right:0}
+.steps button[aria-selected=true]{background:var(--blue);color:#fff}
+.steps .n{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:11px;margin-right:6px;font-size:13px;background:var(--panel);color:var(--ink)}
+.steps .badge{margin-left:6px;padding:0 7px;border-radius:10px;background:var(--red);color:#fff;font-size:12px}
+@media(min-width:1000px){.steps{grid-template-columns:repeat(4,auto)}.steps button[data-step=price]{display:none}}
+@media(max-width:560px){.steps .n{display:none}.steps button{font-size:14px;padding:0 2px}}
+@media(max-width:999px){body:not([data-step=price]) .res{display:none}}
+body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,body:not([data-step=cost]) #option,body:not([data-step=proposal]) #propBox{display:none}
+.seg,.chips{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:48px;padding:8px 22px;border:1px solid var(--line);border-radius:24px;background:var(--bg);cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.chips button{min-height:48px;padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;text-align:left}
+.chips small,.series small{display:block;font-size:12px;color:var(--mute)}
+.chips button[aria-pressed=true],.series button[aria-pressed=true],.lays button[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.sub{margin:10px 0 6px;font-size:14px;color:var(--mute)}
+.series{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.series button{min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;text-align:left;line-height:1.3}
+.series span{display:block;font-size:14px}
+.lays{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:8px;margin-top:10px}
+.lays button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;font-size:14px;font-weight:600;line-height:1.25}
+.lays svg{width:100%;height:78px}
+.other{margin-top:10px}.other summary{cursor:pointer;min-height:40px;padding-top:8px;color:var(--mute);font-size:14px}.other label{max-width:260px}
+#photoList{display:flex;flex-wrap:wrap;gap:8px}
+.ph{position:relative;margin-top:10px}.ph img{display:block;width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.ph button{position:absolute;top:0;right:0;min-width:40px;min-height:40px;border:0;border-radius:0 8px 0 8px;background:rgba(0,0,0,.65);color:#fff;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -97,13 +134,13 @@ tr.head td{font-weight:600;border-bottom:0}
 
 <main class="wrap">
 <section class="ins">
-  <div class="card">
-    <h2>Job</h2>
+  <details class="card" id="jobBox" open><summary>Job<span class="note" id="jobSum"></span></summary>
     <div class="qrow">
       <label class="f">Quote #<input id="j_quoteNumber" inputmode="numeric" autocomplete="off"></label>
       <button type="button" class="btn primary" id="qLookup">Look up</button>
     </div>
     <p class="note" id="qMsg" role="status" style="margin:4px 0 12px"></p>
+    <div class="note" id="mMsg" role="status" style="margin:-4px 0 12px"></div>
     <div class="grid">
       <label class="f">Date<input id="j_date" type="date"></label>
       <label class="f">Customer type<select id="j_customerType"><option value="">Pick one</option><option value="homeowner">Homeowner</option><option value="contractor">Contractor</option><option value="property manager">Property manager</option></select></label>
@@ -116,23 +153,30 @@ tr.head td{font-weight:600;border-bottom:0}
       <label class="f">ClearQuote #<input id="j_pgtQuote" inputmode="numeric" autocomplete="off"></label>
       <label class="f">PGT lead time (working days)<input id="l_pgtDays" inputmode="numeric" autocomplete="off"></label>
       <label class="f">Lead time as of<input id="l_asOf" placeholder="12/16/26" autocomplete="off"></label>
+      <label class="f">Measure photos<input id="photos" type="file" accept="image/*" multiple></label>
     </div>
-  </div>
+    <div id="photoList"></div>
+    <p class="note" id="photoMsg" role="status"></p>
+    <button class="btn" type="button" id="photoSave" hidden>Save photos now</button>
+  </details>
 
   <div class="card">
-    <div class="row"><h2>Openings</h2><button class="btn add" type="button" id="addOpening">+ Opening</button></div>
-    <p class="note">Sizes in inches (88, 81-1/2). Man-days are for one whole opening; quantity multiplies them. Field size is the smallest you measured on site; it only warns, it doesn't change the price.</p>
-    <div id="openings"></div>
-  </div>
-
-  <div class="card">
-    <div class="row"><h2>Options</h2><button class="btn add" type="button" id="addOption">+ Option</button></div>
-    <p class="note">One option per series. PGT net is the ClearQuote Dealer Cost for one unit. With only the list price, the engine takes that series' dealer discount off and flags it. With neither, it prices from the ClearQuote price tables (confirm in ClearQuote before ordering).</p>
     <div class="tabs" id="optTabs"></div>
+    <div class="steps" id="steps" role="tablist" aria-label="Quote steps">
+      <button type="button" role="tab" data-step="product"><span class="n">1</span>Product</button>
+      <button type="button" role="tab" data-step="sizes"><span class="n">2</span>Sizes</button>
+      <button type="button" role="tab" data-step="cost"><span class="n">3</span>PGT cost</button>
+      <button type="button" role="tab" data-step="proposal"><span class="n">4</span>Proposal</button>
+      <button type="button" role="tab" data-step="price"><span class="n">5</span>Price<span class="badge" id="stepBadge" hidden></span></button>
+    </div>
+    <div id="product"></div>
+    <div id="sizesBox">
+      <div class="row"><h2>Openings</h2><button class="btn add" type="button" id="addOpening">+ Opening</button></div>
+      <p class="note">Sizes in inches (88, 81-1/2), the same for every option. Man-days are for one whole opening; quantity multiplies them.</p>
+      <div id="openings"></div>
+    </div>
     <div id="option"></div>
-  </div>
-
-  <div class="card">
+    <div id="propBox">
     <h2>Proposal wording</h2>
     <p class="note">The engine drafts what is left empty. {size} or {size1}, {size2} put in the rounded opening sizes.</p>
     <div class="grid" style="grid-template-columns:1fr">
@@ -141,8 +185,9 @@ tr.head td{font-weight:600;border-bottom:0}
       <label class="f">Materials<textarea id="p_materials"></textarea></label>
       <label class="f">Glass type<textarea id="p_glass"></textarea></label>
       <label class="f">Hardware<textarea id="p_hardware"></textarea></label>
-      <label class="f">Price line name (all options)<input id="p_price_label" autocomplete="off" placeholder="LIVING ROOM DOOR"></label>
+      <label class="f">Name for the price of everything (all options)<input id="p_price_label" autocomplete="off" placeholder="LIVING ROOM DOOR"></label>
       <label class="chk"><input type="checkbox" id="p_exact_sizes"> Exact sizes on the proposal (not rounded up)</label>
+    </div>
     </div>
   </div>
 </section>
@@ -317,7 +362,7 @@ if (typeof module !== 'undefined') {
  *   quoteNumber: '98xxx', date: '2026-12-16',
  *   customerType: 'homeowner' | 'contractor' | 'property manager',
  *   openings: [{ room: 'Living room', config: 'XO', width: '88', height: '82', qty: 1, manDays: 4 }],
- *     // field size check (optional): fieldWidth, fieldHeight = the smallest opening measured on site.
+ *     // width / height are the frame size (pgtFrameSize turns an opening size into it).
  *     // multipart (optional): one opening split into units with mull bars between them. width / height are then the
  *     // overall size (blank = worked out from the units); config is per unit:
  *     // multi: { dir: 'rows' | 'cols', mull: '1x2.75x.375', mullColor: 'W', mullWidth: 1 (blank = the bar's own),
@@ -328,6 +373,7 @@ if (typeof module !== 'undefined') {
  *     key: '1', series: 'SGD770', label: 'PGT SGD770', approval: 'Miami-Dade NOA ...',
  *     lines: [{ opening: 0, pgtLine: 1, pgtCost: 5148.84, pgtList: 10446,      // pgtCost = ClearQuote Dealer Cost, per unit
  *               table: { lowe: true, boxScreen: false, hdRail: false, glass: 'standard' | 't14' } }],
+ *       // series (optional): this opening's own, e.g. a window beside the option's doors
  *       // no pgtCost: pgtList x (1 - the series' dealer discount); no pgtList either: the list from the price
  *       // tables (pricePgt's third argument, AGM's usual config; table = the options on top of it)
  *       // multipart opening: { opening: 0, units: [{ series, pgtCost, pgtList, table }], mulls: { '<pgtMullKey>': net each } }
@@ -351,7 +397,7 @@ if (typeof module !== 'undefined') {
  * list: the ClearQuote list-price table rows (pgt/rates/clearquote_list_<date>.csv, tab "ClearQuote list"), optional.
  */
 
-var PGT_ENGINE_VERSION = '0.3.0';
+var PGT_ENGINE_VERSION = '0.4.0';
 
 /** Series wording for drafted proposals (no prices). From the ClearQuote catalog notes, 12/16/26. */
 var PGT_SERIES = {
@@ -396,6 +442,9 @@ function pgtDiscount(series, rates) {
   if (rates.has('pgt.dealer_discount')) return { rate: rates.get('pgt.dealer_discount'), own: false, key: 'pgt.dealer_discount' };
   return { rate: null, own: false, key: null };
 }
+
+/** A room in the middle of a sentence: 'Living room' -> 'living room', but a unit number keeps its letter ('Unit 5-A' -> 'unit 5-A'). */
+function pgtRoomWords(room) { return String(room || '').replace(/\S+/g, function (w) { return /\d/.test(w) ? w : w.toLowerCase(); }); }
 
 /** What a series is ('picture window'), also for one that is not in PGT_SERIES (from its letters). Unknown -> 'unit'. */
 function pgtKind(series) {
@@ -449,13 +498,12 @@ function pgtVinyl(series) {
 /**
  * Sizes of one opening. One unit: its own size. Multipart: every unit's size (blanks filled with an equal share of
  * what is left, down to the 1/16), the mull bars between them, and whether it all adds up to the overall size.
- * Returns { w, h, outW, outH, multi, dir, units: [{ config, w, h, group, x, y }], mulls: [{ key, size, length, qty }], issues, field }.
- * minGap: the least total room wanted between the unit and the field size (pgt.rule.field_gap); none = only too big is flagged.
+ * Returns { w, h, outW, outH, multi, dir, units: [{ config, w, h, group, x, y }], mulls: [{ key, size, length, qty }], issues }.
  * w x h = the overall size (perimeter, square feet); outW x outH = what the units and mulls really add up to, if bigger.
  */
-function pgtLayout(o, name, minGap) {
+function pgtLayout(o, name) {
   var W = parseInches(o.width), H = parseInches(o.height), issues = [];
-  var out = { w: W, h: H, outW: W, outH: H, multi: false, units: [], mulls: [], issues: issues, field: null };
+  var out = { w: W, h: H, outW: W, outH: H, multi: false, units: [], mulls: [], issues: issues };
   function issue(level, check, msg) { issues.push({ level: level, check: check, msg: name + ': ' + msg }); }
   if (o.multi) {
     var m = o.multi, cols = m.dir === 'cols', size = String(m.mull || '').trim();
@@ -529,26 +577,38 @@ function pgtLayout(o, name, minGap) {
     out.w = cols ? M : C; out.h = cols ? C : M;
     if (!sized) { out.outW = out.w; out.outH = out.h; }
   }
-  // the quoted size against the opening measured on site
-  var fw = parseInches(o.fieldWidth), fh = parseInches(o.fieldHeight);
-  if (fw > 0 || fh > 0) {
-    out.field = { w: fw || null, h: fh || null, gapW: fw > 0 && out.outW > 0 ? fw - out.outW : null, gapH: fh > 0 && out.outH > 0 ? fh - out.outH : null };
-    [['gapW', 'wide', 'wider', out.outW, fw], ['gapH', 'tall', 'taller', out.outH, fh]].forEach(function (d) {
-      var gap = out.field[d[0]];
-      if (gap !== null && gap < -1e-6) issue('yellow', 'field-size', 'quoted ' + formatInches(d[3]) + '" ' + d[1] + ', ' + formatInches(-gap) + '" ' + d[2] + ' than the ' +
-        formatInches(d[4]) + '" measured in the field. Fix the size before ordering.');
-      else if (gap !== null && minGap > 0 && gap < minGap - 1e-6) {
-        out.field[d[0] + 'Tight'] = true;
-        issue('yellow', 'field-tight', 'quoted ' + formatInches(d[3]) + '" ' + d[1] + ' in a ' + formatInches(d[4]) + '" field opening leaves ' + (gap < 1 / 32 ? 'no room' : 'only ' + formatInches(gap) + '"') +
-          ', less than the ' + formatInches(minGap) + '" total you want. Check the size before ordering.');
-      }
-    });
-  }
   return out;
 }
 
-/** The least total gap wanted around a unit, each way (Colby 12/22/26); 0 when the rates don't have it. */
-function pgtFieldGap(rates) { return rates && rates.has('pgt.rule.field_gap') ? Number(rates.get('pgt.rule.field_gap')) || 0 : 0; }
+/** What comes off an opening size for the frame, in total each way (Colby 12/23/26: 1/2"); null without the rate. */
+function pgtTakeOff(rates) { return rates && rates.has('pgt.rule.opening_takeoff') ? Number(rates.get('pgt.rule.opening_takeoff')) : null; }
+
+/**
+ * The frame size PGT builds, from the one set of sizes entered (Colby 12/23/26): the frame itself, or the opening less the take-off.
+ * o = { sizeBy: 'frame' | 'opening', width, height }. A size that can't be worked out yet is 0.
+ */
+function pgtFrameSize(o, takeOff) {
+  function one(size) {
+    var v = parseInches(size);
+    if (o.sizeBy !== 'opening') return v;
+    return v > 0 && takeOff !== null ? Math.max(0, v - takeOff) : 0;
+  }
+  return { width: one(o.width), height: one(o.height) };
+}
+
+/**
+ * The frame size for an opening measured at several places each way ('94-7/8, 94-3/4, 94-7/8'), as on the measure sheet (Colby 12/23/26):
+ * the take-off comes off the largest, but never leaves less than pgt.rule.field_gap at the smallest. sizesAre 'frame': the smallest, nothing off.
+ * Returns { size, spread } (spread = largest - smallest); size 0 when there is nothing to read or no rate.
+ */
+function pgtMeasuredFrame(text, rates, sizesAre) {
+  var all = String(text || '').split(/[,;]/).map(function (x) { return x.trim(); }).filter(Boolean).map(parseInches);
+  if (!all.length || !all.every(function (x) { return x > 0; })) return { size: 0, spread: 0 };
+  var small = Math.min.apply(null, all), large = Math.max.apply(null, all), off = pgtTakeOff(rates);
+  if (sizesAre === 'frame') return { size: small, spread: large - small };
+  if (off === null || !rates.has('pgt.rule.field_gap')) return { size: 0, spread: large - small };
+  return { size: Math.max(0, Math.min(large - off, small - Math.min(off, Number(rates.get('pgt.rule.field_gap'))))), spread: large - small };
+}
 
 /** Table rows as read from the CSV or the Sheet (text) -> numbers where numbers belong. */
 function pgtListRows(rows) {
@@ -606,8 +666,8 @@ function pgtListPrice(table, spec) {
   part('base', base);
   var glass = o.glass || 'standard';
   if (glass === 't14') {
-    if (r.glass_t14 === null) return { ok: false, msg: '1/4 tempered glass is not priced for ' + series };
-    part('1/4 tempered glass', r.glass_t14 * sq);
+    if (r.glass_t14 === null) return { ok: false, msg: 'mono glass is not in the price tables for ' + series + ': type the ClearQuote cost' };
+    part('mono glass, 1/4 tempered', r.glass_t14 * sq);
   } else {
     part('glass, ' + r.glass_desc, (r.glass || 0) * sq);
     if (o.lowe !== false) part('Energy Shield low-E', (r.lowe || 0) * sq);
@@ -645,10 +705,11 @@ function pricePgtOption(job, opt, rates, list, mulls) {
   /** Net cost of one unit: typed net, else typed list or price-table list less the series' discount. */
   function unitCost(ln, unitSeries, config, w, h, name) {
     var disc = pgtDiscount(unitSeries, rates);
+    if (!unitSeries) red('series', name + ': pick the series');
     var unit = pgtNum(ln.pgtCost), source = 'net', listUsed = null, look = null;
     if (unit === null) {
       if (pgtNum(ln.pgtList) !== null) { listUsed = pgtNum(ln.pgtList); source = 'list'; }
-      else if (table) {
+      else if (table && unitSeries) {
         look = pgtListPrice(table, { series: unitSeries, config: config, width: w, height: h, opts: ln.table });
         if (look.ok) {
           listUsed = look.list; source = 'table';
@@ -657,7 +718,7 @@ function pricePgtOption(job, opt, rates, list, mulls) {
       }
       if (listUsed !== null && disc.rate !== null) unit = money(listUsed * (1 - disc.rate));
       else {
-        if (!look) red('pgt-cost', name + ': no PGT cost (ClearQuote Dealer Cost) entered');
+        if (!look && unitSeries) red('pgt-cost', name + ': no PGT cost (ClearQuote Dealer Cost) entered');
         unit = 0;
       }
     }
@@ -667,17 +728,17 @@ function pricePgtOption(job, opt, rates, list, mulls) {
   (opt.lines || []).forEach(function (ln, i) {
     var o = openings[ln.opening];
     if (!o) { red('opening', 'Line ' + (i + 1) + ' points to opening ' + ln.opening + ', which is not on the job'); return; }
-    var room = o.room || 'Opening ' + (ln.opening + 1);
+    var room = o.room || 'Opening ' + (ln.opening + 1), own = String(ln.series || series).trim();
     var qty = Number(o.qty) || 1;
-    var lay = pgtLayout(o, room, pgtFieldGap(rates));
+    var lay = pgtLayout(o, room);
     lay.issues.forEach(function (c) { checks.push({ level: c.level, check: c.check, msg: c.msg }); });
     var op = { ln: ln, o: o, qty: qty, lay: lay, w: lay.w, h: lay.h, items: [],
       perimFt: 2 * (lay.w + lay.h) / 12 * qty, sqft: lay.w * lay.h / 144 * qty, manDays: (pgtNum(o.manDays) || 0) * qty };
     ops.push(op);
     function push(it, more) { items.push(Object.assign(it, { o: o, qty: qty, opening: ln.opening }, more)); op.items.push(it); }
-    if (!lay.multi) { push(unitCost(ln, series, o.config, lay.w, lay.h, room)); return; }
+    if (!lay.multi) { push(unitCost(ln, own, o.config, lay.w, lay.h, room)); return; }
     lay.units.forEach(function (u, k) {
-      var ul = (ln.units || [])[k] || {}, us = String(ul.series || series).trim();
+      var ul = (ln.units || [])[k] || {}, us = String(ul.series || own).trim();
       var name = room + ' unit ' + (k + 1) + ' (' + (us || 'no series') + ')';
       if (/^(F|O)$/i.test(String(u.config).trim()) && /door/.test(pgtKind(us))) red('unit-series', name + ': a fixed unit needs a window series');
       push(unitCost(ul, us, u.config, u.w, u.h, name), { unit: k });
@@ -750,6 +811,8 @@ function pricePgtOption(job, opt, rates, list, mulls) {
   var tax = materials * taxRate;
   var manDays = ops.reduce(function (a, it) { return a + it.manDays; }, 0);
   if (!manDays && ops.length) red('man-days', 'No man-days entered');
+  var noDays = manDays ? ops.filter(function (it) { return !it.manDays; }) : [];
+  if (noDays.length) yellow('man-days-door', 'No man-days on ' + noDays.map(function (it) { return it.o.room || 'an opening'; }).join(', ') + ': its own price has no labor in it');
   var dayRate = pgtNum(ov.manDayRate) !== null ? Number(ov.manDayRate) : R('pgt.labor.man_day');
   if (dayRate !== R('pgt.labor.man_day')) yellow('man-day-override', 'Man-day at $' + dayRate + ', not $' + R('pgt.labor.man_day'));
   var labor = manDays * dayRate;
@@ -798,8 +861,21 @@ function pricePgtOption(job, opt, rates, list, mulls) {
 
   // ---------- proposal wording
   var proposal = pgtProposal(job, opt, ops, rates, red, yellow, seriesText);
-  proposal.priceLine = { label: proposal.priceLabel, price: sellRounded };
-  delete proposal.priceLabel;
+  var each = pgtEachPrice(ops, { labor: dayRate * mk.labor, doors: mk.doors + taxRate * mk.tax, materials: mk.materials + taxRate * mk.tax,
+    sealant: sealant, screws: screws, shared: extrasTotal * (mk.materials + taxRate * mk.tax) + freight * mk.freight }, sellRounded);
+  var several = each.length > 1 || (each[0] && each[0].qty > 1);
+  if (each.length > 1 && (extrasTotal || freight)) {
+    yellow('shared-costs', (extrasTotal && freight ? 'Other materials and freight are' : freight ? 'Freight is' : 'Other materials are') +
+      ' split over the prices for each opening by PGT cost: check them if the customer takes only some');
+  }
+  proposal.priceLines = each.map(function (d, i) {
+    return { opening: d.opening, qty: d.qty, price: d.price, sell: money(d.sell), deposit: pgtDeposit([d], rates),
+      label: (several ? proposal.eachLabels[i] + (d.qty > 1 ? ' (' + d.qty + '), EACH' : '') : proposal.headLabel) + proposal.optionLabel + ':' };
+  });
+  // every opening together: the sum of the prices above, so the lines always add up
+  proposal.priceLine = { label: (several ? proposal.allLabel : proposal.headLabel) + proposal.optionLabel + ':',
+    price: each.length ? each.reduce(function (a, d) { return a + d.price * d.qty; }, 0) : sellRounded, deposit: pgtDeposit(each, rates) };
+  ['headLabel', 'eachLabels', 'allLabel', 'optionLabel'].forEach(function (k) { delete proposal[k]; });
 
   return {
     engine: 'pgt', version: PGT_ENGINE_VERSION,
@@ -826,6 +902,35 @@ function pricePgtOption(job, opt, rates, list, mulls) {
   };
 }
 
+/**
+ * Each opening's own price, one door bought alone (Colby 12/23/26): [{ opening, qty, sell, price }], for one of them, price rounded up to the
+ * dollar. Its own PGT cost and man-days; sealant and screws by its perimeter; what belongs to the whole option (c.shared: other
+ * materials and freight, at sell) by PGT cost. c.labor, c.doors and c.materials are sell per man-day / per dollar of cost, tax in.
+ */
+function pgtEachPrice(ops, c, sellRounded) {
+  function share(of) {
+    var all = ops.map(of), sum = all.reduce(function (a, b) { return a + b; }, 0);
+    return all.map(function (v) { return sum > 0 ? v / sum : 1 / ops.length; });
+  }
+  function net(op) { return op.items.reduce(function (a, it) { return a + it.unitCost * it.qty; }, 0); }
+  var byFeet = share(function (op) { return op.perimFt; }), byCost = share(net);
+  return ops.map(function (op, i) {
+    var sell = (op.manDays * c.labor + net(op) * c.doors + byFeet[i] * (c.sealant + c.screws) * c.materials + byCost[i] * c.shared) / op.qty;
+    return { opening: op.ln.opening, qty: op.qty, sell: sell, price: ops.length === 1 && op.qty === 1 ? sellRounded : dollarsUp(money(sell)) };
+  });
+}
+
+/**
+ * The deposit on these prices: { amount, card, pct, fee }, card with the credit card fee in it, to the cent; the same Common
+ * rates as the shower proposal (terms.deposit, fee.credit_card). Several openings: the sum of theirs. Rates missing: null.
+ */
+function pgtDeposit(each, rates) {
+  if (!each.length || !rates.has('terms.deposit') || !rates.has('fee.credit_card')) return null;
+  var pct = Number(rates.get('terms.deposit')), fee = Number(rates.get('fee.credit_card')), amount = 0, card = 0;
+  each.forEach(function (d) { var a = money(d.price * pct); amount += a * d.qty; card += money(a * (1 + fee)) * d.qty; });
+  return { amount: money(amount), card: money(card), pct: pct, fee: fee };
+}
+
 /** Proposal wording for one option: the job's text with sizes filled in, or a plain draft. */
 function pgtProposal(job, opt, ops, rates, red, yellow, seriesText) {
   var P = job.proposal || {};
@@ -843,10 +948,11 @@ function pgtProposal(job, opt, ops, rates, red, yellow, seriesText) {
   var used = ops.map(function (op) { return op.o; });
   var n = used.reduce(function (a, o) { return a + (Number(o.qty) || 1); }, 0);
   var kind = S ? S.kind : 'patio door';
-  var rooms = used.map(function (o) { return String(o.room || '').toLowerCase(); }).filter(Boolean);
+  var rooms = used.map(function (o) { return pgtRoomWords(o.room); }).filter(Boolean);
 
-  // multipart openings: name every kind of unit; otherwise one series, as before
-  var parts = ops.some(function (op) { return op.lay.multi; }) ? pgtPartsWording(job, ops) : null;
+  // multipart openings, or openings in different series: name every kind of unit; otherwise one series, as before
+  var mixed = Array.from(new Set([].concat.apply([], ops.map(function (op) { return op.items.filter(function (it) { return !it.mull; }).map(function (it) { return it.series.toUpperCase(); }); })))).length > 1;
+  var parts = mixed || ops.some(function (op) { return op.lay.multi; }) ? pgtPartsWording(job, ops) : null;
   var scope = P.scope;
   if (!scope && parts) {
     scope = 'Remove & dispose of existing, furnish and install ' + parts.count + (rooms.length ? ' in ' + Array.from(new Set(rooms)).join(' & ') : '') + '. ' + parts.each + '.';
@@ -888,18 +994,24 @@ function pgtProposal(job, opt, ops, rates, red, yellow, seriesText) {
     var days = Number(lt.pgtDays) + Number(rates.get('pgt.lead_time.buffer_days'));
     lead = (P.lead_series || seriesText) + ' series lead time' + (lt.asOf ? ' as of ' + lt.asOf : '') + ': ' + days + ' working days';
   } else yellow('lead-time', 'No PGT lead time entered');
-  var multi = (job.options || []).length > 1;
-  var room = (used[0] && used[0].room ? used[0].room : 'PATIO').toUpperCase();
-  var head = P.price_label ? String(P.price_label).trim().replace(/:$/, '').toUpperCase() : room + (ops[0] && ops[0].lay.multi ? ' OPENING' : ' DOOR');
-  if (!P.price_label && Array.from(new Set(rooms)).length > 1) {
-    yellow('price-label', 'The price line names only ' + room.toLowerCase() + ' (' + head + '): type the price line name if it should cover every room');
-  }
-  var priceLabel = multi ? head + ', OPTION ' + (opt.key || '') + ' - ' + (opt.label || 'PGT ' + seriesText) + ':' : head + ':';
+  // price line names: each opening by its room (its place added when two would read the same), then everything together
+  var what = function (op) { return op.lay.multi ? 'OPENING' : op.items[0] && /window/.test(pgtKind(op.items[0].series)) ? 'WINDOW' : 'DOOR'; };
+  var typedLabel = P.price_label ? String(P.price_label).trim().replace(/:$/, '').toUpperCase() : '';
+  var names = ops.map(function (op) {
+    var room = String(op.o.room || 'PATIO').toUpperCase();
+    return /\b(DOORS?|WINDOWS?|OPENINGS?)\b/.test(room) ? room : room + ' ' + what(op);
+  });
+  var eachLabels = names.map(function (nm, i) {
+    return names.filter(function (x) { return x === nm; }).length > 1 ? nm + ' #' + (names.slice(0, i).filter(function (x) { return x === nm; }).length + 1) : nm;
+  });
+  var whats = Array.from(new Set(ops.map(what)));
   return Object.assign(text, { lead: lead, leadDays: lead ? Number(lt.pgtDays) + Number(rates.get('pgt.lead_time.buffer_days')) : null,
-    sizes: sizes, priceLabel: priceLabel });
+    sizes: sizes, headLabel: typedLabel || names[0] || 'PATIO DOOR', eachLabels: eachLabels,
+    allLabel: typedLabel || (n === 2 ? 'BOTH ' : 'ALL ' + n + ' ') + (whats.length === 1 ? whats[0] : 'OPENING') + 'S',
+    optionLabel: (job.options || []).length > 1 ? ', OPTION ' + (opt.key || '') + ' - ' + (opt.label || 'PGT ' + seriesText) : '' });
 }
 
-/** Drafted wording for an option with multipart openings: { count, each, materials }. */
+/** Drafted wording for an option with multipart openings or openings in different series: { count, each, materials }. */
 function pgtPartsWording(job, ops) {
   function many(n, what) { return '(' + n + ') ' + what + (n > 1 ? 's' : ''); }
   function tally(list) {   // [{ text, n }] merged in order
@@ -955,7 +1067,7 @@ function pricePgt(job, rates, list, mulls) {
 if (typeof module !== 'undefined') {
   module.exports = { PGT_ENGINE_VERSION: PGT_ENGINE_VERSION, PGT_SERIES: PGT_SERIES, pgtCustomerKey: pgtCustomerKey,
     pricePgt: pricePgt, pricePgtOption: pricePgtOption, pgtDiscount: pgtDiscount, pgtListRows: pgtListRows, pgtListPrice: pgtListPrice,
-    pgtLayout: pgtLayout, pgtMullKey: pgtMullKey, pgtMullSize: pgtMullSize, pgtMullWidth: pgtMullWidth, pgtMullRows: pgtMullRows, pgtMullPrice: pgtMullPrice, pgtKind: pgtKind };
+    pgtLayout: pgtLayout, pgtFrameSize: pgtFrameSize, pgtMeasuredFrame: pgtMeasuredFrame, pgtRoomWords: pgtRoomWords, pgtTakeOff: pgtTakeOff, pgtMullKey: pgtMullKey, pgtMullSize: pgtMullSize, pgtMullWidth: pgtMullWidth, pgtMullRows: pgtMullRows, pgtMullPrice: pgtMullPrice, pgtKind: pgtKind };
 }
 
 /**
@@ -1070,7 +1182,7 @@ function pgtSheetRows(job, item, short) {
     var o = (job.openings || [])[op.opening] || {}, name = o.room || '';
     var mine = item.pgtLines.filter(function (l) { return l.opening === op.opening; });
     var net = mine.reduce(function (a, l) { return a + l.net * l.qty / op.qty; }, 0);
-    if (!op.multi) { rows.push([name, o.config || '', op.w, op.h, op.qty, Number(o.manDays) || 0, mine[0].net]); return; }
+    if (!op.multi) { rows.push([name, ((mine[0].series !== item.series ? mine[0].series + ' ' : '') + (o.config || '')).trim(), op.w, op.h, op.qty, Number(o.manDays) || 0, mine[0].net]); return; }
     rows.push([name, short ? 'Multipart, all units and mulls' : 'Multipart', op.w, op.h, op.qty, Number(o.manDays) || 0, short ? net : 0]);
     if (short) return;
     var seen = {};
@@ -1090,11 +1202,51 @@ function pgtSheetTabName(item, many) {
   return many ? ('Option ' + (item.key || '') + ' ' + (item.series || '')).replace(/\s+/g, ' ').trim().slice(0, 90) : PGT_SHEET.tab;
 }
 
-/** "LIVING ROOM DOOR: ------------ $7,403.00", dashes filled to about the old proposals' width. */
+/** "LIVING ROOM DOOR: ------------ $7,403.00", dashes filled out to the proposal's right margin. */
 function pgtPriceLineText(label, price) {
-  var money = '$' + Number(price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  var dashes = Math.max(8, 100 - String(label).length - money.length);
+  var money = pgtMoneyText(price);
+  // widths in ems of the proposal's bold Calibri, so the prices end near the right margin whatever the name
+  var wide = function (t) {
+    return String(t).split('').reduce(function (n, c) { return n + (/[MW]/.test(c) ? 0.89 : /[I.,: #'-]/.test(c) ? 0.27 : /[A-Z]/.test(c) ? 0.58 : 0.5); }, 0);
+  };
+  var dashes = Math.max(8, Math.floor((37 - wide(label) - wide(money) - 0.5) / 0.306));
   return label + ' ' + new Array(dashes + 1).join('-') + ' ' + money;
+}
+
+/** Money with cents: 4118.5 -> "$4,118.50". */
+function pgtMoneyText(n) { return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+/** "50% deposit: $4,118.50, or $4,242.06 by credit card (includes 3% fee)"; '' when the deposit rates are not loaded. */
+function pgtDepositText(d) {
+  if (!d) return '';
+  var pc = function (x) { return Math.round(x * 1000) / 10 + '%'; };
+  return pc(d.pct) + ' deposit: ' + pgtMoneyText(d.amount) + (d.fee ? ', or ' + pgtMoneyText(d.card) + ' by credit card (includes ' + pc(d.fee) + ' fee)' : '');
+}
+
+/** The prices to show for one option: every opening by itself, then all together (one door: just that one). */
+function pgtPriceList(item) {
+  var p = item.proposal, each = p.priceLines || [];
+  return each.length > 1 || (each[0] && each[0].qty > 1) ? each.concat([p.priceLine]) : [p.priceLine];
+}
+
+/** Is there a choice on the proposal (several openings or options)? */
+function pgtHasChoice(items) { return items.length > 1 || !!(items[0] && pgtPriceList(items[0]).length > 1); }
+
+/**
+ * The proposal's price lines for every option: a price, its deposit on the next line, a blank line before the next price. When there is a choice (several
+ * openings or options), each price has a blank for the customer's initials, so the signed proposal shows what they took (Colby 12/23/26).
+ * A blank line is one space: text the script can put in the Doc.
+ */
+function pgtPriceTexts(items) {
+  var choice = pgtHasChoice(items), out = [];
+  items.forEach(function (it) {
+    pgtPriceList(it).forEach(function (l) {
+      if (out.length) out.push(' ');
+      out.push(pgtPriceLineText((choice ? '_____ ' : '') + l.label, l.price));
+      if (l.deposit) out.push((choice ? '            ' : '      ') + pgtDepositText(l.deposit));
+    });
+  });
+  return out;
 }
 
 /** "2026-10-05" -> "Monday, October 05, 2026" (the old proposals' date line). */
@@ -1109,12 +1261,12 @@ function pgtLongDate(iso) {
 
 /**
  * The proposal Doc's fields from a priced job: { fields: { quote, date, job_name, ... }, priceLines: [text] }.
- * Wording comes from the first option (all options share it, as before); one price line per option.
+ * Wording comes from the first option (all options share it, as before); price lines from pgtPriceTexts.
  * edits: { scope, scope_2, materials, glass, hardware, lead } typed on the page win over the drafted text.
  */
 function pgtProposalFields(job, priced, edits) {
   var c = job.customer || {};
-  var items = priced.items || [];
+  var items = priced.items || [], lines = pgtPriceTexts(items);
   var p = items.length ? items[0].proposal : {};
   var e = edits || {};
   function pick(k) { return e[k] !== undefined && e[k] !== null && String(e[k]).trim() !== '' ? String(e[k]).trim() : (p[k] || ''); }
@@ -1124,9 +1276,13 @@ function pgtProposalFields(job, priced, edits) {
       job_name: job.jobName || '', job_address: job.address || '',
       attn: c.attn || c.name || '', phone: c.phone || '', email: c.email || '',
       scope: pick('scope'), scope_2: pick('scope_2'), materials: pick('materials'), glass: pick('glass'), hardware: pick('hardware'),
-      lead: pick('lead')
+      lead: pick('lead'),
+      // its own line in the template, plain italic with a blank line under it (Colby 12/23/26)
+      initial_note: pgtHasChoice(items) ? 'Please initial beside each price you are accepting:' : ''
     },
-    priceLines: items.map(function (it) { return pgtPriceLineText(it.proposal.priceLine.label, it.proposal.priceLine.price); })
+    priceLines: lines,
+    // the deposit lines are plain italic (Colby 12/23/26); needs the script version that reads this, bold until then
+    lightLines: lines.map(function (l, i) { return /^ +\S/.test(l) ? i : -1; }).filter(function (i) { return i >= 0; })
   };
 }
 
@@ -1148,7 +1304,7 @@ function pgtLogRows(job, priced, rateNote, stamp) {
         if (op) return (o.qty > 1 ? o.qty + 'x ' : '') + (o.room || '') + ' multipart ' + formatInches(op.w) + ' x ' + formatInches(op.h) + ' (' +
           it.pgtLines.filter(function (l) { return l.opening === i; }).map(function (l) { return l.qty + ' ' + (l.mull ? 'mull ' + l.mull : l.series + ' ' + formatInches(l.w) + ' x ' + formatInches(l.h)); }).join(', ') + ')';
         return (o.qty > 1 ? o.qty + 'x ' : '') + (o.room || '') + ' ' + (o.config || '') + ' ' + o.width + ' x ' + o.height; }).join('; '),
-      it.labor.manDays, t.doors, t.cost, t.sellExact, t.sellRounded,
+      it.labor.manDays, t.doors, t.cost, t.sellExact, it.proposal.priceLine.price,
       it.checks.map(function (k) { return k.level + ': ' + k.msg; }).join('; '), it.version, rateNote || '', JSON.stringify(job)];
   });
 }
@@ -1200,11 +1356,55 @@ function pgtFillFromSchedule(S, r) {
   return out;
 }
 
+/**
+ * A read measure sheet (rows of the Drive Sheet AGM PGT Measure Sheets, one per opening, keyed by its headers; Apps Script pgt_measure)
+ * as the page's openings, with frame sizes. Returns { openings: [{ room, config, width, height, sizeBy, qty, manDays, sheet }], tables: [price-table
+ * choices per opening], customerType, material, says: words for what the sheet asks for, check: [what to look at again], file }, or null for no rows.
+ */
+function pgtFillFromMeasure(rows, rates) {
+  if (!rows || !rows.length) return null;
+  function val(r, k) { return String(r[k] === undefined || r[k] === null ? '' : r[k]).trim(); }
+  function no(v) { return /^no/i.test(v); }
+  function mono(v) { return /^(no|mono)/i.test(v); }   // blank = insulated (Colby 12/23/26: always IG unless the sheet says otherwise)
+  function all(k) { return rows.map(function (r) { return val(r, k); }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }); }
+  var sorted = rows.slice().sort(function (a, b) { return (Number(val(a, 'Opening')) || 0) - (Number(val(b, 'Opening')) || 0); }), check = [];
+  var openings = sorted.map(function (r, i) {
+    var room = val(r, 'Room'), name = room || 'Opening ' + (i + 1), are = /^frame/i.test(val(r, 'Sizes are')) ? 'frame' : 'opening';
+    function size(k, word) {
+      var m;
+      try { m = pgtMeasuredFrame(val(r, k), rates, are); } catch (e) { m = { size: 0, spread: 0 }; }
+      if (!m.size) check.push(name + ': type the ' + word);
+      else if (m.spread > 1) check.push(name + ': the ' + word + 's are ' + formatInches(m.spread) + '" apart');
+      return m.size ? formatInches(m.size) : '';
+    }
+    var o = { room: room, config: val(r, 'Layout').toUpperCase(), sizeBy: 'frame', width: size('Widths (top/middle/bottom)', 'width'), height: size('Heights (left/middle/right)', 'height'),
+      qty: Number(val(r, 'Qty')) || 1, manDays: val(r, 'Man-days each'),
+      sheet: { widths: val(r, 'Widths (top/middle/bottom)'), heights: val(r, 'Heights (left/middle/right)'), notes: val(r, 'Notes') } };
+    var grids = val(r, 'Grids');
+    if (grids && !no(grids)) check.push(name + ': grids (' + grids + ') are not in the table price, use the ClearQuote cost');
+    if (val(r, 'To check')) check.push(name + ': ' + val(r, 'To check'));
+    return o;
+  });
+  var type = all('Customer type'), mat = all('Material').map(function (x) { return x.toLowerCase(); }), says = [];
+  function say(k, words) { var v = all(k); if (v.length === 1) says.push(words(v[0])); else if (v.length > 1) says.push(k.toLowerCase() + ' differs by opening'); }
+  say('Impact', function (v) { return no(v) ? 'non-impact' : 'impact'; });
+  say('Material', function (v) { return v.toLowerCase(); });
+  say('Frame finish', function (v) { return v.toLowerCase() + ' frame'; });
+  say('Glass', function (v) { return v.toLowerCase() + ' glass'; });
+  say('Insulated', function (v) { return mono(v) ? 'mono glass' : 'insulated'; });
+  say('Low-E', function (v) { return no(v) ? 'no low-E' : 'low-E' + (v.indexOf(',') > 0 ? ' (' + v.split(',')[1].trim().toLowerCase() + ')' : ''); });
+  say('Screen', function (v) { return no(v) ? 'no screen' : 'box screen'; });   // AGM only uses box screens (Colby 12/23/26)
+  say('Grids', function (v) { return no(v) ? 'no grids' : 'grids ' + v; });
+  return { openings: openings, check: check, says: says.join(', '), file: all('Sheet file')[0] || '',
+    customerType: type.length === 1 ? type[0].toLowerCase() : '', material: mat.length === 1 && /^(aluminum|vinyl)$/.test(mat[0]) ? mat[0] : '',
+    tables: sorted.map(function (r) { return { glass: mono(val(r, 'Insulated')) ? 't14' : 'standard', lowe: !no(val(r, 'Low-E')), boxScreen: !!val(r, 'Screen') && !no(val(r, 'Screen')) }; }) };
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { PGT_SHEET: PGT_SHEET, pgtSheetTemplate: pgtSheetTemplate, pgtSheetInputs: pgtSheetInputs, pgtSheetRows: pgtSheetRows, pgtSheetTabName: pgtSheetTabName,
     pgtPriceLineText: pgtPriceLineText, pgtLongDate: pgtLongDate, pgtProposalFields: pgtProposalFields,
     pgtFolderName: pgtFolderName, pgtLogRows: pgtLogRows, pgtSavePayload: pgtSavePayload,
-    pgtJobName: pgtJobName, pgtFillFromSchedule: pgtFillFromSchedule };
+    pgtJobName: pgtJobName, pgtFillFromSchedule: pgtFillFromSchedule, pgtFillFromMeasure: pgtFillFromMeasure };
 }
 
 </script>
@@ -1298,7 +1498,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&am
 const usd = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const usd0 = n => '$' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-const blankOpening = () => ({ room: '', config: '', width: '', height: '', fieldWidth: '', fieldHeight: '', qty: 1, manDays: '', multi: null });
+const blankOpening = () => ({ room: '', config: '', width: '', height: '', sizeBy: 'frame', qty: 1, manDays: '', multi: null });
 // a unit of a multipart opening; its id ('u...') is what each option keeps the unit's series and prices under
 const blankUnit = config => ({ id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), config: config || '', width: '', height: '' });
 // mull bars and colors come from the mull table; without it, the usual bar with its net typed
@@ -1307,7 +1507,7 @@ const DEFAULT_BAR = '1x2.75x0.375';
 const barsOf = () => { const seen = {}; (mullTable || []).forEach(r => { seen[r.size] = seen[r.size] || { size: r.size, name: r.description || r.size, material: r.material, colors: [] }; seen[r.size].colors.push(...r.codes); }); return Object.values(seen); };
 /** The bar's own width and a color it comes in, after another bar is picked. */
 function barPicked(m) { const b = barsOf().find(x => x.size === pgtMullSize(m.mull)); m.mullWidth = m.mull ? formatInches(pgtMullWidth(m.mull)) : ''; if (b && !b.colors.includes(m.mullColor)) m.mullColor = 'W'; }
-const blankOption = n => ({ key: String(n), series: 'SGD770', label: '', costs: {}, lists: {}, off: {}, tbl: {}, units: {}, mulls: {}, extras: [], sealant: '', screws: '' });
+const blankOption = n => ({ key: String(n), series: '', sers: {}, label: '', costs: {}, lists: {}, off: {}, tbl: {}, units: {}, mulls: {}, extras: [], sealant: '', screws: '' });
 // price-table options for one opening in one option (AGM's usual config is the default: Energy Shield on)
 const TBL = { lowe: true, boxScreen: false, hdRail: false, glass: 'standard' };
 const tblOf = (o, i) => Object.assign({}, TBL, isUnit(i) ? unitOf(o, i).tbl : (o.tbl || {})[i]);
@@ -1319,21 +1519,23 @@ const isDoor = x => /door/.test(seriesInfo(x).kind || '');
 /** A unit's series in an option: the typed one; else a fixed unit beside a door is the picture window that goes with it; else the option's. */
 function unitSeries(o, u) {
   const own = (o.units[u.id] || {}).series; if (own) return own;
-  if (/^[FO]$/i.test(u.config.trim()) && isDoor(o.series)) { const s = seriesInfo(o.series); return s.vinyl ? (s.impact ? 'PW5540' : 'PW5440') : s.impact ? 'PW7720A' : 'PW7620A'; }
-  return o.series;
+  const base = seriesOf(o, S.openings.findIndex(x => unitsOf(x).includes(u)));
+  if (/^[FO]$/i.test(u.config.trim()) && isDoor(base)) { const s = seriesInfo(base); return s.vinyl ? (s.impact ? 'PW5540' : 'PW5440') : s.impact ? 'PW7720A' : 'PW7620A'; }
+  return base;
 }
-const engineOpening = o => ({ room: o.room, config: o.multi ? '' : o.config, width: o.width, height: o.height, qty: Number(o.qty) || 1, manDays: o.manDays === '' ? null : Number(o.manDays),
-  fieldWidth: o.fieldWidth || '', fieldHeight: o.fieldHeight || '',
-  multi: o.multi ? { dir: o.multi.dir, mull: o.multi.mull, mullColor: o.multi.mullColor || 'W', mullWidth: o.multi.mullWidth, groups: o.multi.groups.map(g => g.map(u => ({ config: u.config, width: u.width, height: u.height }))) } : undefined });
-const layoutOf = o => { try { return pgtLayout(engineOpening(o), o.room || 'Opening', pgtFieldGap(rates)); } catch (e) { return null; } };
+/** The opening as the engine takes it: always the frame size. What was typed goes along, for the log. */
+const engineOpening = o => { const size = pgtFrameSize(o, pgtTakeOff(rates)); return { room: o.room, config: o.multi ? '' : o.config, width: size.width || '', height: size.height || '', qty: Number(o.qty) || 1, manDays: o.manDays === '' ? null : Number(o.manDays),
+  measured: o.sizeBy === 'opening' ? { width: o.width, height: o.height } : o.sheet ? { widths: o.sheet.widths, heights: o.sheet.heights } : undefined,
+  multi: o.multi ? { dir: o.multi.dir, mull: o.multi.mull, mullColor: o.multi.mullColor || 'W', mullWidth: o.multi.mullWidth, groups: o.multi.groups.map(g => g.map(u => ({ config: u.config, width: u.width, height: u.height }))) } : undefined }; };
+const layoutOf = o => { try { return pgtLayout(engineOpening(o), o.room || 'Opening'); } catch (e) { return null; } };
 const unitsOf = o => o.multi ? o.multi.groups.flat() : [];
 const blankJob = () => ({ quoteNumber: '', date: today(), customerType: '', customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', pgtQuote: '',
-  leadTime: { pgtDays: '', asOf: '' }, openings: [blankOpening()], options: [blankOption(1)], proposal: {}, active: 0 });
+  leadTime: { pgtDays: '', asOf: '' }, openings: [blankOpening()], options: [blankOption(1)], proposal: {}, active: 0, op: 0, step: 'product' });
 
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
 if (!S || !Array.isArray(S.openings)) S = blankJob();
-S.options.forEach(o => { o.tbl = o.tbl || {}; o.units = o.units || {}; o.mulls = o.mulls || {}; });
+S.options.forEach(o => { o.tbl = o.tbl || {}; o.units = o.units || {}; o.mulls = o.mulls || {}; o.sers = o.sers || {}; });
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
 
 // ---------- rates: built-in snapshot (private build), else the PGT and Common sheets through the backend
@@ -1360,7 +1562,7 @@ async function loadLiveRates() {
     rates = ratesFrom(common, pgt); listTable = list && list.length ? pgtListRows(list) : null; rateNote = 'Sheets ' + new Date().toLocaleDateString();
     try { localStorage.setItem(LIVEKEY, JSON.stringify({ at: new Date().toLocaleDateString(), common, pgt, list, mulls })); } catch (e) { /* ok */ }
   } catch (e) { if (!rates) note('Could not load the rates: ' + ((e && e.message) || e), true); }
-  renderOpenings(); renderOption(); render();
+  reshaped();
 }
 
 // ---------- the engine job from the page
@@ -1371,9 +1573,9 @@ function toJob() {
   const opts = S.options.map(o => ({
     key: o.key, series: o.series, label: o.label || undefined,
     lines: S.openings.map((x, i) => i).filter(i => !o.off[i]).map(i => S.openings[i].multi
-      ? { opening: i, pgtLine: i + 1, units: unitsOf(S.openings[i]).map(u => { const x = unitOf(o, u.id); return { series: unitSeries(o, u), pgtCost: numOr(x.cost), pgtList: numOr(x.list), table: tblOf(o, u.id) }; }),
+      ? { opening: i, pgtLine: i + 1, series: seriesOf(o, i), units: unitsOf(S.openings[i]).map(u => { const x = unitOf(o, u.id); return { series: unitSeries(o, u), pgtCost: numOr(x.cost), pgtList: numOr(x.list), table: tblOf(o, u.id) }; }),
         mulls: Object.fromEntries(Object.entries(o.mulls).filter(([, v]) => numOr(v) !== null).map(([k, v]) => [k, Number(v)])) }
-      : { opening: i, pgtLine: i + 1, pgtCost: numOr(o.costs[i]), pgtList: numOr(o.lists[i]), table: tblOf(o, i) }),
+      : { opening: i, pgtLine: i + 1, series: seriesOf(o, i), pgtCost: numOr(o.costs[i]), pgtList: numOr(o.lists[i]), table: tblOf(o, i) }),
     extras: o.extras.filter(x => x.description || Number(x.amount)).map((x, k) => ({ code: 'extra' + (k + 1), description: x.description || 'Other materials', amount: Number(x.amount) || 0 })),
     sealant: o.sealant === '' ? null : o.sealant, screws: o.screws === '' ? null : o.screws
   }));
@@ -1408,8 +1610,10 @@ async function lookupQuote(auto) {
   // the answer is dropped when the quote # or the job changed while it was on its way
   const stale = () => S !== job || String(S.quoteNumber || '').replace(/\D/g, '') !== n;
   try {
-    const r = (await mcp.callTool('AGM', 'job_lookup', { n })).payload || {};
+    const sheet = mcp.callTool('AGM', 'pgt_measure', { n }).then(x => x.payload || {}, e => ({ error: String((e && e.message) || e) }));
+    const r = (await mcp.callTool('AGM', 'job_lookup', { n })).payload || {}, read = await sheet;
     if (stale()) return;
+    measureFound(n, read);
     const got = pgtFillFromSchedule(S, r);
     save(); bindJobValues(); render();
     if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.'; return; }
@@ -1422,6 +1626,40 @@ async function lookupQuote(auto) {
     msg.textContent = /Unknown action/.test(m) ? 'The look-up needs the new AGM Quote script version (Deploy > Manage deployments > New version).' : 'Look-up failed: ' + m;
   } finally { if (looking === n) looking = ''; }
 }
+// ---------- the measure sheet: what was read off it (Drive Sheet AGM PGT Measure Sheets) fills the openings
+const openingsNow = () => JSON.stringify(S.openings);
+const untouched = () => S.measure && S.measure.is === openingsNow() || S.openings.length === 1 && Object.entries(S.openings[0]).every(([k, v]) => k === 'sizeBy' || !v || (k === 'qty' && Number(v) === 1));
+/** New openings for the whole job. What each option had typed for the old ones goes; its series stays. */
+function setOpenings(list, tables) {
+  S.openings = list.map(o => Object.assign(blankOpening(), o)); S.op = 0;
+  S.options.forEach(o => { o.costs = {}; o.lists = {}; o.off = {}; o.units = {}; o.mulls = {}; o.sers = {}; o.tbl = {}; tables.forEach((t, i) => { o.tbl[i] = Object.assign({}, t); }); });
+}
+let measureRead = null;   // the sheet found for the quote # shown: { n, fill }
+/** The answer for quote n: fill the openings when they are still empty (or as another sheet left them), else offer to replace them. */
+function measureFound(n, r) {
+  const fill = r.error ? null : pgtFillFromMeasure(r.rows, rates); measureRead = fill && { n, fill };
+  if (fill && (untouched() || (S.measure && S.measure.n === n))) { if (untouched()) useMeasure(); else showMeasure(); return; }
+  if (fill) { showMeasure(true); return; }
+  // the last quote's openings don't belong to this one
+  if (!r.error && S.measure && S.measure.n !== n) { if (untouched()) { setOpenings([{}], []); if (S.measure.type === S.customerType) S.customerType = ''; S.measure = null; bindJobValues(); reshaped(); } }
+  $('mMsg').textContent = r.error ? (/Unknown action/.test(r.error) ? 'Measure sheets need the new AGM Quote script version (Deploy > Manage deployments > New version).' : 'Measure sheet not read: ' + r.error) : 'No measure sheet read for ' + n + ' yet.';
+}
+function useMeasure() {
+  const { n, fill } = measureRead; let type = '';
+  if (S.measure && S.measure.n !== n && S.measure.type === S.customerType) S.customerType = '';
+  setOpenings(fill.openings, fill.tables);
+  if (!S.customerType && ['homeowner', 'contractor', 'property manager'].includes(fill.customerType)) S.customerType = type = fill.customerType;
+  S.measure = { n, type, is: openingsNow() };
+  matPick = S.options[S.active].series ? null : fill.material || null;
+  bindJobValues(); reshaped(); showMeasure();
+}
+function showMeasure(offer) {
+  const { fill } = measureRead, k = fill.openings.length, many = k + (k > 1 ? ' openings' : ' opening');
+  $('mMsg').innerHTML = (offer ? `The measure sheet has ${many}. Your openings were kept. <button type="button" class="btn sm" id="useMeasure">Replace them</button>` : `Measure sheet: ${many}.`) +
+    (fill.says ? ' It asks for ' + esc(fill.says) + '.' : '') + (fill.check.length ? ' <b>Check:</b> ' + fill.check.map(esc).join('; ') + '.' : '') +
+    (/^https:\/\/drive\.google\.com\//.test(fill.file) ? ` <a href="${esc(fill.file)}" target="_blank" rel="noopener">Open the sheet</a>` : '');
+}
+document.addEventListener('click', e => { const b = e.target.closest('#useMeasure'); if (b && measureRead && sure(b)) useMeasure(); });
 $('j_quoteNumber').addEventListener('change', () => lookupQuote(true));
 $('qLookup').addEventListener('click', () => lookupQuote(false));
 
@@ -1451,42 +1689,262 @@ function multiHtml(o, i) {
 }
 function renderOpenings() {
   $('openings').innerHTML = S.openings.map((o, i) => `<div class="op"><div class="row"><b>Opening ${i + 1}</b>${S.openings.length > 1 ? `<button class="btn sm" type="button" data-rm-op="${i}">Remove</button>` : ''}</div>
+    <div class="seg" role="group" aria-label="Opening ${i + 1}: which size is entered" style="margin-top:8px">${[['frame', 'Frame size'], ['opening', 'Opening size']].map(([v, t]) => `<button type="button" data-sizeby="${i}.${v}" aria-pressed="${(o.sizeBy || 'frame') === v}">${t}</button>`).join('')}</div>
     <div class="grid" style="margin-top:8px">
       <label class="f wide">Room<input data-o="${i}.room" value="${esc(o.room)}" placeholder="Living room" autocomplete="off"></label>
       ${o.multi ? '' : `<label class="f">Config<input data-o="${i}.config" value="${esc(o.config)}" placeholder="XO" autocomplete="off"></label>`}
-      ${sizeInput(`data-o="${i}.width"`, o.width, o.multi ? 'Overall width' : 'Width')}
-      ${sizeInput(`data-o="${i}.height"`, o.height, o.multi ? 'Overall height' : 'Height')}
-      ${sizeInput(`data-o="${i}.fieldWidth"`, o.fieldWidth, 'Field width')}
-      ${sizeInput(`data-o="${i}.fieldHeight"`, o.fieldHeight, 'Field height')}
+      ${['width', 'height'].map(k => sizeInput(`data-o="${i}.${k}"`, o[k], (o.sizeBy === 'opening' ? 'Opening ' : o.multi ? 'Overall frame ' : 'Frame ') + k)).join('')}
       <label class="f">Qty<input data-o="${i}.qty" value="${esc(o.qty)}" inputmode="numeric" autocomplete="off"></label>
       <label class="f">Man-days each<input data-o="${i}.manDays" value="${esc(o.manDays)}" inputmode="decimal" autocomplete="off"></label>
-    </div><p class="note fc" data-fc="${i}"></p>${multiHtml(o, i)}</div>`).join('');
+    </div><p class="note fc" data-fc="${i}"></p>${o.sheet ? `<details class="note"><summary>From the measure sheet</summary>Widths ${esc(o.sheet.widths)}. Heights ${esc(o.sheet.heights)}. ${esc(o.sheet.notes)}</details>` : ''}${o.multi ? '' : `<div class="draw" data-draw="${i}"></div>`}${multiHtml(o, i)}</div>`).join('');
   renderFits();
 }
-/** What depends on the sizes and changes while typing: the field size line, the worked-out unit sizes, the drawing. */
+// The PGT page's Product tab, and its tabs (Colby 12/23/26: like the shower page and like ClearQuote).
+// Pick aluminum or vinyl, then a series, then a picture of the door or window. build.js puts this inside pgt.html's own
+// script, so jobs, prices and saving are pgt.html's.
+
+// ---------- which series an opening has: the option's, unless the opening was given its own (o.sers)
+const seriesOf = (o, i) => (o.sers || {})[i] || o.series;
+function setSeries(o, i, series) {
+  o.sers = o.sers || {};
+  if (i === 0) { o.series = series; Object.keys(o.sers).forEach(k => { if (k === '0' || o.sers[k] === series) delete o.sers[k]; }); }
+  else if (series === o.series) delete o.sers[i]; else o.sers[i] = series;
+}
+/** Opening `gone` was removed: the rest keep the series they had. */
+function dropSeries(o, gone, count) {
+  const left = []; for (let i = 0; i < count; i++) if (i !== gone) left.push(seriesOf(o, i));
+  o.series = left[0] || ''; o.sers = {};
+  left.forEach((s, i) => { if (i && s && s !== o.series) o.sers[i] = s; });
+}
+
+// ---------- the pictures: what each kind of product can look like
+const FIXED = { id: 'f', name: 'One window', config: '' };
+const TEMPLATES = {
+  'patio door': [
+    { id: 'xo', name: 'XO', config: 'XO' }, { id: 'ox', name: 'OX', config: 'OX' },
+    { id: 'oxo', name: 'OXO', config: 'OXO' }, { id: 'oxxo', name: 'OXXO', config: 'OXXO' },
+    { id: 'tr', name: 'Transom over door', rows: [['F'], ['XO']] }, { id: 'sr', name: 'Door, window on the right', rows: [['XO', 'F']] },
+    { id: 'sl', name: 'Door, window on the left', rows: [['F', 'XO']] }],
+  'sliding window': [
+    { id: 'xo', name: 'XO', config: 'XO' }, { id: 'ox', name: 'OX', config: 'OX' }, { id: 'xox', name: 'XOX', config: 'XOX' }],
+  'picture window': [
+    FIXED, { id: 'f2', name: 'Two side by side', rows: [['F', 'F']] }, { id: 'f3', name: 'Three side by side', rows: [['F', 'F', 'F']] },
+    { id: 'v2', name: 'One over one', rows: [['F'], ['F']] }]
+};
+const templatesFor = series => TEMPLATES[pgtKind(series)] || [Object.assign({}, FIXED, { name: 'One ' + pgtKind(series) })];
+const shapeOf = o => o.multi ? o.multi.dir + ':' + o.multi.groups.map(g => g.map(u => u.config.trim().toUpperCase().replace(/^O$/, 'F')).join(',')).join('/') : (o.config || '').trim().toUpperCase();
+const shapeOfT = t => t.rows ? 'rows:' + t.rows.map(g => g.join(',')).join('/') : t.config;
+const isWindowKind = series => !/^(patio door|sliding window)$/.test(pgtKind(series));
+/** The template an opening matches, for a series; a door or slider with nothing picked matches none. */
+const pickedTemplate = (o, series) => templatesFor(series).find(t => shapeOfT(t) === shapeOf(o)) || null;
+
+/** One unit seen from outside: a frame, a sash for each letter of the config, an arrow on the ones that slide. */
+function paneSvg(series, config, x, y, w, h) {
+  const r = v => Math.round(v * 10) / 10, kind = pgtKind(series), letters = (config || '').toUpperCase().replace(/[^XOF]/g, '').split('');
+  const pane = (px, py, pw, ph) => `<rect x="${r(px)}" y="${r(py)}" width="${r(pw)}" height="${r(ph)}" fill="var(--glass)" stroke="var(--blue)" stroke-width="1.5"/>`;
+  if (kind === 'single hung window') return pane(x, y, w, h / 2) + pane(x, y + h / 2, w, h / 2) + `<path d="M${r(x + w / 2)} ${r(y + h * .86)}v${r(-h * .2)}m-4 5 4-5 4 5" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+  if (kind === 'casement window' || kind === 'projected window') return pane(x, y, w, h) + `<path d="${kind === 'casement window' ? `M${r(x + w)} ${r(y)}L${r(x)} ${r(y + h / 2)}L${r(x + w)} ${r(y + h)}` : `M${r(x)} ${r(y + h)}L${r(x + w / 2)} ${r(y)}L${r(x + w)} ${r(y + h)}`}" fill="none" stroke="var(--mute)" stroke-dasharray="4 3"/>`;
+  const list = letters.length ? letters : ['F'], pw = w / list.length;
+  return list.map((c, i) => {
+    const px = x + i * pw, cx = px + pw / 2, cy = y + h * .3, a = Math.min(9, pw * .28);
+    if (c !== 'X') return pane(px, y, pw, h);
+    // a sash slides over the fixed panel beside it; in OXXO the two in the middle part
+    const dir = list[i + 1] === 'O' ? 1 : list[i - 1] === 'O' ? -1 : 1;
+    return pane(px, y, pw, h) + `<path d="M${r(cx - dir * a)} ${r(cy)}h${r(dir * 2 * a)}m${r(-dir * 4)} -4 ${r(dir * 4)} 4 ${r(-dir * 4)} 4" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+  }).join('');
+}
+function templatePic(t, series) {
+  const door = /door/i.test(pgtKind(series)), W = 120, H = 78, rows = t.rows || [[t.config]];
+  const wide = Math.max(...rows.map(g => g.reduce((a, c) => a + (c === 'F' ? 1 : Math.max(1, c.length)), 0)));
+  const bw = Math.min(112, wide * (door ? 26 : 32)), bh = door ? 68 : wide > 1 ? 44 : 56, x0 = (W - bw) / 2, y0 = (H - bh) / 2;
+  let y = y0, out = `<rect x="${x0 - 2}" y="${y0 - 2}" width="${bw + 4}" height="${bh + 4}" fill="var(--mute)"/>`;
+  rows.forEach(g => {
+    const gh = rows.length === 1 ? bh : door ? (g.length === 1 && g[0] === 'F' ? 16 : bh - 18) : (bh - 2) / rows.length;
+    const parts = g.map(c => c === 'F' ? 1 : Math.max(1, c.length)), tot = parts.reduce((a, b) => a + b, 0); let x = x0;
+    g.forEach((c, i) => { const w = bw * parts[i] / tot; out += paneSvg(c === 'F' ? 'PW' : series, c, x, y, w - (i < g.length - 1 ? 2 : 0), gh); x += w; });
+    y += gh + 2;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}</svg>`;
+}
+
+// ---------- the Product tab
+let matPick = null;   // material tapped but no series picked yet
+const kindName = k => k.charAt(0).toUpperCase() + k.slice(1);
+const opName = (o, i) => o.room || 'Opening ' + (i + 1);
+function renderProduct() {
+  if (!(S.op < S.openings.length)) S.op = 0;
+  const o = S.options[S.active], x = S.openings[S.op], series = seriesOf(o, S.op);
+  const mat = matPick || (series ? (pgtVinyl(series) ? 'vinyl' : 'aluminum') : '');
+  const cards = impact => Object.keys(PGT_SERIES).filter(s => !!PGT_SERIES[s].vinyl === (mat === 'vinyl') && PGT_SERIES[s].impact === impact)
+    .map(s => `<button type="button" data-series="${s}" aria-pressed="${s === series}"><b>${s}</b><span>${esc(kindName(PGT_SERIES[s].kind))}</span>${listTable && !inTable(s) ? '<small>type the ClearQuote price</small>' : ''}</button>`).join('');
+  const now = pickedTemplate(x, series), used = S.options.length > 1 ? ' Every option shares it.' : '';
+  $('product').innerHTML = `
+    <div class="chips" role="group" aria-label="Opening">${S.openings.map((p, i) => { const s = seriesOf(o, i); return `<button type="button" data-op="${i}" aria-pressed="${i === S.op}">${esc(opName(p, i))}<small>${o.off[i] ? 'not in this option' : esc([s, shapeText(p, s)].filter(Boolean).join(' ')) || 'not picked yet'}</small></button>`; }).join('')}
+      <button type="button" class="btn add" data-newop>+ Opening</button></div>
+    <h3>1. Material</h3>
+    <div class="seg" role="group" aria-label="Material">${[['aluminum', 'Aluminum'], ['vinyl', 'Vinyl']].map(([v, t]) => `<button type="button" data-mat="${v}" aria-pressed="${mat === v}">${t}</button>`).join('')}</div>
+    ${mat ? `<h3>2. Series</h3>
+      <p class="sub">Impact</p><div class="series">${cards(true)}</div>
+      <p class="sub">Non-impact</p><div class="series">${cards(false)}</div>
+      <details class="other"${series && !PGT_SERIES[series] ? ' open' : ''}><summary>Another series</summary><label class="f">Series<input id="otherSeries" value="${esc(series && !PGT_SERIES[series] ? series : '')}" autocomplete="off" placeholder="As in ClearQuote"></label></details>` : ''}
+    ${series && !matPick ? `<h3>3. ${/door/i.test(pgtKind(series)) ? 'Door' : 'Window'} layout</h3>
+      <p class="note" style="margin:0">Seen from outside. X slides, O is fixed.${used}</p>
+      <div class="lays">${templatesFor(series).map(t => `<button type="button" data-tpl="${t.id}" aria-pressed="${t === now}">${templatePic(t, series)}<span>${esc(t.name)}</span></button>`).join('')}</div>
+      ${!now && (x.config || x.multi) ? `<p class="note">This opening has its own layout (${esc(shapeText(x, series))}), set on the Sizes tab. Picking a picture replaces it.</p>` : ''}
+      <p><button type="button" class="btn primary" data-step="sizes">Next: sizes</button></p>` : ''}`;
+}
+/** A few words for an opening's layout: 'XO', 'multipart'. */
+const shapeText = (o, series) => { const t = pickedTemplate(o, series); return o.multi ? (t ? t.name : 'multipart') : o.config || ''; };
+function pickTemplate(id) {
+  const o = S.openings[S.op], opt = S.options[S.active], t = templatesFor(seriesOf(opt, S.op)).find(x => x.id === id);
+  if (!t || t === pickedTemplate(o, seriesOf(opt, S.op))) return;
+  dropUnits(unitsOf(o));
+  if (!t.rows) { o.multi = null; o.config = t.config; }
+  else {
+    // the bar goes with the frames; vinyl takes a vinyl one when the mull table has it
+    const bar = pgtVinyl(seriesOf(opt, S.op)) ? (barsOf().find(b => b.material === 'vinyl') || {}).size : '';
+    o.config = '';
+    o.multi = { dir: 'rows', mull: bar || DEFAULT_BAR, mullColor: 'W', mullWidth: '', groups: t.rows.map(g => g.map(c => blankUnit(c))) };
+    barPicked(o.multi);
+  }
+}
+/** A new series for the opening shown. A layout no option can use with its series is cleared, to be picked again. */
+function pickSeries(series) {
+  const o = S.openings[S.op], opt = S.options[S.active], before = S.openings.map((x, i) => seriesOf(opt, i));
+  setSeries(opt, S.op, series); matPick = null;
+  S.openings.forEach((x, i) => {
+    const s = seriesOf(opt, i);
+    if (s === before[i]) return;
+    // typed prices were for the other series
+    delete opt.costs[i]; delete opt.lists[i];
+    unitsOf(x).forEach(u => { delete opt.units[u.id]; }); opt.mulls = {};
+    if (pgtKind(s) === pgtKind(before[i])) return;
+    if (S.options.some(y => pickedTemplate(x, seriesOf(y, i)))) return;
+    if (before[i] || isWindowKind(s)) { dropUnits(unitsOf(x)); x.multi = null; x.config = ''; }
+  });
+}
+
+// ---------- the tabs: Product, Sizes, PGT cost, Proposal, Price (Price is always beside them on a wide screen)
+const STEPS = ['product', 'sizes', 'cost', 'proposal', 'price'];
+function setStep(st) {
+  if (STEPS.indexOf(st) < 0 || (st === 'price' && matchMedia('(min-width:1000px)').matches)) st = 'product';
+  S.step = st; document.body.dataset.step = st;
+  document.querySelectorAll('#steps button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.step === st)));
+}
+matchMedia('(min-width:1000px)').addEventListener('change', e => { if (e.matches && S.step === 'price') setStep('product'); });
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.step) { setStep(d.step); save(); $('steps').scrollIntoView({ block: 'start' }); return; }
+  if (d.op !== undefined) { S.op = +d.op; matPick = null; save(); renderProduct(); }
+  else if (d.newop !== undefined) { matPick = null; addOpening(); }
+  else if (d.mat) { const s = seriesOf(S.options[S.active], S.op); matPick = s && (pgtVinyl(s) ? 'vinyl' : 'aluminum') === d.mat ? null : d.mat; renderProduct(); }
+  else if (d.series) { pickSeries(d.series); reshaped(); }
+  else if (d.tpl) { pickTemplate(d.tpl); reshaped(); }
+});
+document.addEventListener('change', e => { if (e.target.id === 'otherSeries') { pickSeries(e.target.value.toUpperCase().trim()); reshaped(); } });
+
+// ---------- measure photos: kept on the tablet until they are in the job folder (MEASURE PHOTOS), as on the shower page
+let photos = [];   // { id, name, data (base64 JPEG) }
+const photoDb = run => new Promise((ok, bad) => {
+  const q = indexedDB.open('agm-pgt', 1);
+  q.onupgradeneeded = () => q.result.createObjectStore('photos', { keyPath: 'id' });
+  q.onerror = () => bad(q.error);
+  q.onsuccess = () => { const db = q.result, t = db.transaction('photos', 'readwrite'), r = run(t.objectStore('photos')); t.oncomplete = () => { db.close(); ok(r && r.result); }; t.onerror = () => { db.close(); bad(t.error); }; };
+});
+const keepPhoto = p => photoDb(s => s.put(p)).catch(() => { /* private mode: only while the page is open */ });
+const forgetPhoto = p => { photos = photos.filter(x => x !== p); return photoDb(s => s.delete(p.id)).catch(() => {}); };
+async function loadPhotos() { try { photos = (await photoDb(s => s.getAll())) || []; } catch (e) { photos = []; } showPhotos(); }
+function clearPhotos() { photos = []; photoDb(s => s.clear()).catch(() => {}); showPhotos(); }
+/** A smaller JPEG (1600 px on the long side), as the shower page saves them. */
+function shrinkPhoto(file) {
+  return new Promise((ok, bad) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.8).split(',')[1]); };
+    img.onerror = () => { URL.revokeObjectURL(u); bad(new Error(file.name + ' is not a photo the page can read')); };
+    img.src = u;
+  });
+}
+function showPhotos(text) {
+  $('photoList').innerHTML = photos.map(p => `<span class="ph"><img src="data:image/jpeg;base64,${p.data}" alt="Measure photo"><button type="button" data-rmphoto="${esc(p.id)}" aria-label="Remove this photo">×</button></span>`).join('');
+  $('photoSave').hidden = !photos.length;
+  $('photoMsg').textContent = text || (photos.length ? photos.length + (photos.length > 1 ? ' photos' : ' photo') + ' on this tablet, not in Drive yet. Save to Drive takes them along.' : '');
+}
+let adding = Promise.resolve();
+$('photos').addEventListener('change', e => {
+  const files = Array.from(e.target.files || []), job = S; e.target.value = '';
+  adding = adding.then(async () => {
+    const bad = [];
+    for (const f of files) {
+      try {
+        const data = await shrinkPhoto(f); if (S !== job) return;
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const p = { id, name: 'Measure ' + today() + ' ' + id + '.jpg', data }; photos.push(p); await keepPhoto(p);
+      } catch (x) { bad.push(x.message || x); }
+    }
+    showPhotos(bad.join('. '));
+  });
+});
+let sending = null;
+/** Put the waiting photos in the job folder. Each one leaves the tablet only once Drive has it; the script skips a name it already has. */
+function savePhotos() { return sending || (sending = sendPhotos().finally(() => { sending = null; })); }
+async function sendPhotos() {
+  await adding;
+  const job = S, all = photos.slice(); let n = 0;
+  for (const p of all) {
+    if (S !== job) return n;
+    showPhotos('Saving photo ' + (n + 1) + ' of ' + all.length + '…');
+    const r = (await mcp.callTool('Apps Script', 'pgt_photo', { folderName: pgtFolderName(S), folderId: folderIdFor(job), name: p.name, base64Content: p.data })).payload;
+    if (S !== job) return n;
+    rememberFolder(r.folder); await forgetPhoto(p); n++;
+  }
+  showPhotos(n ? n + (n > 1 ? ' photos' : ' photo') + ' saved in the job folder, MEASURE PHOTOS.' : '');
+  return n;
+}
+const photoWhy = e => { const m = String((e && e.message) || e); return (/Unknown action/.test(m) ? 'Photos need the new AGM Quote script version (Deploy > Manage deployments > New version).' : 'Photos not saved: ' + m + '.') + ' They stay on this tablet.'; };
+// the job folder in use: only for the same quote # and job name, so another unit gets its own
+const folderKey = () => [S.quoteNumber, S.jobName].map(x => String(x || '').trim()).join('|');
+const folderIdFor = () => S.folder && S.folder.key === folderKey() ? S.folder.id : '';
+function rememberFolder(f) { if (f && f.id) { S.folder = { id: f.id, key: folderKey() }; save(); } }
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.rmphoto) { const p = photos.find(x => x.id === b.dataset.rmphoto); if (p && !sending && sure(b)) { await forgetPhoto(p); showPhotos(); } return; }
+  if (b.id !== 'photoSave') return;
+  if (!mcp) { showPhotos('Saving photos needs the AGM Quote app (the link from your email). They stay on this tablet.'); return; }
+  if (!S.quoteNumber || !S.customer.name) { showPhotos('Enter the quote # and customer first: they name the job folder.'); return; }
+  b.disabled = true;
+  try { await savePhotos(); } catch (x) { showPhotos(photoWhy(x)); } finally { b.disabled = false; }
+});
+
+/** What depends on the sizes and changes while typing: the frame size line, the worked-out unit sizes, the drawing. */
 function renderFits() {
   const lays = S.openings.map(layoutOf);
   document.querySelectorAll('[data-fc]').forEach(p => {
-    const f = (lays[+p.dataset.fc] || {}).field, bit = (gap, long, tight) => gap == null ? '' : gap < -1e-6 ? formatInches(-gap) + '" too ' + long : formatInches(gap) + '" to spare in ' + (long === 'wide' ? 'width' : 'height') + (tight ? ' (tight)' : '');
-    const t = f ? [bit(f.gapW, 'wide', f.gapWTight), bit(f.gapH, 'tall', f.gapHTight)].filter(Boolean).join(', ') : '';
-    p.textContent = t ? 'Field check: ' + t : ''; p.classList.toggle('short', / too |\(tight\)/.test(t));
+    const i = +p.dataset.fc, e = S.openings[i].sizeBy === 'opening' && lays[i] ? engineOpening(S.openings[i]) : null;
+    p.textContent = !e ? '' : pgtTakeOff(rates) === null ? 'Use the frame size: the rates on this tablet have no usual take-off yet.' :
+      e.width && e.height ? `Frame: ${formatInches(e.width)} x ${formatInches(e.height)} (${formatInches(pgtTakeOff(rates))}" off each way)` : '';
   });
   document.querySelectorAll('[data-ph]').forEach(el => { const [i, n, d] = el.dataset.ph.split('.'), u = lays[+i] && lays[+i].units[+n]; el.placeholder = u && u[d] > 0 ? formatInches(u[d]) : ''; });
-  document.querySelectorAll('[data-draw]').forEach(d => { d.innerHTML = drawing(lays[+d.dataset.draw]); });
+  document.querySelectorAll('[data-draw]').forEach(d => { d.innerHTML = drawing(lays[+d.dataset.draw], +d.dataset.draw); });
 }
-function drawing(l) {
+/** The opening to scale with its panels, in the series of the option shown. */
+function drawing(l, i) {
+  const opt = S.options[S.active], us = unitsOf(S.openings[i]), srs = us.length ? us.map(u => unitSeries(opt, u)) : [seriesOf(opt, i)];
+  if (l && !l.multi && l.w > 0 && l.h > 0) l = Object.assign({}, l, { units: [{ config: S.openings[i].config, w: l.w, h: l.h, x: 0, y: 0 }] });
   if (!l || !l.units.length || !l.units.every(u => u.w > 0 && u.h > 0)) return '';
   const k = Math.min(360 / l.outW, 230 / l.outH), W = l.outW * k, H = l.outH * k, r = x => Math.round(x * 10) / 10;
-  const text = (x, y, t, size) => `<text x="${r(x)}" y="${r(y)}" text-anchor="middle" font-size="${size}" fill="currentColor">${esc(t)}</text>`;
+  const text = (x, y, t, size) => `<text x="${r(x)}" y="${r(y)}" text-anchor="middle" font-size="${size}" fill="currentColor" stroke="var(--bg)" stroke-width="4" paint-order="stroke">${esc(t)}</text>`;
   return `<svg width="${r(W + 4)}" height="${r(H + 26)}" viewBox="-2 -2 ${r(W + 4)} ${r(H + 26)}" role="img" aria-label="Drawing of the units, seen from the front">
     <rect width="${r(W)}" height="${r(H)}" fill="currentColor" opacity=".25"/>
     ${l.units.map((u, n) => { const x = u.x * k, y = u.y * k, w = u.w * k, h = u.h * k, cx = x + w / 2, cy = y + h / 2, small = h < 44;
-      return `<rect x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${r(h)}" fill="var(--bg)" stroke="currentColor"/>` +
-        (small ? text(cx, cy + 4, (n + 1) + (u.config ? ' ' + u.config : '') + (w > 130 ? ', ' + formatInches(u.w) + ' x ' + formatInches(u.h) : ''), 12)
-          : text(cx, cy - 8, (n + 1) + (u.config ? ' ' + u.config : ''), 14) + text(cx, cy + 9, formatInches(u.w), 12) + text(cx, cy + 23, 'x ' + formatInches(u.h), 12)); }).join('')}
-    ${text(W / 2, H + 18, formatInches(l.outW) + ' x ' + formatInches(l.outH) + ' overall', 13)}</svg>`;
+      return `<rect x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${r(h)}" fill="var(--bg)" stroke="currentColor"/>` + paneSvg(srs[n], u.config, x, y, w, h) +
+        (!us.length ? text(cx, cy, u.config || '', 14) : small ? text(cx, cy + 4, (us.length ? n + 1 + ' ' : '') + (u.config || '') + (w > 130 ? ', ' + formatInches(u.w) + ' x ' + formatInches(u.h) : ''), 12)
+          : text(cx, cy - 8, (us.length ? n + 1 + ' ' : '') + (u.config || ''), 14) + text(cx, cy + 9, formatInches(u.w), 12) + text(cx, cy + 23, 'x ' + formatInches(u.h), 12)); }).join('')}
+    ${text(W / 2, H + 18, formatInches(l.outW) + ' x ' + formatInches(l.outH) + (us.length ? ' overall' : ''), 13)}</svg>`;
 }
 /** Put new HTML in the options card only when it differs, and keep the box being typed in: leaving a size box redraws this card just as another box in it is tapped. */
+const inTable = x => !!(listTable && listTable.some(r => r.product === String(x || '').toUpperCase()));
 let optionHtml = '';
 function fillOption(html) {
   if (html === optionHtml) return;
@@ -1498,11 +1956,10 @@ function fillOption(html) {
 }
 function renderOption() {
   if (S.active >= S.options.length) S.active = 0;
-  $('optTabs').innerHTML = S.options.map((o, i) => `<button type="button" data-tab="${i}" class="${i === S.active ? 'on' : ''}">Option ${esc(o.key)} ${esc(o.series)}</button>`).join('');
+  $('optTabs').innerHTML = S.options.map((o, i) => `<button type="button" data-tab="${i}" class="${i === S.active ? 'on' : ''}">Option ${esc(o.key)} ${esc([...new Set(S.openings.map((x, n) => seriesOf(o, n)))].filter(Boolean).join(' + '))}</button>`).join('') + '<button type="button" class="btn add" id="addOption">+ Option</button>';
   const o = S.options[S.active];
-  const series = Object.keys(PGT_SERIES);
-  const inTable = x => !!(listTable && listTable.some(r => r.product === String(x || '').toUpperCase()));
-  const hasTable = inTable(o.series) || S.openings.some(x => unitsOf(x).some(u => inTable(unitSeries(o, u))));
+  const series = Object.keys(PGT_SERIES), mine = [...new Set(S.openings.map((x, i) => seriesOf(o, i)))].filter(Boolean);
+  const hasTable = mine.some(inTable) || S.openings.some(x => unitsOf(x).some(u => inTable(unitSeries(o, u))));
   // one priced line (ref: an opening's number or a unit's id): net, list, and the price-table options under it
   const priceRow = (ref, series, first, name, cost, list, dis) => { const t = tblOf(o, ref); return `<tr>${first}${name}
       <td><input data-cost="${ref}" value="${esc(cost == null ? '' : cost)}" inputmode="decimal" ${dis} aria-label="PGT net each"></td>
@@ -1511,12 +1968,12 @@ function renderOption() {
         <label><input type="checkbox" data-tb="${ref}.lowe" ${t.lowe && t.glass !== 't14' ? 'checked' : ''} ${t.glass === 't14' ? 'disabled' : ''}> Energy Shield ${seriesInfo(series).vinyl ? 'Max' : 'low-E'}</label>
         ${isDoor(series) ? `<label><input type="checkbox" data-tb="${ref}.boxScreen" ${t.boxScreen ? 'checked' : ''}> Box screen</label>` : ''}
         ${series === 'HR7610A' ? `<label><input type="checkbox" data-tb="${ref}.hdRail" ${t.hdRail ? 'checked' : ''}> Heavy-duty meeting rail</label>` : ''}
-        ${series === 'SGD670' ? `<label><input type="checkbox" data-tb="${ref}.t14" ${t.glass === 't14' ? 'checked' : ''}> 1/4 tempered (not insulated)</label>` : ''}
+        ${isDoor(series) || t.glass === 't14' ? `<label><input type="checkbox" data-tb="${ref}.t14" ${t.glass === 't14' ? 'checked' : ''}> Mono glass (not insulated)</label>` : ''}
         <span class="parts" data-tp="${ref}"></span></td></tr>` : ''); };
   const openingRows = (x, i) => {
     const dis = o.off[i] ? 'disabled' : '', inBox = `<td><input type="checkbox" data-off="${i}" ${o.off[i] ? '' : 'checked'} aria-label="Opening ${i + 1} in this option"></td>`;
     const name = esc(x.room || 'Opening ' + (i + 1)) + (Number(x.qty) > 1 ? ' x' + esc(x.qty) : '');
-    if (!x.multi) return priceRow(i, o.series, inBox, `<td>${name}${x.config ? ' ' + esc(x.config) : ''}</td>`, o.costs[i], o.lists[i], dis);
+    if (!x.multi) return priceRow(i, seriesOf(o, i), inBox, `<td>${name}${x.config ? ' ' + esc(x.config) : ''}${mine.length > 1 ? '<br><span class="note">' + esc(seriesOf(o, i)) + '</span>' : ''}</td>`, o.costs[i], o.lists[i], dis);
     const lay = layoutOf(x), rows = `<tr class="head">${inBox}<td colspan="4">${name}, multipart</td></tr>`;
     if (dis) return rows;
     return rows + unitsOf(x).map((u, n) => { const own = unitOf(o, u.id), at = lay && lay.units[n], sr = unitSeries(o, u);
@@ -1525,12 +1982,12 @@ function renderOption() {
         <td><input data-mc="${esc(m.key)}" value="${esc(o.mulls[m.key] == null ? '' : o.mulls[m.key])}" inputmode="decimal" aria-label="Mull bar net each"></td><td colspan="2" class="note" data-mt="${esc(m.key)}"></td></tr>`).join('');
   };
   fillOption(`<div class="grid">
-      <label class="f">Series<input data-p="series" list="seriesList" value="${esc(o.series)}" autocomplete="off"><datalist id="seriesList">${series.map(s => `<option value="${s}">`).join('')}</datalist></label>
-      <label class="f">Name on the price line<input data-p="label" value="${esc(o.label)}" placeholder="PGT ${esc(o.series)}" autocomplete="off"></label>
+      <label class="f">Name on the price line<input data-p="label" value="${esc(o.label)}" placeholder="PGT ${esc(mine.join(' + '))}" autocomplete="off"></label><datalist id="seriesList">${series.map(s => `<option value="${s}">`).join('')}</datalist>
     </div>
     <h3>PGT cost per unit</h3>
     ${S.openings.some(x => x.multi) ? '<p class="note">Each unit of a multipart opening can be its own series (empty = the grayed one). ClearQuote charges for each unit and each mull bar; the multipart line itself is $0.</p>' : ''}
-    <p class="note">${inTable(o.series) ? 'Leave both empty to price from the ClearQuote price tables (AGM\'s usual config: ' + esc(usual(o.series)) + '). A typed net or list wins.' : 'No price table for ' + esc(o.series) + (listTable ? '' : ' (tables not loaded)') + ': type the ClearQuote net or list.'}</p>
+    <p class="note">PGT net is the ClearQuote Dealer Cost for one unit; with only the list price, the engine takes that series' dealer discount off and flags it.</p>
+    ${mine.map(m => `<p class="note">${inTable(m) ? esc(m) + ': leave both empty to price from the ClearQuote price tables (AGM\'s usual config: ' + esc(usual(m)) + '). A typed net or list wins.' : 'No price table for ' + esc(m) + (listTable ? '' : ' (tables not loaded)') + ': type the ClearQuote net or list.'}</p>`).join('') || '<p class="note">Pick the series on the Product tab first.</p>'}
     <div class="tscroll"><table><thead><tr><th>In</th><th>Opening</th><th class="n">PGT net each</th><th class="n">or list each</th>${hasTable ? '<th class="n">Table list</th>' : ''}</tr></thead><tbody>
     ${S.openings.map(openingRows).join('')}
     </tbody></table></div>
@@ -1549,7 +2006,7 @@ document.addEventListener('input', e => {
   else if (t.dataset.m && t.tagName === 'INPUT') { const [i, k] = t.dataset.m.split('.'); S.openings[+i].multi[k] = t.value; renderFits(); }
   else if (t.dataset.us) unitOf(o, t.dataset.us).series = t.value.toUpperCase().trim();
   else if (t.dataset.mc) o.mulls[t.dataset.mc] = t.value.replace(/[$,\s]/g, '');
-  else if (t.dataset.p) { o[t.dataset.p] = t.dataset.p === 'series' ? t.value.toUpperCase().trim() : t.value; }
+  else if (t.dataset.p) { o[t.dataset.p] = t.value; }
   else if (t.dataset.cost) { const v = t.value.replace(/[$,\s]/g, ''), r = t.dataset.cost; if (isUnit(r)) unitOf(o, r).cost = v; else o.costs[r] = v; }
   else if (t.dataset.list) { const v = t.value.replace(/[$,\s]/g, ''), r = t.dataset.list; if (isUnit(r)) unitOf(o, r).list = v; else o.lists[r] = v; }
   else if (t.dataset.xd) o.extras[+t.dataset.xd].description = t.value;
@@ -1567,10 +2024,10 @@ document.addEventListener('change', e => {
     save(); renderOption(); render(false);
   }
   else if (t.dataset.m && t.tagName === 'SELECT') { const [i, k] = t.dataset.m.split('.'); S.openings[+i].multi[k] = t.value; if (k === 'mull') barPicked(S.openings[+i].multi); reshaped(); }
-  else if (t.dataset.o || t.dataset.u || t.dataset.m || t.dataset.us || t.dataset.p === 'series') setTimeout(() => { renderOption(); render(false); }, 0);   // after the next box has the focus
+  else if (t.dataset.o || t.dataset.u || t.dataset.m || t.dataset.us) setTimeout(() => { renderProduct(); renderOption(); render(false); }, 0);   // after the next box has the focus
 });
 /** Units or openings were added, removed or laid out again: draw both cards and price again. */
-function reshaped() { save(); renderOpenings(); renderOption(); render(); }
+function reshaped() { save(); renderProduct(); renderOpenings(); renderOption(); render(); }
 /** Ask by a second tap on the same button (browser pop-ups are blocked in some viewers). */
 function sure(b) {
   if (b.dataset.sure) return true;
@@ -1595,11 +2052,13 @@ function multiClick(b) {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (multiClick(b)) return;
-  if (b.dataset.tab) { S.active = +b.dataset.tab; save(); renderOption(); render(false); }
+  if (b.dataset.sizeby) { const [i, v] = b.dataset.sizeby.split('.'); S.openings[+i].sizeBy = v; reshaped(); }
+  else if (b.dataset.tab) { S.active = +b.dataset.tab; matPick = null; save(); renderProduct(); renderOption(); renderFits(); render(false); }
   else if (b.dataset.rmOp) { if (sure(b)) { removeOpening(+b.dataset.rmOp); } }
   else if (b.dataset.rmX) { S.options[S.active].extras.splice(+b.dataset.rmX, 1); save(); renderOption(); render(false); }
   else if (b.id === 'addExtra') { S.options[S.active].extras.push({ description: '', amount: '' }); save(); renderOption(); }
-  else if (b.id === 'rmOption') { if (sure(b)) { S.options.splice(S.active, 1); S.options.forEach((o, i) => { o.key = String(i + 1); }); S.active = 0; save(); renderOption(); render(false); } }
+  else if (b.id === 'rmOption') { if (sure(b)) { S.options.splice(S.active, 1); S.options.forEach((o, i) => { o.key = String(i + 1); }); S.active = 0; matPick = null; reshaped(); } }
+  else if (b.id === 'addOption') addOption();
 });
 function usual(series) {
   const r = (listTable || []).find(x => x.product === String(series || '').toUpperCase());
@@ -1610,28 +2069,48 @@ function usual(series) {
 function shiftMap(m, gone) { const out = {}; Object.keys(m).forEach(k => { const n = +k; if (n < gone) out[n] = m[k]; else if (n > gone) out[n - 1] = m[k]; }); return out; }
 function removeOpening(i) {
   dropUnits(unitsOf(S.openings[i]));
+  S.options.forEach(o => dropSeries(o, i, S.openings.length));
   S.openings.splice(i, 1);
   S.options.forEach(o => { o.costs = shiftMap(o.costs, i); o.lists = shiftMap(o.lists, i); o.off = shiftMap(o.off, i); o.tbl = shiftMap(o.tbl || {}, i); });
-  save(); renderOpenings(); renderOption(); render(false);
+  reshaped();
 }
-$('addOpening').addEventListener('click', () => { S.openings.push(blankOpening()); save(); renderOpenings(); renderOption(); render(false); });
-$('addOption').addEventListener('click', () => { const prev = S.options[S.options.length - 1]; const o = blankOption(S.options.length + 1); o.series = prev ? prev.series : 'SGD770'; o.off = prev ? Object.assign({}, prev.off) : {}; o.tbl = prev ? JSON.parse(JSON.stringify(prev.tbl || {})) : {}; o.mulls = prev ? Object.assign({}, prev.mulls) : {}; S.options.push(o); S.active = S.options.length - 1; save(); renderOption(); render(false); });
-$('newJob').addEventListener('click', () => { if (!sure($('newJob'))) return; S = blankJob(); lastPdf = null; save(); boot(); });
+/** One more opening, sized the way the last one was. */
+function addOpening() { S.openings.push(Object.assign(blankOpening(), { sizeBy: S.openings[S.openings.length - 1].sizeBy || 'frame' })); S.op = S.openings.length - 1; reshaped(); }
+$('addOpening').addEventListener('click', addOpening);
+/** Another option for the same openings: it starts on the Product tab, on its own series. */
+function addOption() {
+  const prev = S.options[S.options.length - 1], o = blankOption(S.options.length + 1);
+  o.off = Object.assign({}, prev.off); o.tbl = JSON.parse(JSON.stringify(prev.tbl || {})); o.mulls = {};
+  S.options.push(o); S.active = S.options.length - 1; S.op = 0; matPick = null; setStep('product'); reshaped();
+}
+$('newJob').addEventListener('click', () => { if (!sure($('newJob'))) { if (photos.length) showPhotos(photos.length + ' photo(s) not in Drive yet: a new job removes them from this tablet.'); return; } S = blankJob(); lastPdf = null; matPick = null; clearPhotos(); $('jobBox').open = true; save(); boot(); });
 
 // ---------- results
 let priced = null;
 function note(text, bad) { $('saveMsg').innerHTML = text ? `<div class="msg${bad ? ' bad' : ''}">${text}</div>` : ''; }
+/** What the customer sees: each door's price and deposit, then all of them. */
+function priceTable(it) {
+  const list = pgtPriceList(it), d = it.proposal.priceLine.deposit, pc = x => Math.round(x * 1000) / 10 + '%';
+  const opt = /, OPTION .*(?=:$)/;
+  return `<div class="tw"><table class="prices"><thead><tr><th>Price list</th><th>Price</th>${d ? `<th>${pc(d.pct)} deposit</th><th>Deposit by card (+${pc(d.fee)})</th>` : ''}</tr></thead><tbody>${list.map((l, i) =>
+    `<tr${i && i === list.length - 1 ? ' class="all"' : ''}><td>${esc(l.label.replace(opt, '').replace(/:$/, ''))}</td><td>${usd(l.price)}</td>${d ? `<td>${usd(l.deposit.amount)}</td><td>${usd(l.deposit.card)}</td>` : ''}</tr>`).join('')}</tbody></table></div>` +
+    (d ? '' : '<p class="note">Deposit rates not loaded: refresh the rates to show the deposits.</p>');
+}
 function render() {
   $('ratesLine').textContent = rates ? 'Rates: ' + rateNote : 'No rates loaded yet';
+  $('jobSum').textContent = [S.quoteNumber, S.customer.name, S.jobName].filter(Boolean).join(' · ');
+  $('stepBadge').hidden = true;
   if (!rates) { $('resCard').innerHTML = '<p>Waiting for the rates…</p>'; return; }
   try { priced = pricePgt(toJob(), rates, listTable || undefined, mullTable || undefined); }
   catch (e) { priced = null; $('resCard').innerHTML = `<div class="flag red">${esc(e.message || e)}</div>`; return; }
-  const job = toJob();
+  const job = toJob(), reds = new Set((priced.checks || []).filter(c => c.level === 'red').map(c => c.msg)).size;
+  $('stepBadge').hidden = !reds; $('stepBadge').textContent = reds;
   const flags = (priced.checks || []).filter(c => !priced.items.some(it => it.checks.some(k => c.msg === k.msg || c.msg.endsWith(': ' + k.msg))));
   $('resCard').innerHTML = `<h2>Price</h2>${flags.map(c => `<div class="flag ${c.level}">${esc(c.msg)}</div>`).join('')}` + priced.items.map(it => {
     const t = it.totals;
     return `<div style="margin:14px 0 18px"><h3>${esc(it.proposal.priceLine.label.replace(/:$/, ''))}</h3>
-      <div class="price"><b>${it.ok ? usd0(t.sellRounded) : '–'}</b><span>${!it.ok ? 'fix the red items' : job.customerType ? esc(job.customerType) + ' x' + t.markup : 'pick the customer type'}</span></div>
+      <div class="price"><b>${it.ok ? usd0(it.proposal.priceLine.price) : '–'}</b><span>${!it.ok ? 'fix the red items' : job.customerType ? esc(job.customerType) + ' x' + t.markup : 'pick the customer type'}</span></div>
+      ${it.ok ? priceTable(it) : ''}
       <div class="flags">${it.checks.map(c => `<div class="flag ${c.level}">${esc(c.msg)}</div>`).join('')}</div>
       <div class="tot">
         <div><span>Labor: ${it.labor.manDays} man-days x ${usd(it.labor.rate)}</span><b>${usd(t.labor)}</b></div>
@@ -1665,7 +2144,7 @@ function render() {
   });
   const it = priced.items[S.active] || priced.items[0];
   $('barLabel').textContent = it ? it.proposal.priceLine.label.replace(/:$/, '') : 'Price';
-  $('barPrice').textContent = it && priced.ok ? usd0(it.totals.sellRounded) : (priced.ok ? '–' : 'Check red items');
+  $('barPrice').textContent = it && priced.ok ? usd0(it.proposal.priceLine.price) : (priced.ok ? '–' : 'Check red items');
   PKEYS.forEach(k => { const el = $('p_' + k); if (el && priced.items[0] && k !== 'price_label') el.placeholder = priced.items[0].proposal[k] || ''; });
   if (priced.items[0]) $('p_price_label').placeholder = priced.items[0].proposal.priceLine.label.replace(/(, OPTION .*)?:$/, '');
   $('l_asOf').placeholder = shortDate(S.date);
@@ -1705,6 +2184,7 @@ function showSaved(res) {
   const a = (o, t) => o && o.viewUrl && o.viewUrl.startsWith('https://') ? `<a href="${esc(o.viewUrl)}" target="_blank" rel="noopener">${t}</a>` : '';
   note(`Saved. <span class="links">${a(res.folder, 'Folder')}${a(res.sheet, 'Estimate Sheet')}${a(res.doc, 'Proposal Doc')}${a(res.pdf, 'PDF')}</span>` +
     (bad.length ? `<br><b>The Sheet does not match the app on ${bad.map(c => esc(c.tab) + ' (Sheet ' + usd(c.sheetSell) + ', app ' + usd(c.appSell) + ')').join(', ')}. Check it before sending.</b>` : '<br>The Sheet matches the app on every option.'), bad.length > 0);
+  rememberFolder(res.folder);
   S.saved = { folder: res.folder && res.folder.viewUrl, at: new Date().toLocaleString('en-US') }; save();
   $('draftBtn').disabled = !lastPdf;
 }
@@ -1713,9 +2193,13 @@ $('saveBtn').addEventListener('click', async () => {
   if (!priced || !priced.ok) { note('Fix the red items first.', true); return; }
   if (!S.quoteNumber) { note('Enter the quote number first.', true); return; }
   let payload;
-  try { payload = pgtSavePayload(toJob(), priced, rates, { rateNote, pdf: true }); } catch (e) { note(esc(e.message || e), true); return; }
+  try { payload = pgtSavePayload(toJob(), priced, rates, { rateNote, pdf: true }); payload.folderId = folderIdFor(); } catch (e) { note(esc(e.message || e), true); return; }
   const btn = $('saveBtn'); btn.disabled = true; btn.textContent = 'Saving…'; note('Making the Sheet, Doc and PDF in Drive. This takes about half a minute.');
-  try { showSaved(await doSave(payload)); }
+  const job = S;
+  try {
+    showSaved(await doSave(payload));
+    if (S === job && photos.length) try { await savePhotos(); } catch (e) { showPhotos(photoWhy(e)); note($('saveMsg').firstChild.innerHTML + '<br>' + esc(photoWhy(e)), true); }
+  }
   catch (e) {
     if (e && e.code === 'server_unavailable') {
       try { const box = JSON.parse(localStorage.getItem(OUTBOX) || '[]'); payload.pdf = false; box.push(payload); localStorage.setItem(OUTBOX, JSON.stringify(box)); } catch (x) { /* full */ }
@@ -1734,7 +2218,7 @@ async function flushOutbox() {
 $('draftBtn').addEventListener('click', async () => {
   if (!mcp || !lastPdf || !priced) return;
   const job = toJob(), btn = $('draftBtn'); btn.disabled = true;
-  const lines = priced.items.map(it => it.proposal.priceLine.label + ' ' + usd(it.proposal.priceLine.price)).join('\n');
+  const lines = priced.items.map(it => pgtPriceList(it).map(l => l.label + ' ' + usd(l.price) + (l.deposit ? '\n   ' + pgtDepositText(l.deposit) : '')).join('\n')).join('\n\n');
   try {
     await mcp.callTool('Gmail', 'create_draft', { to: job.customer.email ? [job.customer.email] : [], subject: 'PGT quote' + (job.jobName ? ' – ' + job.jobName : '') + (job.quoteNumber ? ' (#' + job.quoteNumber + ')' : ''),
       body: 'Attached is our proposal' + (job.jobName ? ' for ' + job.jobName : '') + '.\n\n' + lines + '\n\nThank you,\nAGM Glass (Active Glass & Mirror)',
@@ -1745,8 +2229,8 @@ $('draftBtn').addEventListener('click', async () => {
 });
 
 function boot() {
-  bindJobValues(); renderOpenings(); renderOption(); render(); note('');
-  $('draftBtn').disabled = true; $('qMsg').textContent = Q_HINT;
+  bindJobValues(); setStep(S.step || 'product'); reshaped(); note('');
+  $('draftBtn').disabled = true; $('qMsg').textContent = Q_HINT; $('mMsg').textContent = '';
 }
 function bindJobValues() {
   const set = (id, v) => { const el = $(id); if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v; };
@@ -1756,7 +2240,8 @@ function bindJobValues() {
   PKEYS.forEach(k => set('p_' + k, S.proposal[k]));
   set('p_exact_sizes', S.proposal.exact_sizes);
 }
-bindJob(); boot();
+bindJob(); boot(); loadPhotos();
+$('bar').addEventListener('click', () => { setStep('price'); save(); (S.step === 'price' ? $('steps') : $('resCard')).scrollIntoView({ block: 'start' }); });
 if (backend && backend.missing) note('This page is missing the app key. Open the link from your "AGM Quote app link" email once, then use this page.', true);
 else if (backend || gas) { mcp = backend || gas; loadLiveRates().then(flushOutbox); }
 window.addEventListener('online', () => { if (mcp) flushOutbox(); });
