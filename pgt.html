@@ -361,8 +361,7 @@ var PGT_SERIES = {
   CA640: { impact: false, kind: 'casement window' }, AW640: { impact: false, kind: 'projected window' },
   SGD5570: { impact: true, kind: 'patio door', vinyl: true }, SGD5570NS: { impact: true, kind: 'patio door', vinyl: true },
   PW5540: { impact: true, kind: 'picture window', vinyl: true }, PW5440: { impact: false, kind: 'picture window', vinyl: true },
-  // confirmGlass: AGM has never quoted one, so the table's glass is a guess
-  HR5510: { impact: true, kind: 'sliding window', vinyl: true, confirmGlass: true }, HR5410: { impact: false, kind: 'sliding window', vinyl: true, confirmGlass: true },
+  HR5510: { impact: true, kind: 'sliding window', vinyl: true }, HR5410: { impact: false, kind: 'sliding window', vinyl: true },
   SGD5470: { impact: false, kind: 'patio door', vinyl: true }, SGD5470NS: { impact: false, kind: 'patio door', vinyl: true }
 };
 
@@ -619,7 +618,6 @@ function pgtListPrice(table, spec) {
     if (r.hd_rail_required && !o.hdRail) notes.push('heavy-duty meeting rail required at this height: added');
   }
   if (r.note && !/sub-band/.test(r.note)) notes.push(r.note);
-  if (S.confirmGlass) notes.push('no past ' + series + ' quote to go by, glass assumed (' + r.glass_desc + '): confirm the glass in ClearQuote');
   var list = money(parts.reduce(function (a, p) { return a + p.amount; }, 0));
   return { ok: true, list: list, parts: parts, notes: notes, row: r, config: cfg };
 }
