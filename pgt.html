@@ -71,6 +71,7 @@ td input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--b
 .tbo label{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-right:16px;color:var(--ink)}
 .tbo input[type=checkbox]{width:22px;height:22px;accent-color:var(--blue)}
 .tbo .parts{display:block;font-size:13px}
+.qrow{display:flex;gap:8px;align-items:flex-end}.qrow label.f{flex:1;max-width:260px}
 /* multipart opening: its units in rows or columns, and a drawing of how they fit */
 .multi{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
 .grp{margin:10px 0;padding:10px;border-radius:8px;background:var(--panel)}
@@ -98,8 +99,12 @@ tr.head td{font-weight:600;border-bottom:0}
 <section class="ins">
   <div class="card">
     <h2>Job</h2>
-    <div class="grid">
+    <div class="qrow">
       <label class="f">Quote #<input id="j_quoteNumber" inputmode="numeric" autocomplete="off"></label>
+      <button type="button" class="btn primary" id="qLookup">Look up</button>
+    </div>
+    <p class="note" id="qMsg" role="status" style="margin:4px 0 12px"></p>
+    <div class="grid">
       <label class="f">Date<input id="j_date" type="date"></label>
       <label class="f">Customer type<select id="j_customerType"><option value="">Pick one</option><option value="homeowner">Homeowner</option><option value="contractor">Contractor</option><option value="property manager">Property manager</option></select></label>
       <label class="f">Customer<input id="c_name" autocomplete="off"></label>
@@ -1169,10 +1174,37 @@ function pgtSavePayload(job, priced, rates, opts) {
   };
 }
 
+/** A schedule title's job name without the visit words ("Test Towers - 101 - MEASURE" -> "Test Towers - 101"). */
+function pgtJobName(v) {
+  return String(v || '').split(/\s+-\s+/).filter(function (x) {
+    return !/^\s*((re-?|field\s+|final\s+)?measure(ment)?s?\b|site\s+visit\b|extra\s+help\b)/i.test(x);
+  }).join(' - ').trim();
+}
+
+/**
+ * Fill the page's job from the schedule look-up (Apps Script job_lookup). S.filled keeps what a look-up put in, so another
+ * quote # replaces it; anything typed or changed by hand stays. r not found: what the last look-up filled is emptied.
+ * Returns { filled: [box names], kept: [box names already typed in that differ] }.
+ */
+function pgtFillFromSchedule(S, r) {
+  var was = S.filled || {}, out = { filled: [], kept: [] };
+  S.filled = {};
+  [['name', 'customer', r.customer], ['phone', 'phone', r.phone], ['email', 'email', r.email],
+    ['jobName', 'job name', pgtJobName(r.job)], ['address', 'address', r.address]].forEach(function (f) {
+    var k = f[0], box = k === 'jobName' || k === 'address' ? S : S.customer, now = String(box[k] || '').trim();
+    var v = r.found ? String(f[2] || '').trim() : '';
+    if (now && now !== was[k]) { if (v && v !== now) out.kept.push(f[1]); return; }
+    box[k] = v;
+    if (v) { S.filled[k] = v; out.filled.push(f[1]); }
+  });
+  return out;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = { PGT_SHEET: PGT_SHEET, pgtSheetTemplate: pgtSheetTemplate, pgtSheetInputs: pgtSheetInputs, pgtSheetRows: pgtSheetRows, pgtSheetTabName: pgtSheetTabName,
     pgtPriceLineText: pgtPriceLineText, pgtLongDate: pgtLongDate, pgtProposalFields: pgtProposalFields,
-    pgtFolderName: pgtFolderName, pgtLogRows: pgtLogRows, pgtSavePayload: pgtSavePayload };
+    pgtFolderName: pgtFolderName, pgtLogRows: pgtLogRows, pgtSavePayload: pgtSavePayload,
+    pgtJobName: pgtJobName, pgtFillFromSchedule: pgtFillFromSchedule };
 }
 
 </script>
@@ -1364,6 +1396,35 @@ function bindJob() {
   const ex = $('p_exact_sizes'); ex.checked = !!S.proposal.exact_sizes; ex.addEventListener('change', () => { S.proposal.exact_sizes = ex.checked; save(); render(); });
   $('j_customerType').addEventListener('change', e => { S.customerType = e.target.value; save(); render(); });
 }
+// ---------- quote # look-up: a job already on the schedule fills the customer boxes (AGM Quote script, job_lookup)
+const Q_HINT = 'Job already on the schedule? Type the quote # and the customer boxes fill in.';
+let looking = '';
+async function lookupQuote(auto) {
+  const n = String(S.quoteNumber || '').replace(/\D/g, ''), msg = $('qMsg'), job = S;
+  if (!/^\d{4,7}$/.test(n)) { if (!auto) msg.textContent = 'Type the quote or ticket number first.'; return; }
+  if (!mcp) { if (!auto) msg.textContent = 'The look-up needs the AGM Quote app (the link from your email).'; return; }
+  if (looking === n) return;   // leaving the box already started it
+  looking = n; msg.textContent = 'Looking up ' + n + '…';
+  // the answer is dropped when the quote # or the job changed while it was on its way
+  const stale = () => S !== job || String(S.quoteNumber || '').replace(/\D/g, '') !== n;
+  try {
+    const r = (await mcp.callTool('AGM', 'job_lookup', { n })).payload || {};
+    if (stale()) return;
+    const got = pgtFillFromSchedule(S, r);
+    save(); bindJobValues(); render();
+    if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.'; return; }
+    msg.textContent = (got.filled.length ? 'Filled ' + got.filled.join(', ') + ' from the schedule' : 'On the schedule; nothing blank to fill') + ' (' + r.title + (r.date ? ', ' + r.date : '') + ').' +
+      (got.kept.length ? ' Kept what you typed for ' + got.kept.join(', ') + '.' : '') +
+      (!S.customer.email ? ' No email on the schedule for this job: type it in.' : '') + (S.customerType ? '' : ' Pick the customer type.');
+  } catch (e) {
+    if (stale()) return;
+    const m = String((e && e.message) || e);
+    msg.textContent = /Unknown action/.test(m) ? 'The look-up needs the new AGM Quote script version (Deploy > Manage deployments > New version).' : 'Look-up failed: ' + m;
+  } finally { if (looking === n) looking = ''; }
+}
+$('j_quoteNumber').addEventListener('change', () => lookupQuote(true));
+$('qLookup').addEventListener('click', () => lookupQuote(false));
+
 const okDim = v => { try { return v !== '' && parseInches(v) > 0; } catch (e) { return false; } };
 const sizeInput = (attr, v, label) => `<label class="f">${label}<input ${attr} value="${esc(v == null ? '' : v)}" class="${v && !okDim(v) ? 'bad' : ''}" data-dim inputmode="text" autocomplete="off"></label>`;
 function multiHtml(o, i) {
@@ -1685,7 +1746,7 @@ $('draftBtn').addEventListener('click', async () => {
 
 function boot() {
   bindJobValues(); renderOpenings(); renderOption(); render(); note('');
-  $('draftBtn').disabled = true;
+  $('draftBtn').disabled = true; $('qMsg').textContent = Q_HINT;
 }
 function bindJobValues() {
   const set = (id, v) => { const el = $(id); if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v; };
