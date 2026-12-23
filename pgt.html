@@ -446,9 +446,10 @@ function pgtVinyl(series) {
  * Sizes of one opening. One unit: its own size. Multipart: every unit's size (blanks filled with an equal share of
  * what is left, down to the 1/16), the mull bars between them, and whether it all adds up to the overall size.
  * Returns { w, h, outW, outH, multi, dir, units: [{ config, w, h, group, x, y }], mulls: [{ key, size, length, qty }], issues, field }.
+ * minGap: the least total room wanted between the unit and the field size (pgt.rule.field_gap); none = only too big is flagged.
  * w x h = the overall size (perimeter, square feet); outW x outH = what the units and mulls really add up to, if bigger.
  */
-function pgtLayout(o, name) {
+function pgtLayout(o, name, minGap) {
   var W = parseInches(o.width), H = parseInches(o.height), issues = [];
   var out = { w: W, h: H, outW: W, outH: H, multi: false, units: [], mulls: [], issues: issues, field: null };
   function issue(level, check, msg) { issues.push({ level: level, check: check, msg: name + ': ' + msg }); }
@@ -532,10 +533,18 @@ function pgtLayout(o, name) {
       var gap = out.field[d[0]];
       if (gap !== null && gap < -1e-6) issue('yellow', 'field-size', 'quoted ' + formatInches(d[3]) + '" ' + d[1] + ', ' + formatInches(-gap) + '" ' + d[2] + ' than the ' +
         formatInches(d[4]) + '" measured in the field. Fix the size before ordering.');
+      else if (gap !== null && minGap > 0 && gap < minGap - 1e-6) {
+        out.field[d[0] + 'Tight'] = true;
+        issue('yellow', 'field-tight', 'quoted ' + formatInches(d[3]) + '" ' + d[1] + ' in a ' + formatInches(d[4]) + '" field opening leaves ' + (gap < 1 / 32 ? 'no room' : 'only ' + formatInches(gap) + '"') +
+          ', less than the ' + formatInches(minGap) + '" total you want. Check the size before ordering.');
+      }
     });
   }
   return out;
 }
+
+/** The least total gap wanted around a unit, each way (Colby 12/22/26); 0 when the rates don't have it. */
+function pgtFieldGap(rates) { return rates && rates.has('pgt.rule.field_gap') ? Number(rates.get('pgt.rule.field_gap')) || 0 : 0; }
 
 /** Table rows as read from the CSV or the Sheet (text) -> numbers where numbers belong. */
 function pgtListRows(rows) {
@@ -657,7 +666,7 @@ function pricePgtOption(job, opt, rates, list, mulls) {
     if (!o) { red('opening', 'Line ' + (i + 1) + ' points to opening ' + ln.opening + ', which is not on the job'); return; }
     var room = o.room || 'Opening ' + (ln.opening + 1);
     var qty = Number(o.qty) || 1;
-    var lay = pgtLayout(o, room);
+    var lay = pgtLayout(o, room, pgtFieldGap(rates));
     lay.issues.forEach(function (c) { checks.push({ level: c.level, check: c.check, msg: c.msg }); });
     var op = { ln: ln, o: o, qty: qty, lay: lay, w: lay.w, h: lay.h, items: [],
       perimFt: 2 * (lay.w + lay.h) / 12 * qty, sqft: lay.w * lay.h / 144 * qty, manDays: (pgtNum(o.manDays) || 0) * qty };
@@ -1286,7 +1295,7 @@ function unitSeries(o, u) {
 const engineOpening = o => ({ room: o.room, config: o.multi ? '' : o.config, width: o.width, height: o.height, qty: Number(o.qty) || 1, manDays: o.manDays === '' ? null : Number(o.manDays),
   fieldWidth: o.fieldWidth || '', fieldHeight: o.fieldHeight || '',
   multi: o.multi ? { dir: o.multi.dir, mull: o.multi.mull, mullColor: o.multi.mullColor || 'W', mullWidth: o.multi.mullWidth, groups: o.multi.groups.map(g => g.map(u => ({ config: u.config, width: u.width, height: u.height }))) } : undefined });
-const layoutOf = o => { try { return pgtLayout(engineOpening(o), o.room || 'Opening'); } catch (e) { return null; } };
+const layoutOf = o => { try { return pgtLayout(engineOpening(o), o.room || 'Opening', pgtFieldGap(rates)); } catch (e) { return null; } };
 const unitsOf = o => o.multi ? o.multi.groups.flat() : [];
 const blankJob = () => ({ quoteNumber: '', date: today(), customerType: '', customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', pgtQuote: '',
   leadTime: { pgtDays: '', asOf: '' }, openings: [blankOpening()], options: [blankOption(1)], proposal: {}, active: 0 });
@@ -1399,9 +1408,9 @@ function renderOpenings() {
 function renderFits() {
   const lays = S.openings.map(layoutOf);
   document.querySelectorAll('[data-fc]').forEach(p => {
-    const f = (lays[+p.dataset.fc] || {}).field, bit = (gap, long) => gap == null ? '' : gap < -1e-6 ? formatInches(-gap) + '" too ' + long : formatInches(gap) + '" to spare in ' + (long === 'wide' ? 'width' : 'height');
-    const t = f ? [bit(f.gapW, 'wide'), bit(f.gapH, 'tall')].filter(Boolean).join(', ') : '';
-    p.textContent = t ? 'Field check: ' + t : ''; p.classList.toggle('short', / too /.test(t));
+    const f = (lays[+p.dataset.fc] || {}).field, bit = (gap, long, tight) => gap == null ? '' : gap < -1e-6 ? formatInches(-gap) + '" too ' + long : formatInches(gap) + '" to spare in ' + (long === 'wide' ? 'width' : 'height') + (tight ? ' (tight)' : '');
+    const t = f ? [bit(f.gapW, 'wide', f.gapWTight), bit(f.gapH, 'tall', f.gapHTight)].filter(Boolean).join(', ') : '';
+    p.textContent = t ? 'Field check: ' + t : ''; p.classList.toggle('short', / too |\(tight\)/.test(t));
   });
   document.querySelectorAll('[data-ph]').forEach(el => { const [i, n, d] = el.dataset.ph.split('.'), u = lays[+i] && lays[+i].units[+n]; el.placeholder = u && u[d] > 0 ? formatInches(u[d]) : ''; });
   document.querySelectorAll('[data-draw]').forEach(d => { d.innerHTML = drawing(lays[+d.dataset.draw]); });
