@@ -1866,6 +1866,15 @@ var PDF_WIDTHS = {
 
 var PDF_FONTS = { R: 'Times-Roman', B: 'Times-Bold', I: 'Times-Italic', BI: 'Times-BoldItalic' };
 
+/**
+ * Fonts that travel inside the PDF (form/assets/carlito.json: CR, CB, CI, CBI), beside the standard Times ones.
+ * A document carries only the ones it uses, so a Times proposal is unchanged.
+ */
+var PDF_EMBED = {};
+function pdfAddFonts(set) {
+  Object.keys(set).forEach(function (k) { PDF_FONTS[k] = set[k].name; PDF_WIDTHS[set[k].name] = set[k].widths; PDF_EMBED[k] = set[k]; });
+}
+
 // Unicode -> WinAnsi (cp1252) for the characters above 0x7F that differ from Latin-1.
 var PDF_CP1252 = { 0x20AC: 128, 0x201A: 130, 0x0192: 131, 0x201E: 132, 0x2026: 133, 0x2020: 134, 0x2021: 135, 0x02C6: 136,
   0x2030: 137, 0x0160: 138, 0x2039: 139, 0x0152: 140, 0x017D: 142, 0x2018: 145, 0x2019: 146, 0x201C: 147, 0x201D: 148,
@@ -1888,7 +1897,7 @@ function pdfCodes(s) {
   return out;
 }
 
-/** Width in points of text in one of the fonts (R, B, I, BI or a full Times name). */
+/** Width in points of text in one of the fonts (R, B, I, BI, an added font's key, or a full name). */
 function pdfWidth(s, font, size) {
   var w = PDF_WIDTHS[PDF_FONTS[font] || font], codes = pdfCodes(s), t = 0;
   for (var i = 0; i < codes.length; i++) t += w[codes[i] - 32] || 0;
@@ -2014,7 +2023,9 @@ function pdfDoc(info) {
     function reserve() { return nextId++; }
     var catalog = reserve(), pagesId = reserve(), infoId = reserve();
     var fontIds = {};
-    Object.keys(PDF_FONTS).forEach(function (k) { fontIds[k] = reserve(); });
+    var fonts = Object.keys(PDF_FONTS).filter(function (k) { return !PDF_EMBED[k] || pages.some(function (pg) { return pg._fonts[k]; }); });
+    var fileIds = {};
+    fonts.forEach(function (k) { fontIds[k] = reserve(); if (PDF_EMBED[k]) fileIds[k] = [reserve(), reserve()]; });
     var imgIds = images.map(function () { return reserve(); });
     var pageIds = pages.map(function () { return [reserve(), reserve()]; });
 
@@ -2027,7 +2038,18 @@ function pdfDoc(info) {
     var stamp = 'D:' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
     obj(infoId, '<< /Title ' + pdfInfoStr(info.title || '') + ' /Author ' + pdfInfoStr(info.author || '') +
       ' /Producer (AGM Estimating) /CreationDate (' + (info.date || stamp) + ') >>');
-    Object.keys(PDF_FONTS).forEach(function (k) {
+    fonts.forEach(function (k) {
+      var e = PDF_EMBED[k];
+      if (e) {
+        var file = pdfBase64ToBytes(e.ttf);
+        obj(fontIds[k], '<< /Type /Font /Subtype /TrueType /BaseFont /' + e.name + ' /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 255 /Widths [' + e.widths.join(' ') +
+          '] /FontDescriptor ' + fileIds[k][0] + ' 0 R >>');
+        obj(fileIds[k][0], '<< /Type /FontDescriptor /FontName /' + e.name + ' /Flags ' + (e.angle ? 96 : 32) + ' /FontBBox [' + e.bbox.join(' ') + '] /ItalicAngle ' + e.angle +
+          ' /Ascent ' + e.ascent + ' /Descent ' + e.descent + ' /CapHeight ' + e.cap + ' /StemV ' + e.stem + ' /FontFile2 ' + fileIds[k][1] + ' 0 R >>');
+        offsets[fileIds[k][1]] = len;
+        put(fileIds[k][1] + ' 0 obj\n<< /Length ' + file.length + ' /Length1 ' + file.length + ' >>\nstream\n'); put(file); put('\nendstream\nendobj\n');
+        return;
+      }
       obj(fontIds[k], '<< /Type /Font /Subtype /Type1 /BaseFont /' + PDF_FONTS[k] + ' /Encoding /WinAnsiEncoding >>');
     });
     images.forEach(function (img, i) {
@@ -2040,7 +2062,7 @@ function pdfDoc(info) {
     });
     pages.forEach(function (pg, i) {
       var content = pg._ops.join('\n');
-      var fontRes = Object.keys(PDF_FONTS).map(function (k) { return '/F' + k + ' ' + fontIds[k] + ' 0 R'; }).join(' ');
+      var fontRes = fonts.map(function (k) { return '/F' + k + ' ' + fontIds[k] + ' 0 R'; }).join(' ');
       var imgRes = images.map(function (img, j) { return '/Im' + img.n + ' ' + imgIds[j] + ' 0 R'; }).join(' ');
       obj(pageIds[i][0], '<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Contents ' + pageIds[i][1] +
         ' 0 R /Resources << /Font << ' + fontRes + ' >>' + (imgRes ? ' /XObject << ' + imgRes + ' >>' : '') + ' >> >>');
