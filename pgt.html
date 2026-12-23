@@ -70,6 +70,7 @@ td input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--b
 .flag.red{background:var(--redbg);color:var(--red)}
 .flag.yellow{background:var(--amberbg);color:var(--amber)}
 .tot div{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px solid var(--line)}
+.tot b{flex:none}
 .tot div.sum{font-weight:600;border-bottom:2px solid var(--ink)}
 .links a{display:inline-flex;align-items:center;min-height:44px;margin-right:12px;color:var(--blue);font-weight:600}
 .msg{padding:10px 12px;border-radius:8px;background:var(--panel);margin:10px 0}
@@ -112,6 +113,7 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
 .chips button{min-height:48px;padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;text-align:left}
 .chips small,.series small{display:block;font-size:12px;color:var(--mute)}
 .chips button[aria-pressed=true],.series button[aria-pressed=true],.lays button[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+[hidden]{display:none!important}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .flag.ok{background:var(--panel)}
 .pages canvas{display:block;width:100%;height:auto;margin:10px 0;background:#fff;border:1px solid var(--line);border-radius:4px}
@@ -121,6 +123,8 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
 .pick{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:52px;margin-top:8px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;text-align:left}
 .pick[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
 .pick[aria-pressed=true] b::before{content:"✓ ";color:var(--blue)}
+.pick small{display:block;font-size:13px;color:var(--mute)}
+#signedList{max-height:320px;overflow:auto}
 .sub{margin:10px 0 6px;font-size:14px;color:var(--mute)}
 .series{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .series button{min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;text-align:left;line-height:1.3}
@@ -166,6 +170,7 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
     </div>
     <div id="photoList"></div>
     <p class="note" id="photoMsg" role="status"></p>
+    <details class="other" id="signedBox" hidden><summary>Signed on this tablet (<span id="signedN"></span>)</summary><div id="signedList"></div></details>
     <button class="btn" type="button" id="photoSave" hidden>Save photos now</button>
   </details>
 
@@ -202,7 +207,7 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
     <div class="flags" id="propCheck"></div>
     <div id="propAct"><div class="acts">
       <button class="btn primary" type="button" id="ppSign">Customer signs</button>
-      <button class="btn primary" type="button" id="ppSaveSigned" hidden>Save signed copy</button>
+      <button class="btn primary" type="button" id="ppFinish" hidden>Deposit and email</button>
       <button class="btn" type="button" id="ppView">View PDF</button>
       <button class="btn" type="button" id="mySigBtn">Set up my signature</button>
     </div></div>
@@ -237,6 +242,38 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
       <p class="note" id="sheetMsg" role="alert" style="color:var(--red)"></p>
       <div class="acts"><button class="btn primary" id="sigOk" type="button">Accept and sign</button><button class="btn" id="sigClear" type="button">Clear</button></div>
     </div>
+  </div>
+</div>
+<div class="sheet" id="fin" hidden role="dialog" aria-modal="true" aria-labelledby="finH">
+  <div class="sheetin">
+    <div class="row"><h2 id="finH">Deposit and email</h2><button class="btn" id="finClose" type="button">Close</button></div>
+    <p class="note" id="finWho"></p>
+    <div class="tot" id="finSum"></div>
+    <div class="card" style="margin-top:14px">
+      <h2>Deposit</h2>
+      <div class="seg" id="finDep"><button type="button" data-dep="yes">Take a deposit</button><button type="button" data-dep="no">Not now</button></div>
+      <div id="finPay" hidden>
+        <div class="grid" style="margin-top:12px">
+          <label class="f">Deposit, before any card fee<input id="finAmount" inputmode="decimal" autocomplete="off"></label>
+          <label class="f" id="finCheckF">Check number<input id="finCheck" inputmode="numeric" autocomplete="off"></label>
+        </div>
+        <p class="sub">Paid by</p>
+        <div class="seg" id="finHow"><button type="button" data-how="check">Check</button><button type="button" data-how="cash">Cash</button><button type="button" data-how="card">Credit card</button></div>
+        <div id="finMath" style="margin-top:12px"></div>
+        <p class="note">This records the payment. It does not charge a card, so never type a card number here.</p>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Email</h2>
+      <label class="chk"><input type="checkbox" id="finMail"> Email the customer a copy</label>
+      <label class="f" id="finToF">Send to<input id="finTo" type="email" autocomplete="off"></label>
+      <p class="note" id="finWhat"></p>
+    </div>
+    <div class="acts"><button class="btn primary" id="finGo" type="button">Send</button></div>
+    <p class="note" id="finMsg" role="alert"></p>
+    <div class="links" id="finLinks"></div>
+    <h2 id="finRec" style="margin-top:16px" hidden>Receipt</h2>
+    <div class="pages" id="finPages"></div>
   </div>
 </div>
 <div class="bar" id="bar"><span id="barLabel">Price</span><b id="barPrice">–</b></div>
@@ -2371,6 +2408,91 @@ if (typeof module !== 'undefined') {
   module.exports = { PGT_PROP: PGT_PROP, pgtProposalData: pgtProposalData, pgtProposalChecks: pgtProposalChecks, pgtPick: pgtPick, buildPgtProposalPdf: buildPgtProposalPdf };
 }
 
+/**
+ * AGM Estimating — after a PGT proposal is signed: what they accepted, the deposit, and its receipt PDF (Colby 12/23/26).
+ * Money is recorded here, never charged, and no card numbers. Needs core/pdf.js, core/proposal.js, pgt/files.js, pgt/proposal.js.
+ */
+
+/** What was signed for, frozen at signing, so a later change of rates or wording doesn't touch it. p = pgtProposalData, picks = price keys (none: the one price). */
+function pgtAccepted(p, picks, rates) {
+  var lines = p.prices.filter(function (x) { return !p.choice || picks.indexOf(x.key) >= 0; })
+    .map(function (x) { return { label: x.label.replace(/:$/, ''), price: x.price }; });
+  var has = rates.has('terms.deposit') && rates.has('fee.credit_card');
+  return { quote: p.quote, job: p.job_name, address: p.job_address, customer: p.attn, lines: lines,
+    total: money(lines.reduce(function (a, x) { return a + x.price; }, 0)),
+    pct: has ? Number(rates.get('terms.deposit')) : null, fee: has ? Number(rates.get('fee.credit_card')) : null };
+}
+
+/**
+ * One payment toward the accepted total: { ok, error, amount, fee, received, before, balance }.
+ * amount goes on the price; the card fee is on top and never lowers the balance. paid = the payments before it.
+ */
+function pgtPayment(acc, paid, amount, method) {
+  var before = money((paid || []).reduce(function (a, x) { return a + x.amount; }, 0)), left = money(acc.total - before);
+  var a = money(Number(String(amount === undefined || amount === null ? '' : amount).replace(/[$,\s]/g, '')));
+  var fee = method === 'card' && a > 0 ? money(a * (acc.fee || 0)) : 0;
+  var error = !(a > 0) ? 'Type the deposit amount' : a > left ? 'That is more than the ' + pgtMoneyText(left) + ' left to pay' :
+    ['check', 'cash', 'card'].indexOf(method) < 0 ? 'Pick check, cash or card' : method === 'card' && acc.fee === null ? 'The card fee is not loaded: refresh the rates' : '';
+  return { ok: !error, error: error, amount: a || 0, fee: fee, received: money((a || 0) + fee), before: before, balance: money(left - (a || 0)) };
+}
+
+/** The deposit to offer: the usual share of the accepted total, less what is already paid; 0 when that is covered. */
+function pgtDepositDue(acc, paid) {
+  return Math.max(0, money(acc.total * (acc.pct || 0) - (paid || []).reduce(function (a, x) { return a + x.amount; }, 0)));
+}
+
+function pgtPaidBy(pay) { return pay.method === 'check' ? 'Check' + (pay.check ? ' #' + pay.check : '') : pay.method === 'card' ? 'Credit card' : 'Cash'; }
+
+/** The Deposits tab row, without what only the script knows (emailed to, folder). */
+function pgtDepositRow(acc, pay) {
+  return [pay.when, pay.no, acc.quote, acc.customer, acc.job, acc.lines.map(function (x) { return x.label; }).join('; '), acc.total, pay.amount, pay.fee, pay.received, pgtPaidBy(pay), pay.balance];
+}
+
+/** The receipt, one page. pay = { no, date, amount, fee, received, before, balance, method, check }. assets: { logo }. */
+function buildPgtReceiptPdf(acc, pay, assets) {
+  var C = PGT_PROP, L = C.L, R = C.R, H = PROP.H, text = [];
+  var doc = pdfDoc({ title: 'AGM Glass Deposit Receipt #' + pay.no, author: 'Active Glass & Mirror' });
+  var logo = assets && assets.logo ? doc.jpeg(assets.logo) : null, pg = doc.page(), top = 150;
+  function T(x, y, s, f, size) { text.push(s); return pg.text(x, y, s, f, size); }
+  C.ADDRESS.forEach(function (s, i) { pg.textRight(R, propB(39 + i * 12.2, 10), s, 'CR', 10); });
+  if (logo) pg.image(logo, 34, H - 118, 205, 91.4);
+  T(L, propB(top, 20), 'DEPOSIT RECEIPT', 'CB', 20);
+  text.push('#' + pay.no); pg.textRight(R, propB(top + 3, 15), '#' + pay.no, 'CB', 15);
+  top += 34; pg.line(L, H - top, R, H - top, 0.8); top += 12;
+  [['Date:', pay.date], ['Received from:', acc.customer], ['Job:', [acc.job, acc.address].filter(Boolean).join(', ')], ['Quote:', '#' + acc.quote], ['Paid by:', pgtPaidBy(pay)]].forEach(function (r) {
+    if (!r[1]) return;
+    T(L, H - top - 12, r[0], 'CB', 12);
+    var w = propWrap([{ t: r[1], f: 'CR' }], 12, 15, R - L - 90);
+    propDrawWrap(pg, w, L + 90, top, text); top += w.h + 4;
+  });
+  top += 10; pg.line(L, H - top, R, H - top, 0.8); top += 14;
+  function row(label, amount, f, size) {
+    T(L, propB(top, size), label, f, propFitFont(label, f, size, 410, 8));
+    text.push(amount); pg.textRight(R, propB(top, size), amount, f, size); top += size + 7;
+  }
+  T(L, propB(top, 12), 'Accepted', 'CB', 12); top += 19;
+  if (acc.lines.length <= 10) acc.lines.forEach(function (x) { row(x.label, pgtMoneyText(x.price), 'CR', 12); });
+  else {   // a long list runs on, so the receipt stays one page
+    var run = propWrap([{ t: acc.lines.map(function (x) { return x.label + ' ' + pgtMoneyText(x.price); }).join('; '), f: 'CR' }], 10, 12.5, R - L);
+    propDrawWrap(pg, run, L, top, text); top += run.h + 8;
+  }
+  if (acc.lines.length > 1) row('Total', pgtMoneyText(acc.total), 'CB', 12);
+  top += 8; pg.line(L, H - top, R, H - top, 0.8); top += 14;
+  if (pay.before) row('Paid before', pgtMoneyText(pay.before), 'CR', 12);
+  row('Deposit', pgtMoneyText(pay.amount), 'CR', 12);
+  if (pay.fee) row('Credit card fee', pgtMoneyText(pay.fee), 'CR', 12);
+  row('Received today', pgtMoneyText(pay.received), 'CB', 16);
+  top += 4; row('Balance due upon completion', pgtMoneyText(pay.balance), 'CB', 14);
+  if (pay.fee) { T(L, propB(top, 10), 'The credit card fee is on top of the price, so it does not lower the balance.', 'CI', 10); top += 16; }
+  top += 14; T(L, propB(top, 12), 'Thank you for your business.', 'CI', 12);
+  T(L, propB(732, 11), 'RECEIVED BY: COLBY GRASSIE', 'CR', 11); T(L, propB(745, 11), 'COLBY.AGM@GMAIL.COM', 'CR', 11);
+  return { doc: doc, text: text };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { pgtAccepted: pgtAccepted, pgtPayment: pgtPayment, pgtDepositDue: pgtDepositDue, pgtDepositRow: pgtDepositRow, buildPgtReceiptPdf: buildPgtReceiptPdf };
+}
+
 </script>
 <script>
 // Reads the rates from the Google Sheets tabs (as the Sheets connector returns them:
@@ -2907,7 +3029,7 @@ function renderProposal() {
     : r.errors.map(e => `<div class="flag red">${esc(e)}</div>`).join('') + r.notes.map(e => `<div class="flag yellow">${esc(e)}</div>`).join('') +
       (r.errors.length ? '' : `<div class="flag ok">Ready, ${r.built.pages} pages${r.signed ? ', signed by ' + esc(r.signed.name) : ''}</div>`);
   $('ppSign').textContent = r && r.signed ? 'Signed ✓ (sign again)' : 'Customer signs';
-  $('ppSaveSigned').hidden = !(r && r.signed);
+  $('ppFinish').hidden = !S.signed;
   $('mySigBtn').hidden = !!window.AGM_SIGNATURE; $('mySigBtn').textContent = mySignature() ? 'Redo my signature' : 'Set up my signature';
   if (r) paintPages($('propPrev'), r.built.doc);
   return r;
@@ -2924,7 +3046,7 @@ function picture(img) {
   if (!pics.has(key)) { const im = new Image(); im.onload = proposalLoaded; im.src = URL.createObjectURL(new Blob([img.bytes], { type: 'image/jpeg' })); pics.set(key, im); }
   return pics.get(key);
 }
-function proposalLoaded() { if ($('prop').hidden) proposalChanged(); else paintSheet(); }
+function proposalLoaded() { if (!$('fin').hidden) renderFinish(); else if ($('prop').hidden) proposalChanged(); else paintSheet(); }
 function paintPages(box, doc) {
   const cw = box.clientWidth || 360, k = cw * Math.min(3, window.devicePixelRatio || 1) / 612;
   while (box.children.length > doc.pages.length) box.lastChild.remove();
@@ -3006,17 +3128,20 @@ $('sigOk').addEventListener('click', () => {
     closeSheet(); propNote('Your signature is saved on this tablet.'); return;
   }
   if (!name) { say('Type the name under the signature.'); $('sigName').focus(); return; }
-  const now = new Date();
+  const now = new Date(), was = S.signed;
   S.signed = { hash: JSON.stringify(r.p), sig: img, name, initials: r.p.choice ? $('sigInit').value.trim() || initialsOf(name) : '', picks: r.p.choice ? picks.slice() : [],
     date: now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }),
     when: now.toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) };
-  save(); closeSheet(); propNote('Signed by ' + name + '. Tap "Save signed copy" to put it in the job folder.');
+  S.signed.acc = pgtAccepted(r.p, S.signed.picks, rates);
+  // signed again after a change: the deposits already taken stay with the job
+  if (was) ['pays', 'folder', 'email'].forEach(k => { if (was[k] !== undefined) S.signed[k] = was[k]; });
+  keepSigned(was && was.when + '|' + S.quoteNumber); closeSheet(); showSignedJobs(); openFinish();
 });
 $('propClose').addEventListener('click', closeSheet);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('prop').hidden) closeSheet(); });
-window.addEventListener('resize', () => { if ($('prop').hidden) proposalChanged(); else paintSheet(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('prop').hidden) closeSheet(); else if (!$('fin').hidden) closeFinish(); });
+window.addEventListener('resize', () => { proposalLoaded(); });
 
-// ---------- the PDF: opened, saved signed, or put on the Gmail draft
+// ---------- the PDF: opened, or put on the Gmail draft
 /** { name, b64, bytes, signed }, or null when something still stops it (then `why` says what). */
 function propPdf(why) {
   const r = propNow(), bad = !r ? 'Fix the red items on the price first.' : r.errors[0];
@@ -3032,18 +3157,131 @@ $('ppView').addEventListener('click', () => {
 });
 $('ppSign').addEventListener('click', () => openSheet('customer'));
 $('mySigBtn').addEventListener('click', () => openSheet('me'));
-$('ppSaveSigned').addEventListener('click', async e => {
-  const f = propPdf(t => propNote(t, true)); if (!f || !f.signed) return;
-  if (!mcp) { propNote('Saving needs the AGM Quote app (the link from your email).', true); return; }
-  const b = e.currentTarget; b.disabled = true; propNote('Saving the signed copy…');
-  try {
-    const r = (await mcp.callTool('Apps Script', 'pgt_pdf', { folderName: pgtFolderName(S), folderId: folderIdFor(), name: f.name, base64Content: f.b64 })).payload;
-    rememberFolder(r.folder); propNote('Signed copy saved in the job folder. ');
-    if (/^https:/.test(r.file.viewUrl)) { const a = document.createElement('a'); a.href = r.file.viewUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open it'; $('propMsg').append(a); }
-  } catch (x) { propNote('Not saved: ' + (x && x.message || x) + '. The signature stays on this tablet, so tap it again with signal.', true); }
-  b.disabled = false;
-});
 $('seeProp').addEventListener('click', () => { setStep('proposal'); save(); $('prevH').scrollIntoView({ block: 'start' }); });
+
+// ---------- after signing: the deposit, its receipt and one email with both (pgt/receipt.js; Apps Script pgt_finish)
+// S.signed carries it: { acc (what was accepted, frozen), pays: [saved payments], pay (typed; tried = sent once with no full answer, saved = recorded but the email failed), email, file, sends, lastTo, folder }.
+const SIGNED_JOBS = 'agm-pgt-signed';
+let finBusy = false;
+/** Jobs signed on this tablet, newest first, so a deposit that comes later can still get its receipt. */
+const signedKey = j => j.signed.when + '|' + j.quoteNumber;
+function signedJobs() { try { return JSON.parse(localStorage.getItem(SIGNED_JOBS) || '[]'); } catch (e) { return []; } }
+function keepSigned(instead) {
+  if (!S.signed) return;
+  save();
+  let list = [JSON.parse(JSON.stringify(S))].concat(signedJobs().filter(x => signedKey(x) !== signedKey(S) && !(instead && signedKey(x) === instead))).slice(0, 25);
+  while (list.length) { try { localStorage.setItem(SIGNED_JOBS, JSON.stringify(list)); return; } catch (e) { list.pop(); } }
+}
+function showSignedJobs() {
+  const list = signedJobs(); $('signedBox').hidden = !list.length;
+  $('signedN').textContent = list.length;
+  $('signedList').innerHTML = list.map((j, i) => { const g = j.signed, paid = ((g.pays || []).reduce((a, x) => a + x.amount, 0));
+    return `<button type="button" class="pick" data-signed="${i}"><span>${esc([j.quoteNumber, j.jobName || j.customer.name].filter(Boolean).join(' '))}<small>${esc(g.when)}${paid ? ', deposit ' + usd(paid) : ', no deposit yet'}</small></span></button>`; }).join('');
+}
+$('signedBox').addEventListener('toggle', showSignedJobs);
+$('signedList').addEventListener('click', e => {
+  const b = e.target.closest('[data-signed]'), key = b && signedJobs()[+b.dataset.signed]; if (!key) return;
+  // an unsigned job on the screen would be replaced
+  if (!S.signed && (S.quoteNumber || S.customer.name) && !sure(b)) { setTimeout(showSignedJobs, 4100); return; }
+  if (S.signed) keepSigned();
+  const j = signedJobs().find(x => signedKey(x) === signedKey(key));
+  if (S.quoteNumber !== j.quoteNumber && photos.length) { showPhotos('Save or remove the waiting photos first: they belong to the job on the screen.'); return; }
+  S = j; lastPdf = null; matPick = null; save(); boot(); setStep('proposal'); openFinish();
+});
+
+const finSay = (t, bad) => { const m = $('finMsg'); m.textContent = t; m.style.color = bad ? 'var(--red)' : ''; };
+const goodEmail = t => /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(t);
+/** The payment as typed, with its numbers. */
+function finPay() { const g = S.signed, d = g.pay; return d ? Object.assign({}, d, pgtPayment(g.acc, g.pays, d.amountText, d.method)) : null; }
+function openFinish() {
+  const g = S.signed; if (!g) return;
+  if (!g.acc) { const r = propNow(); if (!r || !r.signed) { propNote('The proposal changed after it was signed. Have them sign again first.', true); return; } g.acc = pgtAccepted(r.p, g.picks, rates); }
+  g.pays = g.pays || [];
+  if (g.email === undefined) g.email = String(S.customer.email || '').trim();
+  $('fin').hidden = false; document.body.style.overflow = 'hidden'; $('fin').scrollTop = 0;
+  $('finTo').value = g.email; $('finMail').checked = g.mail !== false; finSay(''); $('finLinks').innerHTML = '';
+  $('finAmount').value = g.pay ? g.pay.amountText : ''; $('finCheck').value = g.pay ? g.pay.check || '' : '';
+  renderFinish();
+}
+function closeFinish() { if (finBusy) return; $('fin').hidden = true; document.body.style.overflow = ''; keepSigned(); renderProposal(); showSignedJobs(); }
+function renderFinish() {
+  const g = S.signed, acc = g.acc, pay = finPay(), mail = $('finMail').checked;
+  $('finWho').textContent = 'Signed by ' + g.name + ', ' + g.when;
+  $('finSum').innerHTML = acc.lines.map(x => `<div><span>${esc(x.label)}</span><b>${usd(x.price)}</b></div>`).join('') + (acc.lines.length > 1 ? `<div class="sum"><span>Total</span><b>${usd(acc.total)}</b></div>` : '') +
+    g.pays.map(x => `<div><span>Paid ${esc(x.date)}, ${esc(pgtPaidBy(x))}, receipt ${esc(x.no)}</span><b>${usd(x.amount)}</b></div>`).join('');
+  const left = pgtPayment(acc, g.pays, 0, '').balance;
+  $('finDep').querySelectorAll('[data-dep]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.dep === 'yes') === !!pay)));
+  $('finDep').querySelector('[data-dep=yes]').disabled = left <= 0; $('finPay').hidden = !pay;
+  const tried = !!(pay && pay.tried); ['finAmount', 'finCheck'].forEach(k => { $(k).disabled = tried; });
+  $('finHow').querySelectorAll('button').forEach(b => { b.disabled = tried; }); $('finDep').querySelector('[data-dep=no]').disabled = !!(pay && pay.saved);
+  if (pay) {
+    $('finHow').querySelectorAll('[data-how]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.how === pay.method)));
+    $('finCheckF').hidden = pay.method !== 'check';
+    $('finMath').innerHTML = !pay.ok ? `<p class="note">${esc(pay.error)}</p>` : `<div class="tot">${pay.fee ? `<div><span>Credit card fee</span><b>${usd(pay.fee)}</b></div>` : ''}<div class="sum"><span>They pay now</span><b>${usd(pay.received)}</b></div><div><span>Balance due upon completion</span><b>${usd(pay.balance)}</b></div></div>`;
+    if (pay.ok) paintPages($('finPages'), buildPgtReceiptPdf(acc, pay, { logo: AGM_LOGO }).doc);
+  }
+  $('finPages').hidden = !(pay && pay.ok); $('finRec').hidden = $('finPages').hidden;
+  const what = [g.lastTo === g.email && pay ? '' : 'the signed proposal', pay ? 'the receipt' : ''].filter(Boolean).join(' and ');
+  $('finToF').hidden = !mail; $('finWhat').textContent = mail ? 'One email with ' + what + ', from your AGM account. It goes out as soon as you tap Send.' : '';
+  $('finGo').textContent = finBusy ? 'Working…' : mail ? 'Send to ' + (g.email || 'the customer') : pay ? 'Save signed copy and receipt' : 'Save signed copy';
+  $('finGo').disabled = finBusy;
+}
+$('finDep').addEventListener('click', e => {
+  const b = e.target.closest('[data-dep]'), g = S.signed; if (!b || finBusy) return;
+  if (b.dataset.dep === 'yes' && !g.pay) {
+    const now = new Date(), due = pgtDepositDue(g.acc, g.pays) || pgtPayment(g.acc, g.pays, 0, '').balance;
+    g.pay = { no: (g.acc.quote || 'PGT') + '-' + (g.pays.length + 1), amountText: due.toFixed(2), method: '', check: '', date: now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+      when: now.toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) };
+    $('finAmount').value = g.pay.amountText; $('finCheck').value = '';
+  } else if (b.dataset.dep === 'no') g.pay = null;
+  save(); finSay(''); renderFinish();
+});
+$('finHow').addEventListener('click', e => { const b = e.target.closest('[data-how]'); if (!b || finBusy) return; S.signed.pay.method = b.dataset.how; save(); finSay(''); renderFinish(); });
+$('finAmount').addEventListener('input', e => { S.signed.pay.amountText = e.target.value; save(); renderFinish(); });
+$('finCheck').addEventListener('input', e => { S.signed.pay.check = e.target.value.trim(); save(); renderFinish(); });
+$('finTo').addEventListener('input', e => { S.signed.email = e.target.value.trim(); save(); renderFinish(); });
+$('finMail').addEventListener('change', e => { S.signed.mail = e.target.checked; save(); renderFinish(); });
+$('finClose').addEventListener('click', closeFinish);
+$('ppFinish').addEventListener('click', openFinish);
+
+$('finGo').addEventListener('click', async () => {
+  const job = S, g = S.signed, pay = finPay(), mail = $('finMail').checked;
+  if (finBusy) return;
+  if (pay && !pay.ok) { finSay(pay.error, true); return; }
+  if (mail && !goodEmail(g.email)) { finSay('Type the customer\'s email address.', true); $('finTo').focus(); return; }
+  if (!mcp) { finSay('Sending needs the AGM Quote app (the link from your email).', true); return; }
+  // the signed copy: already in the job folder, or the one on the screen
+  const f = g.file ? null : propPdf();
+  if (!g.file && !(f && f.signed)) { finSay('The proposal changed after it was signed, so the signed copy can\'t be made. Have them sign again.', true); return; }
+  const rec = pay && buildPgtReceiptPdf(g.acc, pay, { logo: AGM_LOGO }).doc.base64(), base = [S.quoteNumber, S.jobName || S.customer.name].filter(Boolean).join(' ').replace(/[\/\\:]/g, '-');
+  const input = { folderName: pgtFolderName(S), folderId: g.folder || folderIdFor(), quote: g.acc.quote, job: g.acc.job, name: g.name,
+    signed: g.file ? { fileId: g.file } : { name: f.name, base64Content: f.b64 },
+    receipt: pay ? { name: base + ' Deposit receipt ' + pay.no + ' ' + pay.when.replace(/[\/:]/g, '.').replace(/,/g, '') + '.pdf', base64Content: rec } : null,
+    deposit: pay ? { row: pgtDepositRow(g.acc, pay), received: usd(pay.received), balance: usd(pay.balance) } : null,
+    // the signed copy goes with the first email only; a later receipt goes alone unless the address is new
+    email: mail ? { to: g.email, signed: !(g.lastTo === g.email && pay), id: [g.acc.quote, g.when, g.email, pay ? pay.no + ' ' + pay.when + ' ' + pay.received : 'signed', g.sends || 0].join('|') } : null };
+  finBusy = true; renderFinish(); finSay(mail ? 'Saving and sending…' : 'Saving…');
+  try {
+    const r = (await mcp.callTool('Apps Script', 'pgt_finish', input)).payload;
+    g.file = r.signed.id; g.folder = r.folder.id;
+    const failed = mail && !r.emailed;
+    if (pay && failed) Object.assign(g.pay, { tried: true, saved: true });
+    else if (pay) { g.pays.push(pay); g.pay = null; }
+    if (mail && !failed) { g.lastTo = g.email; g.sends = (g.sends || 0) + 1; }
+    if (S === job) rememberFolder(r.folder);
+    keepSigned();
+    const a = (o, t) => o && /^https:/.test(o.viewUrl) ? `<a href="${esc(o.viewUrl)}" target="_blank" rel="noopener">${t}</a>` : '';
+    $('finLinks').innerHTML = a(r.signed, 'Signed copy') + a(r.receipt, 'Receipt') + a(r.folder, 'Job folder');
+    finSay((mail ? 'Sent to ' + g.email + '. ' : '') + (pay ? 'Deposit of ' + usd(pay.amount) + ' recorded and the receipt is' : 'The signed copy is') + ' in the job folder.');
+    if (failed) finSay('Saved in the job folder, but the email did not go: ' + (r.emailError || 'Google refused it') + '. Check the address and tap Send again.', true);
+    $('finMail').checked = g.mail = failed;
+  } catch (e) {
+    const lost = e && e.code === 'server_unavailable';
+    if (pay && lost) { g.pay.tried = true; save(); }
+    finSay((lost ? 'No answer from Google (' + e.message + '). ' : 'Not finished: ' + ((e && e.message) || e) + '. ') + 'Everything typed is kept on this tablet. Tap the button again with signal; nothing is recorded or sent twice.', true);
+  }
+  finBusy = false; renderFinish();
+});
 
 /** What depends on the sizes and changes while typing: the frame size line, the worked-out unit sizes, the drawing. */
 function renderFits() {
@@ -3211,7 +3449,7 @@ function addOption() {
   o.off = Object.assign({}, prev.off); o.tbl = JSON.parse(JSON.stringify(prev.tbl || {})); o.mulls = {};
   S.options.push(o); S.active = S.options.length - 1; S.op = 0; matPick = null; setStep('product'); reshaped();
 }
-$('newJob').addEventListener('click', () => { if (!sure($('newJob'))) { if (photos.length) showPhotos(photos.length + ' photo(s) not in Drive yet: a new job removes them from this tablet.'); return; } S = blankJob(); lastPdf = null; matPick = null; clearPhotos(); $('jobBox').open = true; save(); boot(); });
+$('newJob').addEventListener('click', () => { if (!sure($('newJob'))) { if (photos.length) showPhotos(photos.length + ' photo(s) not in Drive yet: a new job removes them from this tablet.'); return; } keepSigned(); S = blankJob(); lastPdf = null; matPick = null; clearPhotos(); $('jobBox').open = true; save(); boot(); });
 
 // ---------- results
 let priced = null;
@@ -3363,7 +3601,7 @@ $('draftBtn').addEventListener('click', async () => {
 
 function boot() {
   bindJobValues(); setStep(S.step || 'product'); reshaped(); note('');
-  propNote(''); $('qMsg').textContent = Q_HINT; $('mMsg').textContent = '';
+  propNote(''); showSignedJobs(); $('qMsg').textContent = Q_HINT; $('mMsg').textContent = '';
 }
 function bindJobValues() {
   const set = (id, v) => { const el = $(id); if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v; };
