@@ -71,6 +71,17 @@ td input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--b
 .tbo label{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-right:16px;color:var(--ink)}
 .tbo input[type=checkbox]{width:22px;height:22px;accent-color:var(--blue)}
 .tbo .parts{display:block;font-size:13px}
+/* multipart opening: its units in rows or columns, and a drawing of how they fit */
+.multi{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
+.grp{margin:10px 0;padding:10px;border-radius:8px;background:var(--panel)}
+.unit{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:8px}
+.draw svg{display:block;margin:12px auto 0;max-width:100%;color:var(--ink)}
+.fc:empty{display:none}
+.fc.short{color:var(--amber);font-weight:600}
+td.un{padding-left:14px}
+td.un input{text-align:left;margin-top:4px}
+@media(max-width:560px){.tscroll{overflow-x:auto}.tscroll table{min-width:560px}}
+tr.head td{font-weight:600;border-bottom:0}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.08)}
 .bar b{font-family:"Inter Tight",Inter,sans-serif;font-size:24px}
 @media(min-width:1000px){.bar{display:none}}
@@ -105,7 +116,7 @@ td input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--b
 
   <div class="card">
     <div class="row"><h2>Openings</h2><button class="btn add" type="button" id="addOpening">+ Opening</button></div>
-    <p class="note">Sizes in inches (88, 81-1/2). Man-days are for one unit; quantity multiplies them.</p>
+    <p class="note">Sizes in inches (88, 81-1/2). Man-days are for one whole opening; quantity multiplies them. Field size is the smallest you measured on site; it only warns, it doesn't change the price.</p>
     <div id="openings"></div>
   </div>
 
@@ -301,12 +312,21 @@ if (typeof module !== 'undefined') {
  *   quoteNumber: '98xxx', date: '2026-12-16',
  *   customerType: 'homeowner' | 'contractor' | 'property manager',
  *   openings: [{ room: 'Living room', config: 'XO', width: '88', height: '82', qty: 1, manDays: 4 }],
+ *     // field size check (optional): fieldWidth, fieldHeight = the smallest opening measured on site.
+ *     // multipart (optional): one opening split into units with mull bars between them. width / height are then the
+ *     // overall size (blank = worked out from the units); config is per unit:
+ *     // multi: { dir: 'rows' | 'cols', mull: '1x2.75x.375', mullColor: 'W', mullWidth: 1 (blank = the bar's own),
+ *     //          groups: [[{ config: 'F', width, height }], [{ config: 'XO', width, height }]] }
+ *     // rows: groups run top to bottom, units left to right; cols: groups left to right, units top to bottom.
+ *     // A blank unit size takes an equal share of what is left. No mull bar: mull: ''.
  *   options: [{                                   // one option = one series, priced on its own
  *     key: '1', series: 'SGD770', label: 'PGT SGD770', approval: 'Miami-Dade NOA ...',
  *     lines: [{ opening: 0, pgtLine: 1, pgtCost: 5148.84, pgtList: 10446,      // pgtCost = ClearQuote Dealer Cost, per unit
  *               table: { lowe: true, boxScreen: false, hdRail: false, glass: 'standard' | 't14' } }],
  *       // no pgtCost: pgtList x (1 - the series' dealer discount); no pgtList either: the list from the price
  *       // tables (pricePgt's third argument, AGM's usual config; table = the options on top of it)
+ *       // multipart opening: { opening: 0, units: [{ series, pgtCost, pgtList, table }], mulls: { '<pgtMullKey>': net each } }
+ *       //   units in the order of groups; a unit with no series takes the option's. No mull price typed: the mull bar table's.
  *     extras: [{ code: '250', description: 'Brake metal', amount: 20 }],       // other materials (taxed, marked up)
  *     sealant: null, screws: null,                // typed-in $ instead of perimeter x rate (yellow check)
  *     overrides: { ... }                          // as job.overrides, for this option only
@@ -321,11 +341,12 @@ if (typeof module !== 'undefined') {
  *   }
  * }
  *
- * pricePgt(job, rates, list) returns the standard engine handoff (docs/engine-handoff.md): one item per option.
+ * pricePgt(job, rates, list, mulls) returns the standard engine handoff (docs/engine-handoff.md): one item per option.
+ * mulls: the mull bar list-price rows (pgt/rates/clearquote_mulls_<date>.csv, tab "ClearQuote mulls"), optional.
  * list: the ClearQuote list-price table rows (pgt/rates/clearquote_list_<date>.csv, tab "ClearQuote list"), optional.
  */
 
-var PGT_ENGINE_VERSION = '0.2.0';
+var PGT_ENGINE_VERSION = '0.3.0';
 
 /** Series wording for drafted proposals (no prices). From the ClearQuote catalog notes, 12/16/26. */
 var PGT_SERIES = {
@@ -339,6 +360,9 @@ var PGT_SERIES = {
   PW7620A: { impact: false, kind: 'picture window' }, AR7620A: { impact: false, kind: 'architectural window' },
   CA640: { impact: false, kind: 'casement window' }, AW640: { impact: false, kind: 'projected window' },
   SGD5570: { impact: true, kind: 'patio door', vinyl: true }, SGD5570NS: { impact: true, kind: 'patio door', vinyl: true },
+  PW5540: { impact: true, kind: 'picture window', vinyl: true }, PW5440: { impact: false, kind: 'picture window', vinyl: true },
+  // confirmGlass: AGM has never quoted one, so the table's glass is a guess
+  HR5510: { impact: true, kind: 'sliding window', vinyl: true, confirmGlass: true }, HR5410: { impact: false, kind: 'sliding window', vinyl: true, confirmGlass: true },
   SGD5470: { impact: false, kind: 'patio door', vinyl: true }, SGD5470NS: { impact: false, kind: 'patio door', vinyl: true }
 };
 
@@ -369,9 +393,153 @@ function pgtDiscount(series, rates) {
   return { rate: null, own: false, key: null };
 }
 
+/** What a series is ('picture window'), also for one that is not in PGT_SERIES (from its letters). Unknown -> 'unit'. */
+function pgtKind(series) {
+  var s = String(series || '').trim().toUpperCase();
+  if (PGT_SERIES[s]) return PGT_SERIES[s].kind;
+  var by = { SGD: 'patio door', FD: 'French door', SH: 'single hung window', HR: 'sliding window', PW: 'picture window',
+    AR: 'architectural window', CA: 'casement window', AW: 'projected window' };
+  var m = s.match(/^(SGD|FD|SH|HR|PW|AR|CA|AW)\d/);
+  return m ? by[m[1]] : 'unit';
+}
+
+/** One spelling for a bar: '1X2.750X0.375' and '1x2.75x.375' -> '1x2.75x0.375'. */
+function pgtMullSize(size) {
+  return String(size || '').trim().toLowerCase().split('x').map(function (p) { return p.trim() !== '' && !isNaN(Number(p)) ? String(Number(p)) : p.trim(); }).join('x');
+}
+
+/** What a bar takes out of the opening: its first size, to the 1/16 (1.062 -> 1-1/16). */
+function pgtMullWidth(size) { var w = Number(pgtMullSize(size).split('x')[0]); return w > 0 ? Math.round(w * 16) / 16 : 1; }
+
+/** The key a mull bar's price is kept under: one bar size and color at one length. */
+function pgtMullKey(size, length, color) { return pgtMullSize(size) + (color ? ' ' + color : '') + ' @ ' + formatInches(length); }
+
+/** Mull bar rows as read from the CSV or the Sheet -> numbers where numbers belong. */
+function pgtMullRows(rows) {
+  return (rows || []).filter(function (r) { return r && r.mull; }).map(function (r) {
+    var o = Object.assign({}, r, { size: pgtMullSize(r.mull), material: String(r.material).trim().toLowerCase(), codes: String(r.colors || '').trim().split(/\s+/) });
+    ['fixed', 'per_in', 'min_len', 'max_len'].forEach(function (k) { o[k] = pgtNum(r[k]); });
+    return o;
+  });
+}
+
+/** Net price of one mull bar (with its clips, and covers on vinyl) from the table, or why not. rows from pgtMullRows. */
+function pgtMullPrice(rows, m, rates) {
+  var bar = (rows || []).filter(function (r) { return r.size === pgtMullSize(m.size); });
+  if (!bar.length) return { ok: false, msg: 'no price table for this bar' };
+  var r = bar.filter(function (x) { return x.codes.indexOf(m.color || 'W') >= 0; })[0];
+  if (!r) return { ok: false, msg: 'no price in this color' };
+  if (r.max_len && m.length > r.max_len + 1e-9) return { ok: false, msg: 'longer than the ' + r.max_len + '" ClearQuote offers' };
+  var k = 'pgt.dealer_discount.mull_' + r.material;
+  if (!rates.has(k)) return { ok: false, msg: 'no dealer discount on file' };
+  var list = money(r.fixed + r.per_in * Math.max(m.length, r.min_len || 0));
+  return { ok: true, list: list, net: money(list * (1 - rates.get(k))), discount: rates.get(k) };
+}
+
+/** Is a series vinyl? By PGT_SERIES, else by its number (5400s and 5500s). */
+function pgtVinyl(series) {
+  var s = String(series || '').trim().toUpperCase();
+  return PGT_SERIES[s] ? !!PGT_SERIES[s].vinyl : /^[A-Z]+5[45]\d\d/.test(s);
+}
+
+/**
+ * Sizes of one opening. One unit: its own size. Multipart: every unit's size (blanks filled with an equal share of
+ * what is left, down to the 1/16), the mull bars between them, and whether it all adds up to the overall size.
+ * Returns { w, h, outW, outH, multi, dir, units: [{ config, w, h, group, x, y }], mulls: [{ key, size, length, qty }], issues, field }.
+ * w x h = the overall size (perimeter, square feet); outW x outH = what the units and mulls really add up to, if bigger.
+ */
+function pgtLayout(o, name) {
+  var W = parseInches(o.width), H = parseInches(o.height), issues = [];
+  var out = { w: W, h: H, outW: W, outH: H, multi: false, units: [], mulls: [], issues: issues, field: null };
+  function issue(level, check, msg) { issues.push({ level: level, check: check, msg: name + ': ' + msg }); }
+  if (o.multi) {
+    var m = o.multi, cols = m.dir === 'cols', size = String(m.mull || '').trim();
+    var bar = size ? (pgtNum(m.mullWidth) === null ? pgtMullWidth(size) : parseInches(m.mullWidth)) : 0;
+    var groups = (m.groups || []).filter(function (g) { return g && g.length; });
+    var cross = cols ? 'height' : 'width', main = cols ? 'width' : 'height';   // along a group, and from group to group
+    var floor16 = function (x) { return Math.floor(x * 16 + 1e-6) / 16; };
+    var sum = function (a) { return a.reduce(function (t, x) { return t + x; }, 0); };
+    out.multi = true; out.dir = cols ? 'cols' : 'rows';
+    var g2 = groups.map(function (g) {
+      var u = g.map(function (x) { return { config: x.config || '', c: parseInches(x[cross]), m: parseInches(x[main]) }; });
+      return { u: u, m: Math.max.apply(null, u.map(function (x) { return x.m; })), bars: (u.length - 1) * bar };
+    });
+    var count = sum(g2.map(function (g) { return g.u.length; }));
+    if (count < 2) issue('red', 'multi-units', 'a multipart opening needs at least two units');
+    // overall size, entered or worked out from the units
+    var C = cols ? H : W, M = cols ? W : H;
+    var full = g2.filter(function (g) { return g.u.every(function (x) { return x.c > 0; }); });
+    if (!(C > 0) && full.length) C = Math.max.apply(null, full.map(function (g) { return sum(g.u.map(function (x) { return x.c; })) + g.bars; }));
+    var groupBars = Math.max(0, g2.length - 1) * bar;
+    if (!(M > 0) && g2.length && g2.every(function (g) { return g.m > 0; })) M = sum(g2.map(function (g) { return g.m; })) + groupBars;
+    // blanks take an equal share of what is left
+    g2.forEach(function (g) {
+      var blank = g.u.filter(function (x) { return !(x.c > 0); });
+      if (blank.length && C > 0) { var share = floor16((C - g.bars - sum(g.u.map(function (x) { return x.c; }))) / blank.length); blank.forEach(function (x) { x.c = share; }); }
+    });
+    var open = g2.filter(function (g) { return !(g.m > 0); });
+    if (open.length && M > 0) { var left = floor16((M - groupBars - sum(g2.map(function (g) { return g.m; }))) / open.length); open.forEach(function (g) { g.m = left; }); }
+    var n = 0, at = 0;
+    g2.forEach(function (g, gi) {
+      var along = 0;
+      g.u.forEach(function (x) {
+        if (!(x.m > 0)) x.m = g.m;
+        n++;
+        if (!(x.c > 0 && x.m > 0)) issue('red', 'multi-size', 'no room or no size for unit ' + n + ': check the overall size and the unit sizes');
+        out.units.push({ config: x.config, w: cols ? x.m : x.c, h: cols ? x.c : x.m, group: gi, x: cols ? at : along, y: cols ? along : at });
+        along += x.c + bar;
+      });
+      at += g.m + bar;
+    });
+    var sized = out.units.length > 0 && out.units.every(function (u) { return u.w > 0 && u.h > 0; });
+    if (sized) {
+      var dim = function (d) { return d === 'width' ? 'wide' : 'tall'; };
+      var fit = function (what, used, total, pieces, d) {
+        if (used > total + 1e-6) issue('yellow', 'multi-over', what + formatInches(used) + '" ' + dim(d) + ', ' + formatInches(used - total) + '" more than the ' + formatInches(total) + '" overall');
+        else if (total - used > pieces / 16 + 1e-6) issue('yellow', 'multi-under', what + formatInches(used) + '" ' + dim(d) + ', ' + formatInches(total - used) + '" less than the ' + formatInches(total) + '" overall');
+      };
+      var word = cols ? 'column ' : 'row ', most = 0;
+      g2.forEach(function (g, gi) {
+        var used = sum(g.u.map(function (x) { return x.c; })) + g.bars;
+        most = Math.max(most, used);
+        if (g.u.length > 1 || g2.length > 1) fit(word + (gi + 1) + ' adds up to ', used, C, g.u.length, cross);
+        g.u.forEach(function (x) {
+          if (g.m - x.m > 1e-6) issue('yellow', 'multi-uneven', word + (gi + 1) + ' has units ' + formatInches(x.m) + '" and ' + formatInches(g.m) + '" ' + dim(main));
+        });
+      });
+      var stack = sum(g2.map(function (g) { return g.m; })) + groupBars;
+      fit(cols ? 'the columns add up to ' : 'the stack adds up to ', stack, M, g2.length, main);
+      var bars = {};
+      var add = function (length, qty) {
+        if (!size || !qty) return;
+        var color = m.mullColor || '', k = pgtMullKey(size, length, color);
+        if (!bars[k]) { bars[k] = { key: k, size: pgtMullSize(size), color: color, length: length, qty: 0 }; out.mulls.push(bars[k]); }
+        bars[k].qty += qty;
+      };
+      g2.forEach(function (g) { add(g.m, g.u.length - 1); });
+      add(C, g2.length - 1);
+      out.outW = cols ? Math.max(M, stack) : Math.max(C, most);
+      out.outH = cols ? Math.max(C, most) : Math.max(M, stack);
+    }
+    out.w = cols ? M : C; out.h = cols ? C : M;
+    if (!sized) { out.outW = out.w; out.outH = out.h; }
+  }
+  // the quoted size against the opening measured on site
+  var fw = parseInches(o.fieldWidth), fh = parseInches(o.fieldHeight);
+  if (fw > 0 || fh > 0) {
+    out.field = { w: fw || null, h: fh || null, gapW: fw > 0 && out.outW > 0 ? fw - out.outW : null, gapH: fh > 0 && out.outH > 0 ? fh - out.outH : null };
+    [['gapW', 'wide', 'wider', out.outW, fw], ['gapH', 'tall', 'taller', out.outH, fh]].forEach(function (d) {
+      var gap = out.field[d[0]];
+      if (gap !== null && gap < -1e-6) issue('yellow', 'field-size', 'quoted ' + formatInches(d[3]) + '" ' + d[1] + ', ' + formatInches(-gap) + '" ' + d[2] + ' than the ' +
+        formatInches(d[4]) + '" measured in the field. Fix the size before ordering.');
+    });
+  }
+  return out;
+}
+
 /** Table rows as read from the CSV or the Sheet (text) -> numbers where numbers belong. */
 function pgtListRows(rows) {
-  var num = ['width_min', 'width_max', 'height_min', 'height_max', 'base', 'glass', 'lowe', 'ss_package', 'box_screen', 'glass_t14', 'hd_rail_per_in', 'min_base'];
+  var num = ['width_min', 'width_max', 'height_min', 'height_max', 'base', 'glass', 'lowe', 'ss_package', 'box_screen', 'glass_t14', 'hd_rail_per_in', 'min_base', 'ui_min', 'ui_max'];
   return (rows || []).filter(function (r) { return r && r.product; }).map(function (r) {
     var o = {};
     Object.keys(r).forEach(function (k) { o[k] = r[k]; });
@@ -391,6 +559,7 @@ function pgtListRows(rows) {
  * List price for one unit from the ClearQuote price tables (AGM's usual config), or why not.
  * spec = { series, config: 'XO' | 'OX' | 'OXO' ..., width, height (inches), opts: { lowe, boxScreen, hdRail, glass } }
  * Bands run from just over the band below up to the band's max (54 1/16 is in the 54-1/8 to 66 band).
+ * A row with ui_max is priced by united inches (width + height): PW5540 / PW5440 step every 12".
  * Returns { ok, list, parts: [{ part, amount }], notes: [], row } or { ok: false, msg }.
  */
 function pgtListPrice(table, spec) {
@@ -411,7 +580,8 @@ function pgtListPrice(table, spec) {
   else if (configs.indexOf(cfg) < 0) return { ok: false, msg: series + ' ' + cfg + ' is not in the price tables (' + configs.join(', ') + ')' };
   var size = formatInches(w) + ' x ' + formatInches(h);
   var r = rows.filter(function (x) {
-    return x.config === cfg && w > x.width_min - 0.125 + 1e-9 && w <= x.width_max + 1e-9 && h > x.height_min - 0.125 + 1e-9 && h <= x.height_max + 1e-9;
+    return x.config === cfg && w > x.width_min - 0.125 + 1e-9 && w <= x.width_max + 1e-9 && h > x.height_min - 0.125 + 1e-9 && h <= x.height_max + 1e-9 &&
+      (!x.ui_max || (w + h > x.ui_min - 0.125 + 1e-9 && w + h <= x.ui_max + 1e-9));
   })[0];
   if (!r) return { ok: false, msg: series + (cfg ? ' ' + cfg : '') + ' ' + size + ' is outside the price tables' };
   if (r.base === null) return { ok: false, msg: series + (cfg ? ' ' + cfg : '') + ' ' + size + ' is not offered in AGM\'s usual config' + (r.note ? ' (' + r.note + ')' : '') };
@@ -440,12 +610,13 @@ function pgtListPrice(table, spec) {
     if (r.hd_rail_required && !o.hdRail) notes.push('heavy-duty meeting rail required at this height: added');
   }
   if (r.note && !/sub-band/.test(r.note)) notes.push(r.note);
+  if (S.confirmGlass) notes.push('no past ' + series + ' quote to go by, glass assumed (' + r.glass_desc + '): confirm the glass in ClearQuote');
   var list = money(parts.reduce(function (a, p) { return a + p.amount; }, 0));
   return { ok: true, list: list, parts: parts, notes: notes, row: r, config: cfg };
 }
 
 /** Price one option (one series). Returns one handoff item. */
-function pricePgtOption(job, opt, rates, list) {
+function pricePgtOption(job, opt, rates, list, mulls) {
   var checks = [];
   function red(check, msg) { checks.push({ level: 'red', check: check, msg: msg }); }
   function yellow(check, msg) { checks.push({ level: 'yellow', check: check, msg: msg }); }
@@ -456,58 +627,96 @@ function pricePgtOption(job, opt, rates, list) {
   var series = String(opt.series || '').trim();
   var label = opt.label || ('PGT ' + series);
 
-  // ---------- PGT lines
-  var disc = pgtDiscount(series, rates);
-  var discount = disc.rate;
+  // ---------- PGT lines: ops = the openings (sizes, man-days), items = what PGT charges for (units and mull bars)
   var table = list && list.length ? (list[0] && typeof list[0].width_min === 'number' ? list : pgtListRows(list)) : null;
-  var items = [];
+  var items = [], ops = [], tableNotes = {};   // tableNotes: each note once, with everything it is about
+  /** Net cost of one unit: typed net, else typed list or price-table list less the series' discount. */
+  function unitCost(ln, unitSeries, config, w, h, name) {
+    var disc = pgtDiscount(unitSeries, rates);
+    var unit = pgtNum(ln.pgtCost), source = 'net', listUsed = null, look = null;
+    if (unit === null) {
+      if (pgtNum(ln.pgtList) !== null) { listUsed = pgtNum(ln.pgtList); source = 'list'; }
+      else if (table) {
+        look = pgtListPrice(table, { series: unitSeries, config: config, width: w, height: h, opts: ln.table });
+        if (look.ok) {
+          listUsed = look.list; source = 'table';
+          look.notes.forEach(function (n) { (tableNotes[n] = tableNotes[n] || []).push(name); });
+        } else red('pgt-table', name + ': ' + look.msg + '. Enter the ClearQuote net or list price.');
+      }
+      if (listUsed !== null && disc.rate !== null) unit = money(listUsed * (1 - disc.rate));
+      else {
+        if (!look) red('pgt-cost', name + ': no PGT cost (ClearQuote Dealer Cost) entered');
+        unit = 0;
+      }
+    }
+    return { ln: ln, series: unitSeries, disc: disc, config: config || '', w: w, h: h, name: name, unitCost: unit, source: source,
+      list: listUsed, parts: look && look.ok ? look.parts : null };
+  }
   (opt.lines || []).forEach(function (ln, i) {
     var o = openings[ln.opening];
     if (!o) { red('opening', 'Line ' + (i + 1) + ' points to opening ' + ln.opening + ', which is not on the job'); return; }
     var room = o.room || 'Opening ' + (ln.opening + 1);
     var qty = Number(o.qty) || 1;
-    var w = parseInches(o.width), h = parseInches(o.height);
-    var unit = pgtNum(ln.pgtCost);
-    var source = 'net', listUsed = null, look = null;
-    if (unit === null) {
-      if (pgtNum(ln.pgtList) !== null) { listUsed = pgtNum(ln.pgtList); source = 'list'; }
-      else if (table) {
-        look = pgtListPrice(table, { series: series, config: o.config, width: w, height: h, opts: ln.table });
-        if (look.ok) {
-          listUsed = look.list; source = 'table';
-          look.notes.forEach(function (n) { yellow('pgt-table-note', room + ': ' + n); });
-        } else red('pgt-table', room + ': ' + look.msg + '. Enter the ClearQuote net or list price.');
-      }
-      if (listUsed !== null && discount !== null) unit = money(listUsed * (1 - discount));
-      else {
-        if (!look) red('pgt-cost', room + ': no PGT cost (ClearQuote Dealer Cost) entered');
-        unit = 0;
-      }
+    var lay = pgtLayout(o, room);
+    lay.issues.forEach(function (c) { checks.push({ level: c.level, check: c.check, msg: c.msg }); });
+    var op = { ln: ln, o: o, qty: qty, lay: lay, w: lay.w, h: lay.h, items: [],
+      perimFt: 2 * (lay.w + lay.h) / 12 * qty, sqft: lay.w * lay.h / 144 * qty, manDays: (pgtNum(o.manDays) || 0) * qty };
+    ops.push(op);
+    function push(it, more) { items.push(Object.assign(it, { o: o, qty: qty, opening: ln.opening }, more)); op.items.push(it); }
+    if (!lay.multi) { push(unitCost(ln, series, o.config, lay.w, lay.h, room)); return; }
+    lay.units.forEach(function (u, k) {
+      var ul = (ln.units || [])[k] || {}, us = String(ul.series || series).trim();
+      var name = room + ' unit ' + (k + 1) + ' (' + (us || 'no series') + ')';
+      if (/^(F|O)$/i.test(String(u.config).trim()) && /door/.test(pgtKind(us))) red('unit-series', name + ': a fixed unit needs a window series');
+      push(unitCost(ul, us, u.config, u.w, u.h, name), { unit: k });
+    });
+    lay.mulls.forEach(function (m) {
+      var c = pgtNum((ln.mulls || {})[m.key]), look = c === null ? pgtMullPrice(mulls, m, rates) : null;
+      if (look && !look.ok) red('mull-cost', room + ': no price for the ' + formatInches(m.length) + '" mull bar (' + m.size + '): ' + look.msg + '. Enter the ClearQuote net.');
+      push({ ln: ln, series: '', w: 0, h: 0, name: room + ' ' + formatInches(m.length) + '" mull bar', unitCost: c !== null ? c : look.ok ? look.net : 0,
+        source: look && look.ok ? 'table' : 'net', list: look && look.ok ? look.list : null, parts: null }, { mull: m, qty: m.qty * qty });
+    });
+    var bar = lay.mulls.length ? (mulls || []).filter(function (r) { return r.size === lay.mulls[0].size; })[0] : null;
+    if (bar && op.items.some(function (it) { return !it.mull && it.series && pgtVinyl(it.series) !== (bar.material === 'vinyl'); })) {
+      yellow('mull-material', room + ': ' + bar.material + ' mull bar with ' + (bar.material === 'vinyl' ? 'aluminum' : 'vinyl') + ' units. To price both materials, enter the opening once for each and tick the right one in each option.');
     }
-    items.push({ ln: ln, o: o, qty: qty, w: w, h: h, unitCost: unit, source: source, fromList: source === 'list' || source === 'table',
-      list: listUsed, parts: look && look.ok ? look.parts : null,
-      perimFt: 2 * (w + h) / 12 * qty, sqft: w * h / 144 * qty, manDays: (pgtNum(o.manDays) || 0) * qty });
+    var rated = Array.from(new Set(op.items.filter(function (it) { return !it.mull && PGT_SERIES[it.series.toUpperCase()]; }).map(function (it) { return PGT_SERIES[it.series.toUpperCase()].impact; })));
+    if (rated.length > 1) yellow('mixed-impact', room + ': impact and non-impact units in the same opening');
   });
+  Object.keys(tableNotes).forEach(function (n) { yellow('pgt-table-note', tableNotes[n].join(', ') + ': ' + n); });
   if (!(opt.lines || []).length) red('no-lines', label + ': no PGT lines entered');
+  var usedSeries = Array.from(new Set(items.filter(function (it) { return !it.mull; }).map(function (it) { return it.series; })));
+  var seriesText = usedSeries.length ? usedSeries.join(' + ') : series;
+  if (!opt.label) label = 'PGT ' + seriesText;
   var pct = function (x) { return Math.round(x * 10000) / 100 + '%'; };
-  var named = function (arr) { return arr.map(function (it) { return it.o.room || 'an opening'; }).join(', '); };
-  var typed = items.filter(function (it) { return it.source === 'list'; });
-  var tabled = items.filter(function (it) { return it.source === 'table'; });
-  if (typed.length) {
-    yellow('pgt-list', 'PGT cost worked out from the list price less the ' + pct(discount) + ' dealer discount for ' + named(typed) +
-      '. Use the ClearQuote Dealer Cost report before sending: it can differ by a few cents.');
+  var named = function (arr) { return arr.map(function (it) { return it.name; }).join(', '); };
+  usedSeries.forEach(function (us) {
+    var mine = items.filter(function (it) { return !it.mull && it.series === us; }), disc = mine[0].disc;
+    var typed = mine.filter(function (it) { return it.source === 'list'; });
+    var tabled = mine.filter(function (it) { return it.source === 'table'; });
+    if (typed.length) {
+      yellow('pgt-list', 'PGT cost worked out from the list price less the ' + pct(disc.rate) + ' dealer discount for ' + named(typed) +
+        '. Use the ClearQuote Dealer Cost report before sending: it can differ by a few cents.');
+    }
+    if (tabled.length) {
+      var asOf = rates.has('pgt.list_table_date') ? R('pgt.list_table_date') : '';
+      yellow('pgt-table', 'PGT cost from the ClearQuote price tables' + (asOf ? ' of ' + asOf : '') + ' (AGM\'s usual config, list less the ' + pct(disc.rate) +
+        ' dealer discount) for ' + named(tabled) + '. Confirm in ClearQuote before ordering.');
+    }
+    if ((typed.length || tabled.length) && !disc.own) yellow('pgt-discount', 'No dealer discount on file for ' + us + ': used the general ' + pct(disc.rate));
+  });
+
+  var bars = items.filter(function (it) { return it.mull; });
+  if (bars.length) {
+    var fromTable = bars.filter(function (it) { return it.source === 'table'; });
+    yellow('mull-bar', (fromTable.length ? 'Mull bar prices from the ClearQuote table for ' + named(fromTable) + '. ' : '') + 'Confirm the mull bar with PGT for the wind load before ordering.');
   }
-  if (tabled.length) {
-    var asOf = rates.has('pgt.list_table_date') ? R('pgt.list_table_date') : '';
-    yellow('pgt-table', 'PGT cost from the ClearQuote price tables' + (asOf ? ' of ' + asOf : '') + ' (AGM\'s usual config, list less the ' + pct(discount) +
-      ' dealer discount) for ' + named(tabled) + '. Confirm in ClearQuote before ordering.');
-  }
-  if ((typed.length || tabled.length) && !disc.own) yellow('pgt-discount', 'No dealer discount on file for ' + series + ': used the general ' + pct(discount));
 
   // ---------- sizes, sealant and screws
-  var perimFt = items.reduce(function (a, it) { return a + it.perimFt; }, 0);
-  var sqft = items.reduce(function (a, it) { return a + it.sqft; }, 0);
-  var unsized = items.filter(function (it) { return !(it.w > 0 && it.h > 0); });
+  // a multipart opening counts once, around the whole opening
+  var perimFt = ops.reduce(function (a, it) { return a + it.perimFt; }, 0);
+  var sqft = ops.reduce(function (a, it) { return a + it.sqft; }, 0);
+  var unsized = ops.filter(function (it) { return !(it.w > 0 && it.h > 0); });
   var sealTyped = pgtNum(opt.sealant), screwTyped = pgtNum(opt.screws);
   if (unsized.length && (sealTyped === null || screwTyped === null)) {
     red('size', 'No width and height for ' + unsized.map(function (it) { return it.o.room || 'an opening'; }).join(', ') +
@@ -527,8 +736,8 @@ function pricePgtOption(job, opt, rates, list) {
   var taxRate = pgtNum(ov.taxRate) !== null ? Number(ov.taxRate) : R('tax.sales');
   if (pgtNum(ov.taxRate) !== null && Number(ov.taxRate) !== R('tax.sales')) yellow('tax-override', 'Tax at ' + (taxRate * 100) + '%, not the ' + (R('tax.sales') * 100) + '% rate');
   var tax = materials * taxRate;
-  var manDays = items.reduce(function (a, it) { return a + it.manDays; }, 0);
-  if (!manDays && items.length) red('man-days', 'No man-days entered');
+  var manDays = ops.reduce(function (a, it) { return a + it.manDays; }, 0);
+  if (!manDays && ops.length) red('man-days', 'No man-days entered');
   var dayRate = pgtNum(ov.manDayRate) !== null ? Number(ov.manDayRate) : R('pgt.labor.man_day');
   if (dayRate !== R('pgt.labor.man_day')) yellow('man-day-override', 'Man-day at $' + dayRate + ', not $' + R('pgt.labor.man_day'));
   var labor = manDays * dayRate;
@@ -564,9 +773,11 @@ function pricePgtOption(job, opt, rates, list) {
       price: money(amount / qty), amount: money(amount), tax: 'included', cost: money(costAmt) });
   }
   items.forEach(function (it) {
-    var desc = 'PGT ' + series + ' ' + (it.o.config || '') + ' ' + formatInches(it.w) + ' x ' + formatInches(it.h) +
+    var part = it.unit === undefined && !it.mull ? '' : ' (part of the multipart opening)';
+    if (it.mull) { line('mull', 'Mull bar ' + it.mull.size + (it.mull.color ? ' ' + it.mull.color : '') + ' x ' + formatInches(it.mull.length) + part, it.o.room, it.qty, 'ea', it.unitCost * it.qty, mk.doors); return; }
+    var desc = 'PGT ' + it.series + ' ' + it.config + ' ' + formatInches(it.w) + ' x ' + formatInches(it.h) + part +
       (job.pgtQuote || it.ln.pgtLine ? ' (ClearQuote ' + (job.pgtQuote || '') + (it.ln.pgtLine ? ' line ' + it.ln.pgtLine : '') + ')' : '');
-    line(series || 'PGT', desc.replace(/\s+/g, ' ').replace(' ( ', ' ('), it.o.room, it.qty, 'ea', it.unitCost * it.qty, mk.doors);
+    line(it.series || 'PGT', desc.replace(/\s+/g, ' ').replace(' ( ', ' ('), it.o.room, it.qty, 'ea', it.unitCost * it.qty, mk.doors);
   });
   if (sealant) line('sealant', sealTyped !== null ? 'Sealant (typed in)' : 'Sealant $' + sealRate + '/ft x ' + perimFt.toFixed(1) + ' ft', '', 1, 'lot', sealant, mk.materials);
   if (screws) line('screws', screwTyped !== null ? 'Screws (typed in)' : 'Screws $' + screwRate + '/ft x ' + perimFt.toFixed(1) + ' ft', '', 1, 'lot', screws, mk.materials);
@@ -574,18 +785,20 @@ function pricePgtOption(job, opt, rates, list) {
   if (freight) lines.push({ code: 'freight', description: 'Freight', location: '', qty: 1, unit: 'lot', price: money(freight * mk.freight), amount: money(freight * mk.freight), tax: 'none', cost: money(freight) });
 
   // ---------- proposal wording
-  var proposal = pgtProposal(job, opt, items, rates, red, yellow);
+  var proposal = pgtProposal(job, opt, ops, rates, red, yellow, seriesText);
   proposal.priceLine = { label: proposal.priceLabel, price: sellRounded };
   delete proposal.priceLabel;
 
   return {
     engine: 'pgt', version: PGT_ENGINE_VERSION,
-    key: String(opt.key || ''), label: label, series: series, approval: opt.approval || '',
+    key: String(opt.key || ''), label: label, series: seriesText, approval: opt.approval || '',
     lines: lines,
     pgtLines: items.map(function (it) {
-      return { opening: it.ln.opening, room: it.o.room || '', source: it.source, list: it.list, net: it.unitCost, qty: it.qty, parts: it.parts };
+      return { opening: it.opening, unit: it.unit === undefined ? null : it.unit, mull: it.mull ? it.mull.key : null, room: it.o.room || '', series: it.series,
+        config: it.config || '', w: it.w, h: it.h, source: it.source, list: it.list, net: it.unitCost, qty: it.qty, parts: it.parts };
     }),
-    discount: discount,
+    openings: ops.map(function (op) { return { opening: op.ln.opening, qty: op.qty, w: op.w, h: op.h, multi: op.lay.multi }; }),
+    discount: pgtDiscount(series, rates).rate,
     labor: { manDays: manDays, rate: dayRate, cost: money(labor), sell: money(labor * mk.labor), lines: [] },
     adds: [],
     checks: checks,
@@ -602,25 +815,31 @@ function pricePgtOption(job, opt, rates, list) {
 }
 
 /** Proposal wording for one option: the job's text with sizes filled in, or a plain draft. */
-function pgtProposal(job, opt, items, rates, red, yellow) {
+function pgtProposal(job, opt, ops, rates, red, yellow, seriesText) {
   var P = job.proposal || {};
   var step = rates.has('pgt.rule.proposal_size_round') ? Number(rates.get('pgt.rule.proposal_size_round')) : 2;
   var exact = !!P.exact_sizes;
   var sizes = {};
   (job.openings || []).forEach(function (o, i) {
-    var w = parseInches(o.width), h = parseInches(o.height);
+    var lay = pgtLayout(o, ''), w = lay.w, h = lay.h;
     sizes['size' + (i + 1)] = exact ? formatInches(w) + '” x ' + formatInches(h) + '”'
       : pgtProposalInches(w, step) + '” x ' + pgtProposalInches(h, step) + '”';
   });
   sizes.size = sizes.size1 || '';
   var series = String(opt.series || '').trim();
   var S = PGT_SERIES[series.toUpperCase()] || null;
-  var used = items.map(function (it) { return it.o; });
+  var used = ops.map(function (op) { return op.o; });
   var n = used.reduce(function (a, o) { return a + (Number(o.qty) || 1); }, 0);
   var kind = S ? S.kind : 'patio door';
   var rooms = used.map(function (o) { return String(o.room || '').toLowerCase(); }).filter(Boolean);
 
+  // multipart openings: name every kind of unit; otherwise one series, as before
+  var parts = ops.some(function (op) { return op.lay.multi; }) ? pgtPartsWording(job, ops) : null;
   var scope = P.scope;
+  if (!scope && parts) {
+    scope = 'Remove & dispose of existing, furnish and install ' + parts.count + (rooms.length ? ' in ' + Array.from(new Set(rooms)).join(' & ') : '') + '. ' + parts.each + '.';
+    yellow('proposal-draft', 'Scope drafted by the engine: read it before sending');
+  }
   if (!scope) {
     var each = used.map(function (o) {
       var i = (job.openings || []).indexOf(o);
@@ -634,7 +853,7 @@ function pgtProposal(job, opt, items, rates, red, yellow) {
   var text = {
     scope: pgtFillSizes(scope, sizes),
     scope_2: pgtFillSizes(P.scope_2 || '', sizes),
-    materials: pgtFillSizes(P.materials || ('PGT ' + series + ' series ' + (S && S.vinyl ? 'vinyl' : 'aluminum') + ' ' + kind + (n > 1 ? 's' : '') + '.'), sizes),
+    materials: pgtFillSizes(P.materials || (parts && parts.materials) || ('PGT ' + series + ' series ' + (S && S.vinyl ? 'vinyl' : 'aluminum') + ' ' + kind + (n > 1 ? 's' : '') + '.'), sizes),
     glass: pgtFillSizes(P.glass || '', sizes),
     hardware: pgtFillSizes(P.hardware || '', sizes)
   };
@@ -643,8 +862,10 @@ function pgtProposal(job, opt, items, rates, red, yellow) {
   if (!exact) {
     var all = [text.scope, text.scope_2, text.materials, text.glass, text.hardware].join(' ');
     (job.openings || []).forEach(function (o) {
-      [o.width, o.height].forEach(function (v) {
-        var t = formatInches(parseInches(v));
+      var lay = pgtLayout(o, ''), all16 = [lay.w, lay.h];
+      lay.units.forEach(function (u) { all16.push(u.w, u.h); });
+      Array.from(new Set(all16)).forEach(function (v) {
+        var t = formatInches(v);
         if (t.indexOf('/') >= 0 && all.indexOf(t) >= 0) red('exact-size', 'Exact size ' + t + ' is in the proposal text: use {size} instead');
       });
     });
@@ -653,23 +874,59 @@ function pgtProposal(job, opt, items, rates, red, yellow) {
   var lead = '';
   if (pgtNum(lt.pgtDays) !== null) {
     var days = Number(lt.pgtDays) + Number(rates.get('pgt.lead_time.buffer_days'));
-    lead = (P.lead_series || series) + ' series lead time' + (lt.asOf ? ' as of ' + lt.asOf : '') + ': ' + days + ' working days';
+    lead = (P.lead_series || seriesText) + ' series lead time' + (lt.asOf ? ' as of ' + lt.asOf : '') + ': ' + days + ' working days';
   } else yellow('lead-time', 'No PGT lead time entered');
   var multi = (job.options || []).length > 1;
   var room = (used[0] && used[0].room ? used[0].room : 'PATIO').toUpperCase();
-  var head = P.price_label ? String(P.price_label).trim().replace(/:$/, '').toUpperCase() : room + ' DOOR';
+  var head = P.price_label ? String(P.price_label).trim().replace(/:$/, '').toUpperCase() : room + (ops[0] && ops[0].lay.multi ? ' OPENING' : ' DOOR');
   if (!P.price_label && Array.from(new Set(rooms)).length > 1) {
     yellow('price-label', 'The price line names only ' + room.toLowerCase() + ' (' + head + '): type the price line name if it should cover every room');
   }
-  var priceLabel = multi ? head + ', OPTION ' + (opt.key || '') + ' - ' + (opt.label || 'PGT ' + series) + ':' : head + ':';
+  var priceLabel = multi ? head + ', OPTION ' + (opt.key || '') + ' - ' + (opt.label || 'PGT ' + seriesText) + ':' : head + ':';
   return Object.assign(text, { lead: lead, leadDays: lead ? Number(lt.pgtDays) + Number(rates.get('pgt.lead_time.buffer_days')) : null,
     sizes: sizes, priceLabel: priceLabel });
 }
 
+/** Drafted wording for an option with multipart openings: { count, each, materials }. */
+function pgtPartsWording(job, ops) {
+  function many(n, what) { return '(' + n + ') ' + what + (n > 1 ? 's' : ''); }
+  function tally(list) {   // [{ text, n }] merged in order
+    var seen = {}, out = [];
+    list.forEach(function (x) { if (!seen[x.text]) { seen[x.text] = { text: x.text, n: 0 }; out.push(seen[x.text]); } seen[x.text].n += x.n; });
+    return out;
+  }
+  var all = [];
+  ops.forEach(function (op) { op.items.forEach(function (it) { if (!it.mull) all.push(it); }); });
+  var S = function (it) { return PGT_SERIES[it.series.toUpperCase()] || null; };
+  var kindOf = function (it) { return (S(it) ? (S(it).impact ? 'hurricane impact rated ' : 'non-impact rated ') : '') + pgtKind(it.series); };
+  var count = tally(all.map(function (it) { return { text: kindOf(it), n: it.qty }; })).map(function (x) { return many(x.n, x.text); }).join(' & ');
+  var each = ops.map(function (op) {
+    var name = op.o.room || 'Opening', size = 'approx. {size' + ((job.openings || []).indexOf(op.o) + 1) + '}';
+    if (!op.lay.multi) return name + ': ' + size + (op.o.config ? ', ' + op.o.config : '');
+    var units = op.items.filter(function (it) { return !it.mull; }).map(function (it) {
+      return { group: op.lay.units[it.unit].group, text: pgtKind(it.series) + (/X/i.test(it.config) ? ' ' + it.config.toUpperCase() : ''), n: 1 };
+    });
+    var groups = [];
+    units.forEach(function (u) { (groups[u.group] = groups[u.group] || []).push(u); });
+    var cols = op.lay.dir === 'cols' && groups.some(function (g) { return g.length > 1; });
+    if (op.lay.dir === 'cols' && !cols) groups = [units];   // one unit in each column reads as one row
+    var text = groups.map(function (g) {
+      return cols ? g.map(function (u) { return many(1, u.text); }).join(' over ') : tally(g).map(function (x) { return many(x.n, x.text); }).join(' & ');
+    }).join(cols ? ', beside ' : ' over ');
+    return name + ': ' + size + ' overall, ' + text;
+  }).join('; ');
+  var materials = tally(all.map(function (it) {
+    var s = S(it);
+    return { text: 'PGT ' + it.series + ' series ' + (s ? (s.vinyl ? 'vinyl ' : 'aluminum ') : '') + pgtKind(it.series), n: it.qty };
+  })).map(function (x) { return x.text + (x.n > 1 ? 's' : ''); }).join('; ') + '.';
+  return { count: count, each: each, materials: materials };
+}
+
 /** Price a PGT job: every option on its own (one workbook per option, as before). */
-function pricePgt(job, rates, list) {
+function pricePgt(job, rates, list, mulls) {
+  var bars = mulls && mulls.length ? pgtMullRows(mulls) : null;
   var table = list && list.length ? pgtListRows(list) : null;
-  var items = (job.options || []).map(function (opt) { return pricePgtOption(job, opt, rates, table); });
+  var items = (job.options || []).map(function (opt) { return pricePgtOption(job, opt, rates, table, bars); });
   var checks = [];
   items.forEach(function (it) {
     it.checks.forEach(function (c) { checks.push({ level: c.level, check: c.check, msg: (items.length > 1 ? it.label + ': ' : '') + c.msg }); });
@@ -685,7 +942,8 @@ function pricePgt(job, rates, list) {
 
 if (typeof module !== 'undefined') {
   module.exports = { PGT_ENGINE_VERSION: PGT_ENGINE_VERSION, PGT_SERIES: PGT_SERIES, pgtCustomerKey: pgtCustomerKey,
-    pricePgt: pricePgt, pricePgtOption: pricePgtOption, pgtDiscount: pgtDiscount, pgtListRows: pgtListRows, pgtListPrice: pgtListPrice };
+    pricePgt: pricePgt, pricePgtOption: pricePgtOption, pgtDiscount: pgtDiscount, pgtListRows: pgtListRows, pgtListPrice: pgtListPrice,
+    pgtLayout: pgtLayout, pgtMullKey: pgtMullKey, pgtMullSize: pgtMullSize, pgtMullWidth: pgtMullWidth, pgtMullRows: pgtMullRows, pgtMullPrice: pgtMullPrice, pgtKind: pgtKind };
 }
 
 /**
@@ -771,16 +1029,8 @@ function pgtSheetInputs(job, opt, item, rates) {
   put('B2:B5', [["'" + (job.quoteNumber || '')], [c.name || ''], [job.jobName || ''], [job.address || '']]);
   put('E2:E5', [[job.date || ''], [String(job.customerType || '')], ["'" + (job.pgtQuote || '')], [item.label]]);
   put('B9:B14', [[item.labor.rate], [rates.get('pgt.sealant_per_ft')], [rates.get('pgt.screws_per_ft')], [t.taxRate], [t.markup], [t.freight]]);
-  var openings = job.openings || [];
-  var grid = lines.map(function (ln) {
-    var o = openings[ln.opening] || {};
-    var qty = Number(o.qty) || 1;
-    return [o.room || '', o.config || '', parseInches(o.width), parseInches(o.height), qty, Number(o.manDays) || 0,
-      ln.pgtCost === null || ln.pgtCost === undefined || ln.pgtCost === '' ? null : Number(ln.pgtCost)];
-  });
-  // a cost worked out from the list price: take the engine's per-unit cost
-  var doorLines = item.lines.filter(function (l) { return l.code !== 'sealant' && l.code !== 'screws' && l.code !== 'freight' && !(opt.extras || []).some(function (x) { return (x.code || 'extra') === l.code; }); });
-  grid.forEach(function (g, i) { if (g[6] === null && doorLines[i]) g[6] = doorLines[i].cost / g[4]; });
+  var grid = pgtSheetRows(job, item, false);
+  if (grid.length > PGT_SHEET.maxLines) grid = pgtSheetRows(job, item, true);
   if (grid.length) put('A' + PGT_SHEET.firstLine + ':G' + (PGT_SHEET.firstLine + grid.length - 1), grid);
   if (extras.length) {
     put('A' + PGT_SHEET.extrasRow + ':A' + (PGT_SHEET.extrasRow + extras.length - 1), extras.map(function (x) { return [x.description || 'Other materials']; }));
@@ -795,6 +1045,32 @@ function pgtSheetInputs(job, opt, item, rates) {
   });
   put(PGT_SHEET.appSellCell, [[t.sellExact]]);
   return out;
+}
+
+/**
+ * The opening rows [room, config, width, height, qty, man-days each, net each] for one option.
+ * A multipart opening is a row with the overall size and man-days and no cost, then a row for each different unit and
+ * mull bar with its cost and no size, so the sheet's perimeter counts the opening once. short: one row for it all.
+ */
+function pgtSheetRows(job, item, short) {
+  var rows = [];
+  (item.openings || []).forEach(function (op) {
+    var o = (job.openings || [])[op.opening] || {}, name = o.room || '';
+    var mine = item.pgtLines.filter(function (l) { return l.opening === op.opening; });
+    var net = mine.reduce(function (a, l) { return a + l.net * l.qty / op.qty; }, 0);
+    if (!op.multi) { rows.push([name, o.config || '', op.w, op.h, op.qty, Number(o.manDays) || 0, mine[0].net]); return; }
+    rows.push([name, short ? 'Multipart, all units and mulls' : 'Multipart', op.w, op.h, op.qty, Number(o.manDays) || 0, short ? net : 0]);
+    if (short) return;
+    var seen = {};
+    mine.forEach(function (l) {
+      var what = l.mull ? 'Mull bar ' + l.mull : (l.series + ' ' + l.config + ' ' + formatInches(l.w) + ' x ' + formatInches(l.h)).replace(/\s+/g, ' ');
+      var k = what + '|' + l.net;
+      if (seen[k]) { seen[k][4] += l.qty; return; }
+      seen[k] = ['   ' + name + (l.mull ? ' mull' : ' unit'), what, null, null, l.qty, 0, l.net];
+      rows.push(seen[k]);
+    });
+  });
+  return rows;
 }
 
 /** Tab name for an option in the job's estimate: "Option 1 SGD770" (one option: "Estimate"). */
@@ -855,7 +1131,11 @@ function pgtLogRows(job, priced, rateNote, stamp) {
   return (priced.items || []).map(function (it) {
     var t = it.totals;
     return [stamp, job.quoteNumber || '', c.name || '', job.jobName || '', it.label, job.customerType || '', it.series || '',
-      (job.openings || []).map(function (o) { return (o.qty > 1 ? o.qty + 'x ' : '') + (o.room || '') + ' ' + (o.config || '') + ' ' + o.width + ' x ' + o.height; }).join('; '),
+      (job.openings || []).map(function (o, i) {
+        var op = o.multi && (it.openings || []).find(function (x) { return x.opening === i; });
+        if (op) return (o.qty > 1 ? o.qty + 'x ' : '') + (o.room || '') + ' multipart ' + formatInches(op.w) + ' x ' + formatInches(op.h) + ' (' +
+          it.pgtLines.filter(function (l) { return l.opening === i; }).map(function (l) { return l.qty + ' ' + (l.mull ? 'mull ' + l.mull : l.series + ' ' + formatInches(l.w) + ' x ' + formatInches(l.h)); }).join(', ') + ')';
+        return (o.qty > 1 ? o.qty + 'x ' : '') + (o.room || '') + ' ' + (o.config || '') + ' ' + o.width + ' x ' + o.height; }).join('; '),
       it.labor.manDays, t.doors, t.cost, t.sellExact, t.sellRounded,
       it.checks.map(function (k) { return k.level + ': ' + k.msg; }).join('; '), it.version, rateNote || '', JSON.stringify(job)];
   });
@@ -883,7 +1163,7 @@ function pgtSavePayload(job, priced, rates, opts) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { PGT_SHEET: PGT_SHEET, pgtSheetTemplate: pgtSheetTemplate, pgtSheetInputs: pgtSheetInputs, pgtSheetTabName: pgtSheetTabName,
+  module.exports = { PGT_SHEET: PGT_SHEET, pgtSheetTemplate: pgtSheetTemplate, pgtSheetInputs: pgtSheetInputs, pgtSheetRows: pgtSheetRows, pgtSheetTabName: pgtSheetTabName,
     pgtPriceLineText: pgtPriceLineText, pgtLongDate: pgtLongDate, pgtProposalFields: pgtProposalFields,
     pgtFolderName: pgtFolderName, pgtLogRows: pgtLogRows, pgtSavePayload: pgtSavePayload };
 }
@@ -979,25 +1259,51 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&am
 const usd = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const usd0 = n => '$' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-const blankOpening = () => ({ room: '', config: '', width: '', height: '', qty: 1, manDays: '' });
-const blankOption = n => ({ key: String(n), series: 'SGD770', label: '', costs: {}, lists: {}, off: {}, tbl: {}, extras: [], sealant: '', screws: '' });
+const blankOpening = () => ({ room: '', config: '', width: '', height: '', fieldWidth: '', fieldHeight: '', qty: 1, manDays: '', multi: null });
+// a unit of a multipart opening; its id ('u...') is what each option keeps the unit's series and prices under
+const blankUnit = config => ({ id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), config: config || '', width: '', height: '' });
+// mull bars and colors come from the mull table; without it, the usual bar with its net typed
+const MULL_COLORS = { W: 'White', '10PB': 'Bronze', '10PK': 'Black', A2: 'Clear anodized', B: 'Bronze', K: 'Black', T: 'Beige', 'K/W': 'Black / white', 'B/W': 'Bronze / white' };
+const DEFAULT_BAR = '1x2.75x0.375';
+const barsOf = () => { const seen = {}; (mullTable || []).forEach(r => { seen[r.size] = seen[r.size] || { size: r.size, name: r.description || r.size, material: r.material, colors: [] }; seen[r.size].colors.push(...r.codes); }); return Object.values(seen); };
+/** The bar's own width and a color it comes in, after another bar is picked. */
+function barPicked(m) { const b = barsOf().find(x => x.size === pgtMullSize(m.mull)); m.mullWidth = m.mull ? formatInches(pgtMullWidth(m.mull)) : ''; if (b && !b.colors.includes(m.mullColor)) m.mullColor = 'W'; }
+const blankOption = n => ({ key: String(n), series: 'SGD770', label: '', costs: {}, lists: {}, off: {}, tbl: {}, units: {}, mulls: {}, extras: [], sealant: '', screws: '' });
 // price-table options for one opening in one option (AGM's usual config is the default: Energy Shield on)
-const tblOf = (o, i) => Object.assign({ lowe: true, boxScreen: false, hdRail: false, glass: 'standard' }, (o.tbl || {})[i] || {});
+const TBL = { lowe: true, boxScreen: false, hdRail: false, glass: 'standard' };
+const tblOf = (o, i) => Object.assign({}, TBL, isUnit(i) ? unitOf(o, i).tbl : (o.tbl || {})[i]);
+// a price line is an opening ('0', '1' ...) or a unit of a multipart opening (its id)
+const isUnit = ref => String(ref).charAt(0) === 'u';
+const unitOf = (o, id) => (o.units[id] = o.units[id] || { series: '', cost: '', list: '' });
+const seriesInfo = x => PGT_SERIES[String(x || '').toUpperCase()] || {};
+const isDoor = x => /door/.test(seriesInfo(x).kind || '');
+/** A unit's series in an option: the typed one; else a fixed unit beside a door is the picture window that goes with it; else the option's. */
+function unitSeries(o, u) {
+  const own = (o.units[u.id] || {}).series; if (own) return own;
+  if (/^[FO]$/i.test(u.config.trim()) && isDoor(o.series)) { const s = seriesInfo(o.series); return s.vinyl ? (s.impact ? 'PW5540' : 'PW5440') : s.impact ? 'PW7720A' : 'PW7620A'; }
+  return o.series;
+}
+const engineOpening = o => ({ room: o.room, config: o.multi ? '' : o.config, width: o.width, height: o.height, qty: Number(o.qty) || 1, manDays: o.manDays === '' ? null : Number(o.manDays),
+  fieldWidth: o.fieldWidth || '', fieldHeight: o.fieldHeight || '',
+  multi: o.multi ? { dir: o.multi.dir, mull: o.multi.mull, mullColor: o.multi.mullColor || 'W', mullWidth: o.multi.mullWidth, groups: o.multi.groups.map(g => g.map(u => ({ config: u.config, width: u.width, height: u.height }))) } : undefined });
+const layoutOf = o => { try { return pgtLayout(engineOpening(o), o.room || 'Opening'); } catch (e) { return null; } };
+const unitsOf = o => o.multi ? o.multi.groups.flat() : [];
 const blankJob = () => ({ quoteNumber: '', date: today(), customerType: '', customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', pgtQuote: '',
   leadTime: { pgtDays: '', asOf: '' }, openings: [blankOpening()], options: [blankOption(1)], proposal: {}, active: 0 });
 
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
 if (!S || !Array.isArray(S.openings)) S = blankJob();
-S.options.forEach(o => { o.tbl = o.tbl || {}; });
+S.options.forEach(o => { o.tbl = o.tbl || {}; o.units = o.units || {}; o.mulls = o.mulls || {}; });
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
 
 // ---------- rates: built-in snapshot (private build), else the PGT and Common sheets through the backend
 // listTable: the ClearQuote list-price tables (AGM Rates – PGT, tab "ClearQuote list"), for lines with no ClearQuote cost.
-let rates = null, rateNote = '', listTable = null;
+// mullTable: the ClearQuote mull bar prices (tab "ClearQuote mulls").
+let rates = null, rateNote = '', listTable = null, mullTable = null;
 function ratesFrom(common, pgt) { return makeRates(common).merge(makeRates(pgt)); }
-if (window.AGM_PGT_RATES) { rates = ratesFrom(AGM_PGT_RATES.common, AGM_PGT_RATES.pgt); listTable = pgtListRows(AGM_PGT_RATES.list || []); rateNote = 'built-in ' + AGM_PGT_RATES.asOf; }
-else { try { const s = JSON.parse(localStorage.getItem(LIVEKEY) || 'null'); if (s) { rates = ratesFrom(s.common, s.pgt); listTable = s.list ? pgtListRows(s.list) : null; rateNote = 'saved Sheets ' + s.at; } } catch (e) { /* none */ } }
+if (window.AGM_PGT_RATES) { rates = ratesFrom(AGM_PGT_RATES.common, AGM_PGT_RATES.pgt); listTable = pgtListRows(AGM_PGT_RATES.list || []); mullTable = pgtMullRows(AGM_PGT_RATES.mulls || []); rateNote = 'built-in ' + AGM_PGT_RATES.asOf; }
+else { try { const s = JSON.parse(localStorage.getItem(LIVEKEY) || 'null'); if (s) { rates = ratesFrom(s.common, s.pgt); listTable = s.list ? pgtListRows(s.list) : null; mullTable = s.mulls ? pgtMullRows(s.mulls) : null; rateNote = 'saved Sheets ' + s.at; } } catch (e) { /* none */ } }
 const sheetRows = rows => (rows || []).slice(1).filter(r => r && r[0]).map(r => ({ key: r[0], value: sheetNum(r[3]), status: r[5] || 'Confirmed' }));
 // a tab with a header row -> one object per row, keyed by the header
 const sheetTable = rows => { const h = (rows || [])[0] || []; return (rows || []).slice(1).filter(r => r && r[0]).map(r => { const o = {}; h.forEach((k, i) => { o[k] = sheetNum(r[i] == null ? '' : r[i]); }); return o; }); };
@@ -1008,20 +1314,27 @@ async function loadLiveRates() {
     const common = sheetRows(vals(c)), pgt = sheetRows(vals(p));
     if (!common.length || !pgt.length) throw new Error('a rates tab came back empty');
     let list = null;
-    try { list = sheetTable(vals(await mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: AGM_SHEETS.pgt, range: "'ClearQuote list'!A1:S" }))); } catch (e) { /* no tab yet: lines need the ClearQuote cost */ }
+    try { list = sheetTable(vals(await mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: AGM_SHEETS.pgt, range: "'ClearQuote list'!A1:U" }))); } catch (e) { /* no tab yet: lines need the ClearQuote cost */ }
+    let mulls = null;
+    try { mulls = sheetTable(vals(await mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: AGM_SHEETS.pgt, range: "'ClearQuote mulls'!A1:K" }))); } catch (e) { /* no tab yet: mull bars need the ClearQuote net */ }
+    mullTable = mulls && mulls.length ? pgtMullRows(mulls) : null;
     rates = ratesFrom(common, pgt); listTable = list && list.length ? pgtListRows(list) : null; rateNote = 'Sheets ' + new Date().toLocaleDateString();
-    try { localStorage.setItem(LIVEKEY, JSON.stringify({ at: new Date().toLocaleDateString(), common, pgt, list })); } catch (e) { /* ok */ }
+    try { localStorage.setItem(LIVEKEY, JSON.stringify({ at: new Date().toLocaleDateString(), common, pgt, list, mulls })); } catch (e) { /* ok */ }
   } catch (e) { if (!rates) note('Could not load the rates: ' + ((e && e.message) || e), true); }
-  renderOption(); render();
+  renderOpenings(); renderOption(); render();
 }
 
 // ---------- the engine job from the page
 // '2026-12-16' -> '12/16/26' (lead time as of the quote date when none is typed)
 const shortDate = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ''); return m ? m[2] + '/' + m[3] + '/' + m[1].slice(2) : ''; };
+const numOr = v => v === '' || v == null ? null : Number(v);
 function toJob() {
   const opts = S.options.map(o => ({
     key: o.key, series: o.series, label: o.label || undefined,
-    lines: S.openings.map((x, i) => i).filter(i => !o.off[i]).map(i => ({ opening: i, pgtLine: i + 1, pgtCost: o.costs[i] === '' || o.costs[i] == null ? null : Number(o.costs[i]), pgtList: o.lists[i] === '' || o.lists[i] == null ? null : Number(o.lists[i]), table: tblOf(o, i) })),
+    lines: S.openings.map((x, i) => i).filter(i => !o.off[i]).map(i => S.openings[i].multi
+      ? { opening: i, pgtLine: i + 1, units: unitsOf(S.openings[i]).map(u => { const x = unitOf(o, u.id); return { series: unitSeries(o, u), pgtCost: numOr(x.cost), pgtList: numOr(x.list), table: tblOf(o, u.id) }; }),
+        mulls: Object.fromEntries(Object.entries(o.mulls).filter(([, v]) => numOr(v) !== null).map(([k, v]) => [k, Number(v)])) }
+      : { opening: i, pgtLine: i + 1, pgtCost: numOr(o.costs[i]), pgtList: numOr(o.lists[i]), table: tblOf(o, i) }),
     extras: o.extras.filter(x => x.description || Number(x.amount)).map((x, k) => ({ code: 'extra' + (k + 1), description: x.description || 'Other materials', amount: Number(x.amount) || 0 })),
     sealant: o.sealant === '' ? null : o.sealant, screws: o.screws === '' ? null : o.screws
   }));
@@ -1030,7 +1343,7 @@ function toJob() {
   P.exact_sizes = !!S.proposal.exact_sizes;
   return { quoteNumber: S.quoteNumber, date: S.date, customerType: S.customerType, customer: S.customer, jobName: S.jobName, address: S.address,
     pgtQuote: S.pgtQuote, leadTime: { pgtDays: S.leadTime.pgtDays === '' ? null : Number(S.leadTime.pgtDays), asOf: S.leadTime.asOf || shortDate(S.date) },
-    openings: S.openings.map(o => ({ room: o.room, config: o.config, width: o.width, height: o.height, qty: Number(o.qty) || 1, manDays: o.manDays === '' ? null : Number(o.manDays) })),
+    openings: S.openings.map(engineOpening),
     options: opts, proposal: P };
 }
 
@@ -1045,54 +1358,132 @@ function bindJob() {
   $('j_customerType').addEventListener('change', e => { S.customerType = e.target.value; save(); render(); });
 }
 const okDim = v => { try { return v !== '' && parseInches(v) > 0; } catch (e) { return false; } };
+const sizeInput = (attr, v, label) => `<label class="f">${label}<input ${attr} value="${esc(v == null ? '' : v)}" class="${v && !okDim(v) ? 'bad' : ''}" data-dim inputmode="text" autocomplete="off"></label>`;
+function multiHtml(o, i) {
+  if (!o.multi) return `<div class="row" style="justify-content:flex-start;margin-top:10px"><span class="note" style="margin:0">Multipart:</span>
+    <button class="btn sm" type="button" data-split="${i}.side">Units side by side</button><button class="btn sm" type="button" data-split="${i}.transom">Transom over door</button></div>`;
+  const m = o.multi, cols = m.dir === 'cols', what = cols ? 'Column' : 'Row'; let n = 0;
+  const bars = barsOf(), mine = pgtMullSize(m.mull), bar = bars.find(b => b.size === mine);
+  const barOpts = list => list.map(b => `<option value="${esc(b.size)}" ${b.size === mine ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
+  return `<div class="multi"><div class="row"><h3>Multipart units</h3><button class="btn sm" type="button" data-unsplit="${i}">Back to one unit</button></div>
+    <div class="grid">
+      <label class="f">Laid out in<select data-m="${i}.dir"><option value="rows" ${cols ? '' : 'selected'}>Rows, top to bottom</option><option value="cols" ${cols ? 'selected' : ''}>Columns, left to right</option></select></label>
+      <label class="f">Mull bar<select data-m="${i}.mull">${m.mull && !bar ? `<option value="${esc(mine)}" selected>${esc(mine)}</option>` : ''}${['aluminum', 'vinyl'].map(k => bars.some(b => b.material === k) ? `<optgroup label="${k === 'vinyl' ? 'Vinyl' : 'Aluminum'}">${barOpts(bars.filter(b => b.material === k))}</optgroup>` : '').join('')}<option value="" ${m.mull ? '' : 'selected'}>None</option></select></label>
+      ${bar ? `<label class="f">Mull color<select data-m="${i}.mullColor">${bar.colors.map(c => `<option value="${esc(c)}" ${c === (m.mullColor || 'W') ? 'selected' : ''}>${esc(MULL_COLORS[c] || c)}</option>`).join('')}</select></label>` : ''}
+      ${m.mull ? sizeInput(`data-m="${i}.mullWidth"`, m.mullWidth, 'Width it takes') : ''}
+    </div>
+    <p class="note">Leave a unit size blank to split what is left evenly.</p>
+    ${m.groups.map((g, gi) => `<div class="grp"><b>${what} ${gi + 1}</b>${g.map((u, k) => { n++; return `<div class="unit">
+      <label class="f">Unit ${n}<input data-u="${i}.${gi}.${k}.config" value="${esc(u.config)}" placeholder="F, XO" autocomplete="off"></label>
+      ${sizeInput(`data-u="${i}.${gi}.${k}.width" data-ph="${i}.${n - 1}.w"`, u.width, 'Width')}${sizeInput(`data-u="${i}.${gi}.${k}.height" data-ph="${i}.${n - 1}.h"`, u.height, 'Height')}
+      <button class="btn sm" type="button" data-rm-unit="${i}.${gi}.${k}" aria-label="Remove unit ${n}">×</button></div>`; }).join('')}
+      <button class="btn add sm" type="button" data-add-unit="${i}.${gi}">+ Unit ${cols ? 'below' : 'beside'}</button></div>`).join('')}
+    <button class="btn add sm" type="button" data-add-group="${i}">+ ${what}</button>
+    <div class="draw" data-draw="${i}"></div></div>`;
+}
 function renderOpenings() {
   $('openings').innerHTML = S.openings.map((o, i) => `<div class="op"><div class="row"><b>Opening ${i + 1}</b>${S.openings.length > 1 ? `<button class="btn sm" type="button" data-rm-op="${i}">Remove</button>` : ''}</div>
     <div class="grid" style="margin-top:8px">
       <label class="f wide">Room<input data-o="${i}.room" value="${esc(o.room)}" placeholder="Living room" autocomplete="off"></label>
-      <label class="f">Config<input data-o="${i}.config" value="${esc(o.config)}" placeholder="XO" autocomplete="off"></label>
-      <label class="f">Width<input data-o="${i}.width" value="${esc(o.width)}" class="${o.width && !okDim(o.width) ? 'bad' : ''}" inputmode="text" autocomplete="off"></label>
-      <label class="f">Height<input data-o="${i}.height" value="${esc(o.height)}" class="${o.height && !okDim(o.height) ? 'bad' : ''}" inputmode="text" autocomplete="off"></label>
+      ${o.multi ? '' : `<label class="f">Config<input data-o="${i}.config" value="${esc(o.config)}" placeholder="XO" autocomplete="off"></label>`}
+      ${sizeInput(`data-o="${i}.width"`, o.width, o.multi ? 'Overall width' : 'Width')}
+      ${sizeInput(`data-o="${i}.height"`, o.height, o.multi ? 'Overall height' : 'Height')}
+      ${sizeInput(`data-o="${i}.fieldWidth"`, o.fieldWidth, 'Field width')}
+      ${sizeInput(`data-o="${i}.fieldHeight"`, o.fieldHeight, 'Field height')}
       <label class="f">Qty<input data-o="${i}.qty" value="${esc(o.qty)}" inputmode="numeric" autocomplete="off"></label>
       <label class="f">Man-days each<input data-o="${i}.manDays" value="${esc(o.manDays)}" inputmode="decimal" autocomplete="off"></label>
-    </div></div>`).join('');
+    </div><p class="note fc" data-fc="${i}"></p>${multiHtml(o, i)}</div>`).join('');
+  renderFits();
+}
+/** What depends on the sizes and changes while typing: the field size line, the worked-out unit sizes, the drawing. */
+function renderFits() {
+  const lays = S.openings.map(layoutOf);
+  document.querySelectorAll('[data-fc]').forEach(p => {
+    const f = (lays[+p.dataset.fc] || {}).field, bit = (gap, long) => gap == null ? '' : gap < -1e-6 ? formatInches(-gap) + '" too ' + long : formatInches(gap) + '" to spare in ' + (long === 'wide' ? 'width' : 'height');
+    const t = f ? [bit(f.gapW, 'wide'), bit(f.gapH, 'tall')].filter(Boolean).join(', ') : '';
+    p.textContent = t ? 'Field check: ' + t : ''; p.classList.toggle('short', / too /.test(t));
+  });
+  document.querySelectorAll('[data-ph]').forEach(el => { const [i, n, d] = el.dataset.ph.split('.'), u = lays[+i] && lays[+i].units[+n]; el.placeholder = u && u[d] > 0 ? formatInches(u[d]) : ''; });
+  document.querySelectorAll('[data-draw]').forEach(d => { d.innerHTML = drawing(lays[+d.dataset.draw]); });
+}
+function drawing(l) {
+  if (!l || !l.units.length || !l.units.every(u => u.w > 0 && u.h > 0)) return '';
+  const k = Math.min(360 / l.outW, 230 / l.outH), W = l.outW * k, H = l.outH * k, r = x => Math.round(x * 10) / 10;
+  const text = (x, y, t, size) => `<text x="${r(x)}" y="${r(y)}" text-anchor="middle" font-size="${size}" fill="currentColor">${esc(t)}</text>`;
+  return `<svg width="${r(W + 4)}" height="${r(H + 26)}" viewBox="-2 -2 ${r(W + 4)} ${r(H + 26)}" role="img" aria-label="Drawing of the units, seen from the front">
+    <rect width="${r(W)}" height="${r(H)}" fill="currentColor" opacity=".25"/>
+    ${l.units.map((u, n) => { const x = u.x * k, y = u.y * k, w = u.w * k, h = u.h * k, cx = x + w / 2, cy = y + h / 2, small = h < 44;
+      return `<rect x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${r(h)}" fill="var(--bg)" stroke="currentColor"/>` +
+        (small ? text(cx, cy + 4, (n + 1) + (u.config ? ' ' + u.config : '') + (w > 130 ? ', ' + formatInches(u.w) + ' x ' + formatInches(u.h) : ''), 12)
+          : text(cx, cy - 8, (n + 1) + (u.config ? ' ' + u.config : ''), 14) + text(cx, cy + 9, formatInches(u.w), 12) + text(cx, cy + 23, 'x ' + formatInches(u.h), 12)); }).join('')}
+    ${text(W / 2, H + 18, formatInches(l.outW) + ' x ' + formatInches(l.outH) + ' overall', 13)}</svg>`;
+}
+/** Put new HTML in the options card only when it differs, and keep the box being typed in: leaving a size box redraws this card just as another box in it is tapped. */
+let optionHtml = '';
+function fillOption(html) {
+  if (html === optionHtml) return;
+  optionHtml = html;
+  const el = document.activeElement, box = $('option'), at = el && box.contains(el) ? Object.entries(el.dataset)[0] : null;
+  box.innerHTML = html;
+  const back = at && [...box.querySelectorAll('input')].find(x => x.dataset[at[0]] === at[1]);
+  if (back) { back.focus(); if (back.type === 'text') back.select(); }
 }
 function renderOption() {
   if (S.active >= S.options.length) S.active = 0;
   $('optTabs').innerHTML = S.options.map((o, i) => `<button type="button" data-tab="${i}" class="${i === S.active ? 'on' : ''}">Option ${esc(o.key)} ${esc(o.series)}</button>`).join('');
   const o = S.options[S.active];
   const series = Object.keys(PGT_SERIES);
-  const hasTable = !!(listTable && listTable.some(r => r.product === String(o.series || '').toUpperCase()));
-  const door = /door/.test((PGT_SERIES[String(o.series || '').toUpperCase()] || {}).kind || '');
-  $('option').innerHTML = `<div class="grid">
+  const inTable = x => !!(listTable && listTable.some(r => r.product === String(x || '').toUpperCase()));
+  const hasTable = inTable(o.series) || S.openings.some(x => unitsOf(x).some(u => inTable(unitSeries(o, u))));
+  // one priced line (ref: an opening's number or a unit's id): net, list, and the price-table options under it
+  const priceRow = (ref, series, first, name, cost, list, dis) => { const t = tblOf(o, ref); return `<tr>${first}${name}
+      <td><input data-cost="${ref}" value="${esc(cost == null ? '' : cost)}" inputmode="decimal" ${dis} aria-label="PGT net each"></td>
+      <td><input data-list="${ref}" value="${esc(list == null ? '' : list)}" inputmode="decimal" ${dis} aria-label="List each"></td>${hasTable ? `<td class="n" data-tl="${ref}">–</td>` : ''}</tr>` +
+      (inTable(series) && !dis ? `<tr><td></td><td colspan="4" class="tbo">
+        <label><input type="checkbox" data-tb="${ref}.lowe" ${t.lowe && t.glass !== 't14' ? 'checked' : ''} ${t.glass === 't14' ? 'disabled' : ''}> Energy Shield ${seriesInfo(series).vinyl ? 'Max' : 'low-E'}</label>
+        ${isDoor(series) ? `<label><input type="checkbox" data-tb="${ref}.boxScreen" ${t.boxScreen ? 'checked' : ''}> Box screen</label>` : ''}
+        ${series === 'HR7610A' ? `<label><input type="checkbox" data-tb="${ref}.hdRail" ${t.hdRail ? 'checked' : ''}> Heavy-duty meeting rail</label>` : ''}
+        ${series === 'SGD670' ? `<label><input type="checkbox" data-tb="${ref}.t14" ${t.glass === 't14' ? 'checked' : ''}> 1/4 tempered (not insulated)</label>` : ''}
+        <span class="parts" data-tp="${ref}"></span></td></tr>` : ''); };
+  const openingRows = (x, i) => {
+    const dis = o.off[i] ? 'disabled' : '', inBox = `<td><input type="checkbox" data-off="${i}" ${o.off[i] ? '' : 'checked'} aria-label="Opening ${i + 1} in this option"></td>`;
+    const name = esc(x.room || 'Opening ' + (i + 1)) + (Number(x.qty) > 1 ? ' x' + esc(x.qty) : '');
+    if (!x.multi) return priceRow(i, o.series, inBox, `<td>${name}${x.config ? ' ' + esc(x.config) : ''}</td>`, o.costs[i], o.lists[i], dis);
+    const lay = layoutOf(x), rows = `<tr class="head">${inBox}<td colspan="4">${name}, multipart</td></tr>`;
+    if (dis) return rows;
+    return rows + unitsOf(x).map((u, n) => { const own = unitOf(o, u.id), at = lay && lay.units[n], sr = unitSeries(o, u);
+      return priceRow(u.id, sr, '<td></td>', `<td class="un">Unit ${n + 1}${u.config ? ' ' + esc(u.config) : ''}${at && at.w > 0 && at.h > 0 ? ' ' + formatInches(at.w) + ' x ' + formatInches(at.h) : ''}<input data-us="${u.id}" list="seriesList" value="${esc(own.series)}" placeholder="${esc(sr)}" autocomplete="off" aria-label="Unit ${n + 1} series"></td>`, own.cost, own.list, ''); }).join('') +
+      (lay ? lay.mulls : []).map(m => `<tr><td></td><td class="un">Mull bar ${formatInches(m.length)}"${m.qty > 1 ? ' (' + m.qty + ')' : ''}<br><span class="note">${esc(m.size)}</span></td>
+        <td><input data-mc="${esc(m.key)}" value="${esc(o.mulls[m.key] == null ? '' : o.mulls[m.key])}" inputmode="decimal" aria-label="Mull bar net each"></td><td colspan="2" class="note" data-mt="${esc(m.key)}"></td></tr>`).join('');
+  };
+  fillOption(`<div class="grid">
       <label class="f">Series<input data-p="series" list="seriesList" value="${esc(o.series)}" autocomplete="off"><datalist id="seriesList">${series.map(s => `<option value="${s}">`).join('')}</datalist></label>
       <label class="f">Name on the price line<input data-p="label" value="${esc(o.label)}" placeholder="PGT ${esc(o.series)}" autocomplete="off"></label>
     </div>
     <h3>PGT cost per unit</h3>
-    <p class="note">${hasTable ? 'Leave both empty to price from the ClearQuote price tables (AGM\'s usual config: ' + esc(usual(o.series)) + '). A typed net or list wins.' : 'No price table for ' + esc(o.series) + (listTable ? '' : ' (tables not loaded)') + ': type the ClearQuote net or list.'}</p>
-    <table><thead><tr><th>In</th><th>Opening</th><th class="n">PGT net each</th><th class="n">or list each</th>${hasTable ? '<th class="n">Table list</th>' : ''}</tr></thead><tbody>
-    ${S.openings.map((x, i) => { const t = tblOf(o, i), dis = o.off[i] ? 'disabled' : ''; return `<tr><td><input type="checkbox" data-off="${i}" ${o.off[i] ? '' : 'checked'} aria-label="Opening ${i + 1} in this option"></td><td>${esc(x.room || 'Opening ' + (i + 1))}${Number(x.qty) > 1 ? ' x' + esc(x.qty) : ''}${x.config ? ' ' + esc(x.config) : ''}</td>
-      <td><input data-cost="${i}" value="${esc(o.costs[i] == null ? '' : o.costs[i])}" inputmode="decimal" ${dis} aria-label="PGT net each"></td>
-      <td><input data-list="${i}" value="${esc(o.lists[i] == null ? '' : o.lists[i])}" inputmode="decimal" ${dis} aria-label="List each"></td>${hasTable ? `<td class="n" data-tl="${i}">–</td>` : ''}</tr>` +
-      (hasTable && !o.off[i] ? `<tr><td></td><td colspan="4" class="tbo">
-        <label><input type="checkbox" data-tb="${i}.lowe" ${t.lowe && t.glass !== 't14' ? 'checked' : ''} ${t.glass === 't14' ? 'disabled' : ''}> Energy Shield low-E</label>
-        ${door ? `<label><input type="checkbox" data-tb="${i}.boxScreen" ${t.boxScreen ? 'checked' : ''}> Box screen</label>` : ''}
-        ${o.series === 'HR7610A' ? `<label><input type="checkbox" data-tb="${i}.hdRail" ${t.hdRail ? 'checked' : ''}> Heavy-duty meeting rail</label>` : ''}
-        ${o.series === 'SGD670' ? `<label><input type="checkbox" data-tb="${i}.t14" ${t.glass === 't14' ? 'checked' : ''}> 1/4 tempered (not insulated)</label>` : ''}
-        <span class="parts" data-tp="${i}"></span></td></tr>` : ''); }).join('')}
-    </tbody></table>
+    ${S.openings.some(x => x.multi) ? '<p class="note">Each unit of a multipart opening can be its own series (empty = the grayed one). ClearQuote charges for each unit and each mull bar; the multipart line itself is $0.</p>' : ''}
+    <p class="note">${inTable(o.series) ? 'Leave both empty to price from the ClearQuote price tables (AGM\'s usual config: ' + esc(usual(o.series)) + '). A typed net or list wins.' : 'No price table for ' + esc(o.series) + (listTable ? '' : ' (tables not loaded)') + ': type the ClearQuote net or list.'}</p>
+    <div class="tscroll"><table><thead><tr><th>In</th><th>Opening</th><th class="n">PGT net each</th><th class="n">or list each</th>${hasTable ? '<th class="n">Table list</th>' : ''}</tr></thead><tbody>
+    ${S.openings.map(openingRows).join('')}
+    </tbody></table></div>
     <h3>Other materials</h3>
     ${o.extras.map((x, k) => `<div class="grid" style="margin-bottom:8px"><label class="f wide">Description<input data-xd="${k}" value="${esc(x.description)}" autocomplete="off"></label><label class="f">Amount<input data-xa="${k}" value="${esc(x.amount)}" inputmode="decimal" autocomplete="off"></label><button class="btn sm" type="button" data-rm-x="${k}" style="align-self:end">Remove</button></div>`).join('')}
     <button class="btn add sm" type="button" id="addExtra">+ Other material</button>
     <details style="margin-top:12px"><summary>Sealant and screws typed in (instead of by the foot)</summary>
       <div class="grid" style="margin-top:8px"><label class="f">Sealant<input data-p="sealant" value="${esc(o.sealant)}" inputmode="decimal" autocomplete="off"></label><label class="f">Screws<input data-p="screws" value="${esc(o.screws)}" inputmode="decimal" autocomplete="off"></label></div></details>
-    ${S.options.length > 1 ? `<p><button class="btn sm" type="button" id="rmOption">Remove option ${esc(o.key)}</button></p>` : ''}`;
+    ${S.options.length > 1 ? `<p><button class="btn sm" type="button" id="rmOption">Remove option ${esc(o.key)}</button></p>` : ''}`);
 }
 document.addEventListener('input', e => {
   const t = e.target, o = S.options[S.active];
-  if (t.dataset.o) { const [i, k] = t.dataset.o.split('.'); S.openings[+i][k] = t.value; t.classList.toggle('bad', (k === 'width' || k === 'height') && t.value !== '' && !okDim(t.value)); }
+  if (t.dataset.dim !== undefined) t.classList.toggle('bad', t.value !== '' && !okDim(t.value));
+  if (t.dataset.o) { const [i, k] = t.dataset.o.split('.'); S.openings[+i][k] = t.value; renderFits(); }
+  else if (t.dataset.u) { const [i, g, n, k] = t.dataset.u.split('.'); S.openings[+i].multi.groups[+g][+n][k] = t.value; renderFits(); }
+  else if (t.dataset.m && t.tagName === 'INPUT') { const [i, k] = t.dataset.m.split('.'); S.openings[+i].multi[k] = t.value; renderFits(); }
+  else if (t.dataset.us) unitOf(o, t.dataset.us).series = t.value.toUpperCase().trim();
+  else if (t.dataset.mc) o.mulls[t.dataset.mc] = t.value.replace(/[$,\s]/g, '');
   else if (t.dataset.p) { o[t.dataset.p] = t.dataset.p === 'series' ? t.value.toUpperCase().trim() : t.value; }
-  else if (t.dataset.cost) o.costs[t.dataset.cost] = t.value.replace(/[$,\s]/g, '');
-  else if (t.dataset.list) o.lists[t.dataset.list] = t.value.replace(/[$,\s]/g, '');
+  else if (t.dataset.cost) { const v = t.value.replace(/[$,\s]/g, ''), r = t.dataset.cost; if (isUnit(r)) unitOf(o, r).cost = v; else o.costs[r] = v; }
+  else if (t.dataset.list) { const v = t.value.replace(/[$,\s]/g, ''), r = t.dataset.list; if (isUnit(r)) unitOf(o, r).list = v; else o.lists[r] = v; }
   else if (t.dataset.xd) o.extras[+t.dataset.xd].description = t.value;
   else if (t.dataset.xa) o.extras[+t.dataset.xa].amount = t.value.replace(/[$,\s]/g, '');
   else return;
@@ -1104,32 +1495,60 @@ document.addEventListener('change', e => {
   else if (t.dataset.tb) {
     const o = S.options[S.active], [i, k] = t.dataset.tb.split('.'), cur = tblOf(o, i);
     if (k === 't14') cur.glass = t.checked ? 't14' : 'standard'; else cur[k] = t.checked;
-    o.tbl[i] = cur; save(); renderOption(); render(false);
+    if (isUnit(i)) unitOf(o, i).tbl = cur; else o.tbl[i] = cur;
+    save(); renderOption(); render(false);
   }
-  else if (t.dataset.o || t.dataset.p === 'series') { renderOption(); render(false); }
+  else if (t.dataset.m && t.tagName === 'SELECT') { const [i, k] = t.dataset.m.split('.'); S.openings[+i].multi[k] = t.value; if (k === 'mull') barPicked(S.openings[+i].multi); reshaped(); }
+  else if (t.dataset.o || t.dataset.u || t.dataset.m || t.dataset.us || t.dataset.p === 'series') setTimeout(() => { renderOption(); render(false); }, 0);   // after the next box has the focus
 });
+/** Units or openings were added, removed or laid out again: draw both cards and price again. */
+function reshaped() { save(); renderOpenings(); renderOption(); render(); }
+/** Ask by a second tap on the same button (browser pop-ups are blocked in some viewers). */
+function sure(b) {
+  if (b.dataset.sure) return true;
+  const was = b.textContent; b.dataset.sure = '1'; b.textContent = 'Tap again to confirm';
+  setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = was; } }, 4000);
+  return false;
+}
+function dropUnits(units) { units.forEach(u => S.options.forEach(o => { delete o.units[u.id]; })); }
+function multiClick(b) {
+  const d = b.dataset;
+  if (d.split) {
+    const [i, how] = d.split.split('.'), o = S.openings[+i];
+    const main = blankUnit(o.config || (how === 'transom' ? 'XO' : 'F'));
+    o.multi = { dir: 'rows', mull: DEFAULT_BAR, mullColor: 'W', mullWidth: '1', groups: how === 'transom' ? [[blankUnit('F')], [main]] : [[main, blankUnit('F')]] };
+  } else if (d.unsplit) { if (!sure(b)) return true; const o = S.openings[+d.unsplit]; dropUnits(unitsOf(o)); o.multi = null; }
+  else if (d.addUnit) { const [i, g] = d.addUnit.split('.'), grp = S.openings[+i].multi.groups[+g]; grp.push(blankUnit(grp[grp.length - 1].config)); }
+  else if (d.addGroup) S.openings[+d.addGroup].multi.groups.push([blankUnit('F')]);
+  else if (d.rmUnit) { const [i, g, n] = d.rmUnit.split('.').map(Number), m = S.openings[i].multi; dropUnits(m.groups[g].splice(n, 1)); m.groups = m.groups.filter(x => x.length); if (!m.groups.length) S.openings[i].multi = null; }
+  else return false;
+  reshaped(); return true;
+}
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (multiClick(b)) return;
   if (b.dataset.tab) { S.active = +b.dataset.tab; save(); renderOption(); render(false); }
-  else if (b.dataset.rmOp) { if (confirm('Remove opening ' + (+b.dataset.rmOp + 1) + '?')) { removeOpening(+b.dataset.rmOp); } }
+  else if (b.dataset.rmOp) { if (sure(b)) { removeOpening(+b.dataset.rmOp); } }
   else if (b.dataset.rmX) { S.options[S.active].extras.splice(+b.dataset.rmX, 1); save(); renderOption(); render(false); }
   else if (b.id === 'addExtra') { S.options[S.active].extras.push({ description: '', amount: '' }); save(); renderOption(); }
-  else if (b.id === 'rmOption') { if (confirm('Remove this option?')) { S.options.splice(S.active, 1); S.options.forEach((o, i) => { o.key = String(i + 1); }); S.active = 0; save(); renderOption(); render(false); } }
+  else if (b.id === 'rmOption') { if (sure(b)) { S.options.splice(S.active, 1); S.options.forEach((o, i) => { o.key = String(i + 1); }); S.active = 0; save(); renderOption(); render(false); } }
 });
 function usual(series) {
   const r = (listTable || []).find(x => x.product === String(series || '').toUpperCase());
   const door = /door/.test((PGT_SERIES[String(series || '').toUpperCase()] || {}).kind || '');
+  if (r && seriesInfo(series).vinyl) return r.glass_desc + ', Energy Shield Max, no grids';
   return r ? r.glass_desc + ', Energy Shield' + (door ? ', stainless rollers, no screen' : ', box frame, box screen, double lock') : '';
 }
 function shiftMap(m, gone) { const out = {}; Object.keys(m).forEach(k => { const n = +k; if (n < gone) out[n] = m[k]; else if (n > gone) out[n - 1] = m[k]; }); return out; }
 function removeOpening(i) {
+  dropUnits(unitsOf(S.openings[i]));
   S.openings.splice(i, 1);
   S.options.forEach(o => { o.costs = shiftMap(o.costs, i); o.lists = shiftMap(o.lists, i); o.off = shiftMap(o.off, i); o.tbl = shiftMap(o.tbl || {}, i); });
   save(); renderOpenings(); renderOption(); render(false);
 }
 $('addOpening').addEventListener('click', () => { S.openings.push(blankOpening()); save(); renderOpenings(); renderOption(); render(false); });
-$('addOption').addEventListener('click', () => { const prev = S.options[S.options.length - 1]; const o = blankOption(S.options.length + 1); o.series = prev ? prev.series : 'SGD770'; o.off = prev ? Object.assign({}, prev.off) : {}; o.tbl = prev ? JSON.parse(JSON.stringify(prev.tbl || {})) : {}; S.options.push(o); S.active = S.options.length - 1; save(); renderOption(); render(false); });
-$('newJob').addEventListener('click', () => { if (!confirm('Start a new job? This one is cleared from this tablet (anything saved to Drive stays there).')) return; S = blankJob(); lastPdf = null; save(); boot(); });
+$('addOption').addEventListener('click', () => { const prev = S.options[S.options.length - 1]; const o = blankOption(S.options.length + 1); o.series = prev ? prev.series : 'SGD770'; o.off = prev ? Object.assign({}, prev.off) : {}; o.tbl = prev ? JSON.parse(JSON.stringify(prev.tbl || {})) : {}; o.mulls = prev ? Object.assign({}, prev.mulls) : {}; S.options.push(o); S.active = S.options.length - 1; save(); renderOption(); render(false); });
+$('newJob').addEventListener('click', () => { if (!sure($('newJob'))) return; S = blankJob(); lastPdf = null; save(); boot(); });
 
 // ---------- results
 let priced = null;
@@ -1137,7 +1556,7 @@ function note(text, bad) { $('saveMsg').innerHTML = text ? `<div class="msg${bad
 function render() {
   $('ratesLine').textContent = rates ? 'Rates: ' + rateNote : 'No rates loaded yet';
   if (!rates) { $('resCard').innerHTML = '<p>Waiting for the rates…</p>'; return; }
-  try { priced = pricePgt(toJob(), rates, listTable || undefined); }
+  try { priced = pricePgt(toJob(), rates, listTable || undefined, mullTable || undefined); }
   catch (e) { priced = null; $('resCard').innerHTML = `<div class="flag red">${esc(e.message || e)}</div>`; return; }
   const job = toJob();
   const flags = (priced.checks || []).filter(c => !priced.items.some(it => it.checks.some(k => c.msg === k.msg || c.msg.endsWith(': ' + k.msg))));
@@ -1148,7 +1567,7 @@ function render() {
       <div class="flags">${it.checks.map(c => `<div class="flag ${c.level}">${esc(c.msg)}</div>`).join('')}</div>
       <div class="tot">
         <div><span>Labor: ${it.labor.manDays} man-days x ${usd(it.labor.rate)}</span><b>${usd(t.labor)}</b></div>
-        <div><span>PGT doors and windows</span><b>${usd(t.doors)}</b></div>
+        <div><span>PGT doors and windows${it.pgtLines.some(l => l.mull) ? ', with mull bars' : ''}</span><b>${usd(t.doors)}</b></div>
         <div><span>Sealant (${t.perimeterFt.toFixed(1)} ft)</span><b>${usd(t.sealant)}</b></div>
         <div><span>Screws</span><b>${usd(t.screws)}</b></div>
         ${t.extras ? `<div><span>Other materials</span><b>${usd(t.extras)}</b></div>` : ''}
@@ -1163,12 +1582,17 @@ function render() {
   }).join('');
   // the active option's table prices, beside each opening
   const act = priced.items[S.active];
+  const lineOf = ref => act && act.pgtLines.find(x => !x.mull && (isUnit(ref) ? x.unit !== null && (unitsOf(S.openings[x.opening])[x.unit] || {}).id === ref : x.unit === null && String(x.opening) === ref));
+  document.querySelectorAll('[data-mt]').forEach(td => {
+    const l = act && act.pgtLines.find(x => x.mull === td.dataset.mt);
+    td.textContent = l && l.source === 'table' ? 'table list ' + usd(l.list) + ', net ' + usd(l.net) : l && l.net ? 'net typed' : 'type the net';
+  });
   document.querySelectorAll('[data-tl]').forEach(td => {
-    const l = act && act.pgtLines.find(x => String(x.opening) === td.dataset.tl);
-    td.textContent = !l ? '–' : l.source === 'table' ? usd(l.list) : l.source === 'net' ? 'net typed' : 'list typed';
+    const l = lineOf(td.dataset.tl);
+    td.textContent = !l || (l.source === 'net' && !l.net) ? '–' : l.source === 'table' ? usd(l.list) : l.source === 'net' ? 'net typed' : 'list typed';
   });
   document.querySelectorAll('[data-tp]').forEach(sp => {
-    const l = act && act.pgtLines.find(x => String(x.opening) === sp.dataset.tp);
+    const l = lineOf(sp.dataset.tp);
     sp.textContent = l && l.parts ? l.parts.map(p => p.part + ' ' + usd(p.amount)).join(' + ') + ' = list ' + usd(l.list) + ', net ' + usd(l.net) : '';
   });
   const it = priced.items[S.active] || priced.items[0];
