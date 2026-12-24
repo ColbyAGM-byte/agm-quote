@@ -684,8 +684,8 @@ function handleInfo(part) { return HANDLES.filter(function (h) { return h.part =
 var SLIDERS = {
   // Door glass = the door opening + the overlap onto the fixed panel (always: Colby 12/6/26, Core Rules);
   // fixed panel = opening - door opening - 1/16. Trulite's fresh designs leave the overlap out: don't copy them.
-  // Fab (Trulite builder, test design 12/6/26): kit/roller holes at their size tier + $16 a sliding door
-  // (fab.<t>.slider_door). panelHoles: kit holes in the fixed panel; panelClamps when it's clamped.
+  // Fab (Trulite builder, test design 12/6/26): kit/roller holes at their size tier. The builder also adds a charge per
+  // sliding door that isn't on the invoices, so fab.<t>.slider_door is 0 (Colby 12/24/26). panelHoles: kit holes in the fixed panel; panelClamps when it's clamped.
   napa:       { name: 'NAPA bypass', kit: 'NAPA180', doors: 2, add: 15 / 16, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 0, panelHoles: 0, confirmed: true },
   clearwater: { name: 'Clearwater single slider', kit: 'CW78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 2, panelHoles: 2, stabilizer: true, handle: 'LH12', confirmed: true },
   crescent:   { name: 'Crescent single slider', kit: 'CRE78', doors: 1, add: 1.875, hLess: 3 / 8, doorSmall: 4, doorBig: 0, panelClamps: 2, panelHoles: 2, stabilizer: true, handle: 'LH12', confirmed: true },
@@ -1578,7 +1578,7 @@ function priceShower(job, rates, priceList, variance) {
         var hh = (job.handle || SL.handle) ? 2 : 0;   // a handle through the glass: 2 more small holes
         fabLine(p.name, 'Hole < 1" (rollers' + (hh ? ' + handle' : '') + ')', SL.doorSmall + hh, F('hole_lt1'));
         fabLine(p.name, 'Hole 1"-2-15/16" (finger pull)', SL.doorBig, F('hole_1_3'));
-        fabLine(p.name, 'Sliding door fab (Trulite)', 1, F('slider_door'));
+        if (F('slider_door')) fabLine(p.name, 'Sliding door fab (Trulite)', 1, F('slider_door'));
       } else {
         var extraHole = SL.stabilizer && p.raw.w > 36.25 ? 1 : 0;   // a fixed panel over 36-1/4 wide: 3rd hole + CWSF1 bracket
         fabLine(p.name, 'Hole < 1" (kit' + (extraHole ? ' + stabilizer' : '') + ')', SL.panelHoles + extraHole, F('hole_lt1'));
