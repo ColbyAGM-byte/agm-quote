@@ -193,7 +193,7 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
 </head>
 <body>
 <header class="top" id="top">
-  <nav class="hsw" aria-label="Quote type"><a href="index.html">Showers</a><span aria-current="page">PGT</span></nav>
+  <nav class="hsw" aria-label="Quote type"><a href="index.html">Showers</a><span aria-current="page">PGT</span><a href="glass.html">Glass</a></nav>
   <button class="hjob" id="hJob" type="button"><b id="hJobA">Job</b><small id="hJobB">Add quote #</small></button>
   <button class="hfix cost" id="hFix" type="button" hidden><i><b id="hFixN"></b><span> to fix</span></i></button>
   <div class="hrow" id="hRow"><label class="tgl" id="custTgl"><input type="checkbox" id="custView"> Customer view</label><button class="hbtn" id="undoBtn" type="button" disabled>Undo</button><button class="hbtn" id="hMore" type="button" aria-expanded="false" aria-controls="hMenu">Menu</button>
@@ -2549,7 +2549,8 @@ function pgtProposalPages(p, assets, pageCount) {
   }
   para('Scope:', p.scope, p.scope_2 ? 6 : 20);
   if (p.scope_2) para('', p.scope_2, 20);
-  [['Materials:', p.materials], ['Glass type:', p.glass], ['Hardware:', p.hardware], ['Warranty:', 'See attached.']].forEach(function (r) { para(r[0], r[1], 13.4); });
+  // the Glass page's proposal (glass/files.js) has the same layout with its own rows and notes
+  (p.rows || [['Materials:', p.materials], ['Glass type:', p.glass], ['Hardware:', p.hardware], ['Warranty:', 'See attached.']]).forEach(function (r) { para(r[0], r[1], r[2] || 13.4); });
   function small(s, f) {
     var w = propWrap([{ t: s, f: f }], 10, 12.2, WIDE);
     room(w.h); propDrawWrap(pg, w, L, top, text); top += w.h;
@@ -2557,7 +2558,7 @@ function pgtProposalPages(p, assets, pageCount) {
   room(50);
   small('EXCLUSIONS:', 'CBI'); small(C.EXCLUSIONS, 'CI'); top += 12;
   room(40);
-  small('PLEASE NOTE:', 'CBI'); C.NOTES.forEach(function (s) { small(s, 'CI'); });
+  small('PLEASE NOTE:', 'CBI'); (p.notes || C.NOTES).forEach(function (s) { small(s, 'CI'); });
   top += 4; pg.line(L, H - top, R, H - top, 0.8);
 
   // ---- page 2: terms, signatures, prices, lead time
@@ -2710,6 +2711,8 @@ var AGM_SHEETS = {
   showers: '1GJej2pcAlyXwZe8VGznQYXGooM-NmES2R-euL6-uMF4',
   common: '1U4hptAc2VXME3xpsPF8TlnORrfl0BFxddomlSoxI0dM',
   pgt: '1i0S-tCPwfXnnI71xoYPv3clWOd5DHXreiRz6baifFYI',   // AGM Rates – PGT (read by the PGT page only)
+  glass: '1uVTCouyrkYMdy4OGa5FRucHQNkfRBkvXJzJr18BtUXM',   // AGM Rates – Glass (read by the Glass page only)
+  glassTabs: { rules: 'Rates!A1:H', prices: 'Prices!A1:M', fab: "'Edges and holes'!A1:G", parts: 'Parts!A1:E', obe: "'OBE tempered'!A1:D" },
   log: '171cWskyujwA0Zf8v9k7MAulko5V2-LvZ7G5Rpsjm1eE',
   logRange: 'Quotes!A1',
   reads: {
@@ -3470,7 +3473,17 @@ document.addEventListener('click', async e => {
   try { await savePhotos(); } catch (x) { showPhotos(photoWhy(x)); } finally { b.disabled = false; }
 });
 
+/** What the proposal and signing screens (pgt-prop.js, pgt-finish.js; the Glass page has them too) take from this page. */
+const PAGE = {
+  key: 'agm-pgt-signed', no: 'PGT',
+  data: () => pgtProposalData(toJob(), priced), checks: pgtProposalChecks, folderName: () => pgtFolderName(S),
+  shown: () => S.step === 'proposal', show: () => { setStep('proposal'); save(); $('prevH').scrollIntoView({ block: 'start' }); },
+  signExtra: () => ({ leadRows: asSigned ? S.signed.leadRows : leadRates() }),
+  // false when something of the job on the screen has to be looked after first
+  open: j => { if (S.quoteNumber !== j.quoteNumber && photos.length) { showPhotos('Save or remove the waiting photos first: they belong to the job on the screen.'); return false; } S = j; lastPdf = null; matPick = null; save(); boot(); setStep('proposal'); return true; }
+};
 // ---------- the proposal in the app: made on the tablet as you type (pgt/proposal.js), signed on screen. Same idea as the shower page's.
+// On the PGT and Glass pages: PAGE is what each page gives it (its proposal, checks and job folder).
 // Colby's own signature is the one drawn on the shower page (same key, kept on the tablet only).
 const MYSIG_KEY = 'agm-my-signature-v1';
 const propNote = (t, bad) => { const m = $('propMsg'); m.textContent = t; m.style.color = bad ? 'var(--red)' : ''; };
@@ -3479,9 +3492,9 @@ const signedFor = p => S.signed && S.signed.hash === JSON.stringify(p) ? S.signe
 /** The proposal as it stands: { p, built, errors, notes, signed }, or null while there is no price. */
 function propNow() {
   if (!priced || !priced.ok) return null;
-  const p = pgtProposalData(toJob(), priced), signed = signedFor(p);
+  const p = PAGE.data(), signed = signedFor(p);
   const built = buildPgtProposalPdf(p, { logo: AGM_LOGO, signature: mySignature(), accepted: signed ? { signature: signed.sig, name: signed.name, initials: signed.initials, picks: signed.picks, date: signed.date, when: signed.when } : null });
-  const c = pgtProposalChecks(p, built);
+  const c = PAGE.checks(p, built);
   if (!mySignature()) c.errors.push('Your signature is not on this tablet yet. Tap "Set up my signature".');
   if (S.signed && !signed) c.notes.push('The proposal changed after the customer signed, so the signature is left off. Have them sign again.');
   return { p, built, signed, errors: c.errors, notes: c.notes };
@@ -3501,7 +3514,7 @@ function renderProposal() {
   return r;
 }
 /** Redraw soon, only while it is on screen: typing stays quick. */
-function proposalChanged() { if (S.step === 'proposal' && !propTimer) propTimer = setTimeout(renderProposal, 200); }
+function proposalChanged() { if (PAGE.shown() && !propTimer) propTimer = setTimeout(renderProposal, 200); }
 
 // The pages drawn from the same commands as the PDF, so the screen is what prints.
 const pics = new Map();
@@ -3595,9 +3608,9 @@ $('sigOk').addEventListener('click', () => {
   }
   if (!name) { say('Type the name under the signature.'); $('sigName').focus(); return; }
   const now = new Date(), was = S.signed;
-  S.signed = { hash: JSON.stringify(r.p), sig: img, name, initials: r.p.choice ? $('sigInit').value.trim() || initialsOf(name) : '', picks: r.p.choice ? picks.slice() : [],
-    leadRows: asSigned ? S.signed.leadRows : leadRates(), date: now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }),
-    when: now.toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) };
+  S.signed = Object.assign({ hash: JSON.stringify(r.p), sig: img, name, initials: r.p.choice ? $('sigInit').value.trim() || initialsOf(name) : '', picks: r.p.choice ? picks.slice() : [],
+    date: now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }),
+    when: now.toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }, PAGE.signExtra());
   S.signed.acc = pgtAccepted(r.p, S.signed.picks, rates);
   // signed again after a change: the deposits already taken stay with the job
   if (was) ['pays', 'folder', 'email'].forEach(k => { if (was[k] !== undefined) S.signed[k] = was[k]; });
@@ -3623,11 +3636,11 @@ $('ppView').addEventListener('click', () => {
 });
 $('ppSign').addEventListener('click', () => openSheet('customer'));
 $('mySigBtn').addEventListener('click', () => openSheet('me'));
-$('seeProp').addEventListener('click', () => { setStep('proposal'); save(); $('prevH').scrollIntoView({ block: 'start' }); });
+$('seeProp').addEventListener('click', PAGE.show);
 
 // ---------- after signing: the deposit, its receipt and one email with both (pgt/receipt.js; Apps Script pgt_finish)
 // S.signed carries it: { acc (what was accepted, frozen), pays: [saved payments], pay (typed; tried = sent once with no full answer, saved = recorded but the email failed), email, file, sends, lastTo, folder }.
-const SIGNED_JOBS = 'agm-pgt-signed';
+const SIGNED_JOBS = PAGE.key;
 let finBusy = false;
 /** Jobs signed on this tablet, newest first, so a deposit that comes later can still get its receipt. */
 const signedKey = j => j.signed.when + '|' + j.quoteNumber;
@@ -3651,8 +3664,7 @@ $('signedList').addEventListener('click', e => {
   if (!S.signed && (S.quoteNumber || S.customer.name) && !sure(b)) { setTimeout(showSignedJobs, 4100); return; }
   if (S.signed) keepSigned();
   const j = signedJobs().find(x => signedKey(x) === signedKey(key));
-  if (S.quoteNumber !== j.quoteNumber && photos.length) { showPhotos('Save or remove the waiting photos first: they belong to the job on the screen.'); return; }
-  S = j; lastPdf = null; matPick = null; save(); boot(); setStep('proposal'); openFinish();
+  if (PAGE.open(j)) openFinish();
 });
 
 const finSay = (t, bad) => { const m = $('finMsg'); m.textContent = t; m.style.color = bad ? 'var(--red)' : ''; };
@@ -3696,7 +3708,7 @@ $('finDep').addEventListener('click', e => {
   const b = e.target.closest('[data-dep]'), g = S.signed; if (!b || finBusy) return;
   if (b.dataset.dep === 'yes' && !g.pay) {
     const now = new Date(), due = pgtDepositDue(g.acc, g.pays) || pgtPayment(g.acc, g.pays, 0, '').balance;
-    g.pay = { no: (g.acc.quote || 'PGT') + '-' + (g.pays.length + 1), amountText: due.toFixed(2), method: '', check: '', date: now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+    g.pay = { no: (g.acc.quote || PAGE.no) + '-' + (g.pays.length + 1), amountText: due.toFixed(2), method: '', check: '', date: now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
       when: now.toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) };
     $('finAmount').value = g.pay.amountText; $('finCheck').value = '';
   } else if (b.dataset.dep === 'no') g.pay = null;
@@ -3720,7 +3732,7 @@ $('finGo').addEventListener('click', async () => {
   const f = g.file ? null : propPdf();
   if (!g.file && !(f && f.signed)) { finSay('The proposal changed after it was signed, so the signed copy can\'t be made. Have them sign again.', true); return; }
   const rec = pay && buildPgtReceiptPdf(g.acc, pay, { logo: AGM_LOGO }).doc.base64(), base = [S.quoteNumber, S.jobName || S.customer.name].filter(Boolean).join(' ').replace(/[\/\\:]/g, '-');
-  const input = { folderName: pgtFolderName(S), folderId: g.folder || folderIdFor(), quote: g.acc.quote, job: g.acc.job, name: g.name,
+  const input = { folderName: PAGE.folderName(), folderId: g.folder || folderIdFor(), quote: g.acc.quote, job: g.acc.job, name: g.name,
     signed: g.file ? { fileId: g.file } : { name: f.name, base64Content: f.b64 },
     receipt: pay ? { name: base + ' Deposit receipt ' + pay.no + ' ' + pay.when.replace(/[\/:]/g, '.').replace(/,/g, '') + '.pdf', base64Content: rec } : null,
     deposit: pay ? { row: pgtDepositRow(g.acc, pay), received: usd(pay.received), balance: usd(pay.balance) } : null,
@@ -4001,8 +4013,8 @@ function render() {
   $('saveBtn').disabled = !priced.ok; $('draftBtn').disabled = !priced.ok; proposalChanged();
 }
 
-// ---------- backend: the Apps Script through the app link (public build) or google.script.run
-let mcp = null, lastPdf = null;
+// ---------- backend: the Apps Script through the app link (public build) or google.script.run. The PGT and Glass pages; build.js puts it inside each page's script.
+let mcp = null;
 const backend = (() => {
   if (!window.AGM_PUBLIC) return null;
   const P = new URLSearchParams(location.search); let k = P.get('k') || '', a = P.get('a') || '';
@@ -4010,7 +4022,7 @@ const backend = (() => {
   if (!k || !(a || window.AGM_DEPLOYMENT)) return { missing: true };
   const dep = window.AGM_DEPLOYMENT || a, url = 'https://script.google.com/macros/s/' + encodeURIComponent(dep) + '/exec';
   return { callTool: async (server, tool, input) => {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), tool === 'pgt_save' ? 240000 : 60000);
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), /_save$/.test(tool) ? 240000 : 60000);
     let r, j;
     try { r = await fetch(url, { method: 'POST', body: JSON.stringify({ a: tool, k, input }), redirect: 'follow', signal: ctl.signal }); }
     catch (e) { clearTimeout(t); throw { code: 'server_unavailable', message: e && e.name === 'AbortError' ? 'Google took too long' : 'no signal, or Google blocked the call' }; }
@@ -4024,6 +4036,7 @@ const backend = (() => {
 const gas = window.google && google.script && google.script.run ? { callTool: (server, tool, input) => new Promise((ok, bad) => google.script.run
   .withSuccessHandler(p => ok({ payload: p })).withFailureHandler(e => bad({ code: 'tool_error', message: (e && e.message) || String(e) })).api(tool, input)) } : null;
 
+let lastPdf = null;
 async function doSave(payload) {
   const r = await mcp.callTool('Apps Script', 'pgt_save', payload);
   return r.payload;
@@ -4247,17 +4260,17 @@ function headerUndo(n) { $('undoBtn').disabled = !n; $('undoBtn').textContent = 
 /** How many red items the whole job has. Tapping it goes to them (the page's goFix). */
 function headerFix(n) { $('hFix').hidden = !n; $('hFixN').textContent = n; $('hFix').setAttribute('aria-label', n + ' to fix'); }
 $('hFix').addEventListener('click', () => goFix());
-/** Same job on both pages: the switch takes the quote number and customer along. Each page has carryOut() (its job), carryHere()
+/** Same job on every page: the switch takes the quote number and customer along. Each page has carryOut() (its job), carryHere()
  *  ({ quote, blank, loses }: what is open, and what starting another would lose) and carryIn(job, fresh). */
 const CARRY = 'agm-carry', CARRY_KEPT = 'agm-carry-kept', digits = v => String(v || '').replace(/\D/g, '');
-document.querySelector('.hsw a').addEventListener('click', () => { try { sessionStorage.setItem(CARRY, JSON.stringify(carryOut())); } catch (e) { /* nothing goes along */ } });
+document.querySelectorAll('.hsw a').forEach(a => a.addEventListener('click', () => { try { sessionStorage.setItem(CARRY, JSON.stringify(Object.assign({ from: document.querySelector('.hsw [aria-current]').textContent }, carryOut()))); } catch (e) { /* nothing goes along */ } }));
 function headerArrive() {
   let c = null, kept = ''; try { c = JSON.parse(sessionStorage.getItem(CARRY)); sessionStorage.removeItem(CARRY); kept = sessionStorage.getItem(CARRY_KEPT); } catch (e) { /* none */ }
   if (!c || !digits(c.quote)) return;
   const here = carryHere(), pair = digits(c.quote) + '|' + digits(here.quote);
   if (here.blank || digits(here.quote) === digits(c.quote)) { carryIn(c, false); return; }
   if (kept === pair) return;   // already asked
-  const mine = here.quote || 'another job', from = document.querySelector('.hsw a').textContent;
+  const mine = here.quote || 'another job', from = c.from || document.querySelector('.hsw a').textContent;
   $('carryText').textContent = from + ' has ' + c.quote + ' open; this page still has ' + mine + '. Starting ' + c.quote + ' here replaces it, and Undo brings it back.';
   $('carryGo').textContent = 'Start ' + c.quote; $('carryNo').textContent = 'Keep ' + mine; $('carryQ').hidden = false;
   $('carryNo').onclick = () => { $('carryQ').hidden = true; try { sessionStorage.setItem(CARRY_KEPT, pair); } catch (e) { /* asks again */ } };
