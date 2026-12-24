@@ -152,6 +152,7 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
 .seg button{min-height:48px;padding:8px 22px;border:1px solid var(--line);border-radius:24px;background:var(--bg);cursor:pointer;font-weight:600}
 .seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .chips button{min-height:48px;padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;text-align:left}
+.chips button:disabled{opacity:.45;cursor:default}
 .chips small,.series small{display:block;font-size:12px;color:var(--mute)}
 .chips button[aria-pressed=true],.series button[aria-pressed=true],.lays button[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
 [hidden]{display:none!important}
@@ -209,10 +210,11 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
       <label class="f">Job name / unit<input id="j_jobName" autocomplete="off"></label>
       <label class="f" style="grid-column:1/-1">Job address<input id="j_address" autocomplete="off"></label>
       <label class="f">ClearQuote #<input id="j_pgtQuote" inputmode="numeric" autocomplete="off"></label>
-      <label class="f">PGT lead time (working days)<input id="l_pgtDays" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">PGT lead time, if not the latest<input id="l_pgtDays" inputmode="numeric" autocomplete="off"></label>
       <label class="f">Lead time as of<input id="l_asOf" placeholder="12/16/26" autocomplete="off"></label>
       <label class="f">Measure photos<input id="photos" type="file" accept="image/*" multiple></label>
     </div>
+    <p class="note" id="leadLine"></p>
     <div id="photoList"></div>
     <p class="note" id="photoMsg" role="status"></p>
     <details class="other cost" id="signedBox" hidden><summary>Signed on this tablet (<span id="signedN"></span>)</summary><div id="signedList"></div></details>
@@ -491,7 +493,8 @@ if (typeof module !== 'undefined') {
  *   options: [{                                   // one option = one series, priced on its own
  *     key: '1', series: 'SGD770', label: 'PGT SGD770', approval: 'Miami-Dade NOA ...',
  *     lines: [{ opening: 0, pgtLine: 1, pgtCost: 5148.84, pgtList: 10446,      // pgtCost = ClearQuote Dealer Cost, per unit
- *               table: { lowe: true, boxScreen: false, hdRail: false, glass: 'standard' | 't14' } }],
+ *               table: { lowe: true, boxScreen: false, hdRail: false, glass: 'standard' | 't14' (mono),
+ *                        coat: '' (the series' usual low-E) | 'shield' | 'max', tint: '' (clear) | 'gray' ... | 'other', tintText, frame: 'white' ... } }],
  *       // series (optional): this opening's own, e.g. a window beside the option's doors
  *       // no pgtCost: pgtList x (1 - the series' dealer discount); no pgtList either: the list from the price
  *       // tables (pricePgt's third argument, AGM's usual config; table = the options on top of it)
@@ -502,7 +505,7 @@ if (typeof module !== 'undefined') {
  *     overrides: { ... }                          // as job.overrides, for this option only
  *   }],
  *   pgtQuote: '1234567',                          // ClearQuote quote number (shown on the lines)
- *   leadTime: { pgtDays: 18, asOf: '12/16/26' },
+ *   leadTime: { pgtDays: 18, asOf: '12/16/26' },   // typed; blank = PGT's lead times in the rates (pgt.lead_time.*). rows: those rates as they were when signed
  *   proposal: { scope, scope_2, materials, glass, hardware, lead_series, exact_sizes, price_label },   // {size}, {size1}.. allowed
  *   overrides: {                                  // only to reproduce an old quote; each one is a yellow check
  *     taxRate: 0.095, manDayRate: 275, freight: 0,
@@ -516,7 +519,7 @@ if (typeof module !== 'undefined') {
  * list: the ClearQuote list-price table rows (pgt/rates/clearquote_list_<date>.csv, tab "ClearQuote list"), optional.
  */
 
-var PGT_ENGINE_VERSION = '0.4.0';
+var PGT_ENGINE_VERSION = '0.5.0';
 
 /** Series wording for drafted proposals (no prices). From the ClearQuote catalog notes, 12/16/26. */
 var PGT_SERIES = {
@@ -612,6 +615,95 @@ function pgtMullPrice(rows, m, rates) {
 function pgtVinyl(series) {
   var s = String(series || '').trim().toUpperCase();
   return PGT_SERIES[s] ? !!PGT_SERIES[s].vinyl : /^[A-Z]+5[45]\d\d/.test(s);
+}
+
+// ---------- glass, frame color, hardware and lead time (Colby 12/24/26): picked on the page, always on the proposal
+/** Glass colors to pick from; anything else is typed ('other'). Low-E: the price tables have Energy Shield on aluminum, Energy Shield Max on vinyl. */
+var PGT_TINTS = { clear: 'Clear', gray: 'Gray', bronze: 'Bronze', green: 'Green', azure: 'Azure blue', obscure: 'Obscure' };
+var PGT_COATS = { shield: 'Energy Shield', max: 'Energy Shield Max' };
+var PGT_FRAMES = { aluminum: ['white', 'bronze', 'black', 'clear anodized'], vinyl: ['white', 'beige', 'bronze', 'black', 'black / white', 'bronze / white'] };
+function pgtUsualCoat(series) { return pgtVinyl(series) ? 'max' : 'shield'; }
+
+/**
+ * The glass picked for a unit (t = its table options): { tint, coat, mono, words, extra }. words go on the proposal; extra = what
+ * the price tables don't have ('' when they do). Mono has no low-E unless one is picked.
+ */
+function pgtGlass(series, t) {
+  t = t || {};
+  var S = PGT_SERIES[String(series || '').trim().toUpperCase()] || {}, mono = t.glass === 't14', usual = pgtUsualCoat(series);
+  var coat = t.lowe === false ? '' : t.coat || (mono ? '' : usual);
+  var tint = t.tint || 'clear', color = tint === 'other' ? String(t.tintText || '').trim() : PGT_TINTS[tint] || tint;
+  var made = (mono ? '' : 'insulated ') + (S.impact === true ? 'laminated' : S.impact === false ? 'tempered' : '');
+  var words = [color, made.trim()].filter(Boolean).join(' ');
+  var also = [coat ? PGT_COATS[coat] + ' low-e' : '', !mono && pgtVinyl(series) ? 'argon' : ''].filter(Boolean);
+  words = (words + (also.length ? ' with ' + also.join(' and ') : '') + (mono ? ', not insulated' : '')).replace(/^\w/, function (c) { return c.toUpperCase(); });
+  var extra = [tint !== 'clear' ? (color || 'other').toLowerCase() + ' glass' : '', coat && (mono || coat !== usual) ? PGT_COATS[coat] + (mono ? ' on mono glass' : '') : ''].filter(Boolean).join(' and ');
+  return { tint: tint, coat: coat, mono: mono, words: words, extra: extra, untyped: tint === 'other' && !color };
+}
+/** A frame color the price tables don't have: they are white, and on aluminum bronze and black cost the same, clear anodized too on doors. '' = priced. */
+function pgtFrameExtra(series, frame) {
+  if (!frame || frame === 'white') return '';
+  return pgtVinyl(series) || (frame === 'clear anodized' && pgtKind(series) !== 'patio door') ? 'a ' + frame + ' frame' : '';
+}
+
+/** What `of` says about each unit, in words: one text when they all agree, else 'Den: ...; Bedroom: ...'. */
+function pgtByOpening(items, of) {
+  var groups = [];
+  items.forEach(function (it) {
+    var t = of(it), g = groups.filter(function (x) { return x.text === t; })[0];
+    if (!g) { g = { text: t, names: [] }; groups.push(g); }
+    var same = items.filter(function (x) { return x.opening === it.opening; }).every(function (x) { return of(x) === t; });
+    var name = (it.o.room || 'Opening ' + (it.opening + 1)) + (same ? '' : ' ' + pgtKind(it.series));
+    if (g.names.indexOf(name) < 0) g.names.push(name);
+  });
+  return groups;
+}
+
+/** Always the stainless steel package; sliding doors also get stainless rollers and raised handles (Colby 12/24/26), and say if a screen comes with them. */
+function pgtHardware(items) {
+  if (!items.length) return '';
+  var doors = items.filter(function (it) { return pgtKind(it.series) === 'patio door'; });
+  if (!doors.length) return 'Stainless steel package.';
+  var screens = pgtByOpening(doors, function (it) { return it.ln.table && it.ln.table.boxScreen ? 'yes' : 'no'; });
+  var yes = screens.filter(function (g) { return g.text === 'yes'; })[0];
+  var screen = !yes ? 'no screen included' : screens.length === 1 ? 'box screen included' : 'box screen included on ' + yes.names.map(pgtRoomWords).join(' & ') + ' only';
+  return 'Stainless steel package' + (doors.length < items.length ? '; patio doors have' : ' with') + ' stainless steel rollers, raised handles inside & out, ' + screen + '.';
+}
+
+/** The rate with PGT's lead time for a series: 'pgt.lead_time.aluminum.sliding_door'. One for each line of ClearQuote's daily lead time post. */
+function pgtLeadKey(series) {
+  var by = { 'patio door': 'sliding_door', 'French door': 'french_door', 'single hung window': 'single_hung', 'sliding window': 'sliding_window',
+    'picture window': 'picture_window', 'casement window': 'casement', 'projected window': 'casement', 'architectural window': 'architectural' }[pgtKind(series)];
+  return by ? 'pgt.lead_time.' + (pgtVinyl(series) ? 'vinyl.' : 'aluminum.') + by : '';
+}
+/** '2026-12-23', '12/23/2026' or '12/23/26' -> { text: '12/23/26', day: days since 1970 }; anything else null. */
+function pgtDay(v) {
+  var s = String(v || '').trim(), a = s.match(/^(\d{4})-(\d\d?)-(\d\d?)$/), b = s.match(/^(\d\d?)\/(\d\d?)\/(\d{4}|\d\d)$/);
+  var y = a ? a[1] : b ? (b[3].length === 2 ? '20' + b[3] : b[3]) : '', m = a ? a[2] : b ? b[1] : '', d = a ? a[3] : b ? b[2] : '';
+  return y ? { text: Number(m) + '/' + Number(d) + '/' + y.slice(2), day: Math.round(Date.UTC(Number(y), Number(m) - 1, Number(d)) / 864e5) } : null;
+}
+/**
+ * PGT's lead time for the job's slowest piece from the rates, a frame color that takes longer included: { days, asOf, missing: [series] }.
+ * Nothing with a series picked: null.
+ */
+function pgtLeadFromRates(job, items, rates, yellow) {
+  var rows = (job.leadTime || {}).rows || {};
+  function get(k) { return k in rows ? rows[k] : rates.has(k) ? rates.get(k) : null; }
+  var mine = items.filter(function (it) { return it.series; }), asOf = pgtDay(get('pgt.lead_time.as_of')), missing = [], days = 0, noFrame = {};
+  if (!mine.length) return null;
+  mine.forEach(function (it) {
+    var n = pgtNum(get(pgtLeadKey(it.series))), vinyl = pgtVinyl(it.series), frame = (it.ln.table || {}).frame || '';
+    if (n === null || isNaN(n)) { if (missing.indexOf(it.series) < 0) missing.push(it.series); return; }
+    var k = 'pgt.lead_time.' + (vinyl ? 'vinyl.color_add' : 'aluminum.anodized_add'), add = Number(get(k)) || 0;
+    if (!frame) noFrame[vinyl ? 'a color other than white' : 'anodized'] = add;
+    days = Math.max(days, n + ((vinyl ? frame && frame !== 'white' : /anodized/.test(frame)) ? add : 0));
+  });
+  if (!asOf || missing.length) return { days: null, asOf: '', missing: missing };
+  Object.keys(noFrame).forEach(function (k) { if (noFrame[k]) yellow('lead-frame', 'Pick the frame color: ' + k + ' adds ' + noFrame[k] + ' working days to the lead time'); });
+  if (mine.some(function (it) { return pgtGlass(it.series, it.ln.table).tint !== 'clear'; })) yellow('lead-glass', 'PGT can take longer for special glass: check the lead time with them');
+  var on = pgtDay(job.date), old = on ? on.day - asOf.day : 0, limit = pgtNum(get('pgt.lead_time.stale_days'));
+  if (limit !== null && old > limit) yellow('lead-old', 'The PGT lead times are from ' + asOf.text + ', ' + old + ' days before this quote: update them from ClearQuote');
+  return { days: days, asOf: asOf.text, missing: [] };
 }
 
 /**
@@ -749,7 +841,7 @@ function pgtListRows(rows) {
 
 /**
  * List price for one unit from the ClearQuote price tables (AGM's usual config), or why not.
- * spec = { series, config: 'XO' | 'OX' | 'OXO' ..., width, height (inches), opts: { lowe, boxScreen, hdRail, glass } }
+ * spec = { series, config: 'XO' | 'OX' | 'OXO' ..., width, height (inches), opts: { lowe, boxScreen, hdRail, glass, coat, tint, tintText, frame } }
  * Bands run from just over the band below up to the band's max (54 1/16 is in the 54-1/8 to 66 band).
  * A row with ui_max is priced by united inches (width + height): PW5540 / PW5440 step every 12".
  * Returns { ok, list, parts: [{ part, amount }], notes: [], row } or { ok: false, msg }.
@@ -777,6 +869,9 @@ function pgtListPrice(table, spec) {
   })[0];
   if (!r) return { ok: false, msg: series + (cfg ? ' ' + cfg : '') + ' ' + size + ' is outside the price tables' };
   if (r.base === null) return { ok: false, msg: series + (cfg ? ' ' + cfg : '') + ' ' + size + ' is not offered in AGM\'s usual config' + (r.note ? ' (' + r.note + ')' : '') };
+  // the tables are one glass and frame color: anything else needs its own ClearQuote cost
+  var extra = [pgtGlass(series, o).extra, pgtFrameExtra(series, o.frame)].filter(Boolean).join(' and ');
+  if (extra) return { ok: false, msg: extra + ' is not in the price tables for ' + series };
   var sq = r.price_by === 'sqft' ? w * h / 144 : 1;
   var parts = [], notes = [];
   function part(name, amt) { parts.push({ part: name, amount: money(amt) }); }
@@ -875,6 +970,13 @@ function pricePgtOption(job, opt, rates, list, mulls) {
     var rated = Array.from(new Set(op.items.filter(function (it) { return !it.mull && PGT_SERIES[it.series.toUpperCase()]; }).map(function (it) { return PGT_SERIES[it.series.toUpperCase()].impact; })));
     if (rated.length > 1) yellow('mixed-impact', room + ': impact and non-impact units in the same opening');
   });
+  var special = {};
+  items.forEach(function (it) {
+    if (it.mull || !it.series || it.source === 'table' || !it.unitCost) return;
+    var x = [pgtGlass(it.series, it.ln.table).extra, pgtFrameExtra(it.series, (it.ln.table || {}).frame)].filter(Boolean).join(' and ');
+    if (x) (special[x] = special[x] || []).push(it.name);
+  });
+  Object.keys(special).forEach(function (x) { yellow('pgt-cost-glass', special[x].join(', ') + ': check that the typed ClearQuote price is for ' + x); });
   Object.keys(tableNotes).forEach(function (n) { yellow('pgt-table-note', tableNotes[n].join(', ') + ': ' + n); });
   if (!(opt.lines || []).length) red('no-lines', label + ': no PGT lines entered');
   var usedSeries = Array.from(new Set(items.filter(function (it) { return !it.mull; }).map(function (it) { return it.series; })));
@@ -1087,12 +1189,19 @@ function pgtProposal(job, opt, ops, rates, red, yellow, seriesText) {
       kind + (n > 1 ? 's' : '') + (rooms.length ? ' in ' + Array.from(new Set(rooms)).join(' & ') : '') + '. ' + each.join('; ') + '.';
     yellow('proposal-draft', 'Scope drafted by the engine: read it before sending');
   }
+  // materials, glass and hardware come from what was picked for each unit (Colby 12/24/26)
+  var units = [].concat.apply([], ops.map(function (op) { return op.items; })).filter(function (it) { return !it.mull && it.series; });
+  function said(groups, sep) { return groups.length === 1 ? groups[0].text : groups.map(function (g) { return g.names.join(' & ') + ': ' + g.text; }).join(sep); }
+  var frames = pgtByOpening(units.filter(function (it) { return (it.ln.table || {}).frame; }), function (it) { return it.ln.table.frame; });
+  var finish = frames.length === 1 ? ', finish to be ' + frames[0].text : frames.length ? ', finish to be ' + frames.map(function (g) { return g.text + ' (' + g.names.map(pgtRoomWords).join(' & ') + ')'; }).join(' & ') : '';
+  var glassSays = units.length ? said(pgtByOpening(units, function (it) { return pgtGlass(it.series, it.ln.table).words; }), '; ') + '.' : '';
+  if (!P.glass && units.some(function (it) { return pgtGlass(it.series, it.ln.table).untyped; })) yellow('proposal-glass-other', 'Type what the other glass is');
   var text = {
     scope: pgtFillSizes(scope, sizes),
     scope_2: pgtFillSizes(P.scope_2 || '', sizes),
-    materials: pgtFillSizes(P.materials || (parts && parts.materials) || ('PGT ' + series + ' series ' + (S && S.vinyl ? 'vinyl' : 'aluminum') + ' ' + kind + (n > 1 ? 's' : '') + '.'), sizes),
-    glass: pgtFillSizes(P.glass || '', sizes),
-    hardware: pgtFillSizes(P.hardware || '', sizes)
+    materials: pgtFillSizes(P.materials || (parts && parts.materials.replace(/\.$/, finish + '.')) || ('PGT ' + series + ' series ' + (S && S.vinyl ? 'vinyl' : 'aluminum') + ' ' + kind + (n > 1 ? 's' : '') + finish + '.'), sizes),
+    glass: pgtFillSizes(P.glass || glassSays, sizes),
+    hardware: pgtFillSizes(P.hardware || pgtHardware(units), sizes)
   };
   if (!text.glass) yellow('proposal-glass', 'No glass type wording');
   // Guard (as build_proposal.py): no exact measured size may reach the proposal unless the job asks for exact sizes
@@ -1108,11 +1217,13 @@ function pgtProposal(job, opt, ops, rates, red, yellow, seriesText) {
     });
   }
   var lt = job.leadTime || {};
-  var lead = '';
-  if (pgtNum(lt.pgtDays) !== null) {
-    var days = Number(lt.pgtDays) + Number(rates.get('pgt.lead_time.buffer_days'));
-    lead = (P.lead_series || seriesText) + ' series lead time' + (lt.asOf ? ' as of ' + lt.asOf : '') + ': ' + days + ' working days';
-  } else yellow('lead-time', 'No PGT lead time entered');
+  var lead = '', days = null, typedDays = pgtNum(lt.pgtDays) !== null;
+  // typed days win; else PGT's latest post, kept in the rates
+  var pgtLead = typedDays ? { days: Number(lt.pgtDays), asOf: lt.asOf || '' } : pgtLeadFromRates(job, units, rates, yellow);
+  if (pgtLead && pgtLead.days !== null) {
+    days = pgtLead.days + Number(rates.get('pgt.lead_time.buffer_days'));
+    lead = (P.lead_series || seriesText) + ' series lead time' + (pgtLead.asOf ? ' as of ' + pgtLead.asOf : '') + ': ' + days + ' working days';
+  } else if (pgtLead) yellow('lead-time', 'No PGT lead time on file' + (pgtLead.missing.length ? ' for ' + pgtLead.missing.join(', ') : '') + ': type it in the Job box');
   // price line names: each opening by its room (its place added when two would read the same), then everything together
   var what = function (op) { return op.lay.multi ? 'OPENING' : op.items[0] && /window/.test(pgtKind(op.items[0].series)) ? 'WINDOW' : 'DOOR'; };
   var typedLabel = P.price_label ? String(P.price_label).trim().replace(/:$/, '').toUpperCase() : '';
@@ -1124,7 +1235,7 @@ function pgtProposal(job, opt, ops, rates, red, yellow, seriesText) {
     return names.filter(function (x) { return x === nm; }).length > 1 ? nm + ' #' + (names.slice(0, i).filter(function (x) { return x === nm; }).length + 1) : nm;
   });
   var whats = Array.from(new Set(ops.map(what)));
-  return Object.assign(text, { lead: lead, leadDays: lead ? Number(lt.pgtDays) + Number(rates.get('pgt.lead_time.buffer_days')) : null,
+  return Object.assign(text, { lead: lead, leadDays: days, pgtDays: lead ? pgtLead.days : null, leadAsOf: lead ? pgtLead.asOf : '', leadSeries: P.lead_series || seriesText,
     sizes: sizes, headLabel: typedLabel || names[0] || 'PATIO DOOR', eachLabels: eachLabels,
     allLabel: typedLabel || (n === 2 ? 'BOTH ' : 'ALL ' + n + ' ') + (whats.length === 1 ? whats[0] : 'OPENING') + 'S',
     optionLabel: (job.options || []).length > 1 ? ', OPTION ' + (opt.key || '') + ' - ' + (opt.label || 'PGT ' + seriesText) : '' });
@@ -1186,7 +1297,8 @@ function pricePgt(job, rates, list, mulls) {
 if (typeof module !== 'undefined') {
   module.exports = { PGT_ENGINE_VERSION: PGT_ENGINE_VERSION, PGT_SERIES: PGT_SERIES, pgtCustomerKey: pgtCustomerKey,
     pricePgt: pricePgt, pricePgtOption: pricePgtOption, pgtDiscount: pgtDiscount, pgtListRows: pgtListRows, pgtListPrice: pgtListPrice,
-    pgtLayout: pgtLayout, pgtFrameSize: pgtFrameSize, pgtMeasuredFrame: pgtMeasuredFrame, pgtRoomWords: pgtRoomWords, pgtTakeOff: pgtTakeOff, pgtMullKey: pgtMullKey, pgtMullSize: pgtMullSize, pgtMullWidth: pgtMullWidth, pgtMullRows: pgtMullRows, pgtMullPrice: pgtMullPrice, pgtKind: pgtKind };
+    pgtLayout: pgtLayout, pgtFrameSize: pgtFrameSize, pgtMeasuredFrame: pgtMeasuredFrame, pgtRoomWords: pgtRoomWords, pgtTakeOff: pgtTakeOff, pgtMullKey: pgtMullKey, pgtMullSize: pgtMullSize, pgtMullWidth: pgtMullWidth, pgtMullRows: pgtMullRows, pgtMullPrice: pgtMullPrice, pgtKind: pgtKind,
+    PGT_TINTS: PGT_TINTS, PGT_COATS: PGT_COATS, PGT_FRAMES: PGT_FRAMES, pgtUsualCoat: pgtUsualCoat, pgtGlass: pgtGlass, pgtFrameExtra: pgtFrameExtra, pgtHardware: pgtHardware, pgtLeadKey: pgtLeadKey, pgtDay: pgtDay };
 }
 
 /**
@@ -1380,15 +1492,24 @@ function pgtLongDate(iso) {
 
 /**
  * The proposal Doc's fields from a priced job: { fields: { quote, date, job_name, ... }, priceLines: [text] }.
- * Wording comes from the first option (all options share it, as before); price lines from pgtPriceTexts.
+ * Wording comes from the first option, except glass, hardware and lead time when they differ by option; price lines from pgtPriceTexts.
  * edits: { scope, scope_2, materials, glass, hardware, lead } typed on the page win over the drafted text.
  */
 function pgtProposalFields(job, priced, edits) {
   var c = job.customer || {};
   var items = priced.items || [], lines = pgtPriceTexts(items);
-  var p = items.length ? items[0].proposal : {};
   var e = edits || {};
-  function pick(k) { return e[k] !== undefined && e[k] !== null && String(e[k]).trim() !== '' ? String(e[k]).trim() : (p[k] || ''); }
+  // glass, hardware and lead time can differ by option: then each option says its own
+  function drafted(k) {
+    var all = items.map(function (it) { return it.proposal[k] || ''; });
+    if (['glass', 'hardware', 'lead'].indexOf(k) < 0 || all.every(function (t) { return t === all[0]; })) return all[0] || '';
+    if (k !== 'lead') return items.map(function (it, i) { return 'Option ' + (it.key || i + 1) + ': ' + (all[i] || 'not picked.'); }).join(' ');
+    var q = items.map(function (it) { return it.proposal; }).filter(function (x) { return x.lead; }), names = q.map(function (x) { return x.leadSeries; });
+    if (q.length < items.length) return '';
+    if (q.every(function (x) { return x.leadDays === q[0].leadDays && x.leadAsOf === q[0].leadAsOf; })) return q[0].lead.replace(q[0].leadSeries, names.filter(function (n, i) { return names.indexOf(n) === i; }).join(' & '));
+    return 'Lead time' + (q[0].leadAsOf ? ' as of ' + q[0].leadAsOf : '') + ': ' + q.map(function (x) { return x.leadSeries + ' ' + x.leadDays + ' working days'; }).join(', ');
+  }
+  function pick(k) { return e[k] !== undefined && e[k] !== null && String(e[k]).trim() !== '' ? String(e[k]).trim() : drafted(k); }
   return {
     fields: {
       quote: String(job.quoteNumber || ''), date: pgtLongDate(job.date),
@@ -1504,6 +1625,19 @@ function pgtFillFromMeasure(rows, rates) {
     if (val(r, 'To check')) check.push(name + ': ' + val(r, 'To check'));
     return o;
   });
+  // the glass and frame as the page keeps them; only what isn't the usual clear, insulated glass
+  function picks(r) {
+    var t = { glass: mono(val(r, 'Insulated')) ? 't14' : 'standard', lowe: !no(val(r, 'Low-E')), boxScreen: !!val(r, 'Screen') && !no(val(r, 'Screen')) };
+    var g = val(r, 'Glass').toLowerCase().replace('grey', 'gray'), f = val(r, 'Frame finish').toLowerCase();
+    var tint = Object.keys(PGT_TINTS).filter(function (k) { return g.indexOf(k) >= 0; });
+    if (g && !(tint.length === 1 && tint[0] === 'clear')) { if (tint.length === 1) t.tint = tint[0]; else { t.tint = 'other'; t.tintText = val(r, 'Glass'); } }
+    // mono laminated only comes with Energy Shield Max; non-impact mono has no low-E
+    if (t.glass === 't14' && val(r, 'Low-E') && t.lowe && !no(val(r, 'Impact'))) t.coat = 'max';
+    var frame = /anod/.test(f) ? 'clear anodized' : PGT_FRAMES.vinyl.concat(PGT_FRAMES.aluminum).filter(function (k) { return k === f; })[0];
+    if (frame) t.frame = frame; else if (f) check.push((val(r, 'Room') || 'Opening') + ': pick the frame color (the sheet says ' + f + ')');
+    return t;
+  }
+  var tables = sorted.map(picks);
   var type = all('Customer type'), mat = all('Material').map(function (x) { return x.toLowerCase(); }), says = [];
   function say(k, words) { var v = all(k); if (v.length === 1) says.push(words(v[0])); else if (v.length > 1) says.push(k.toLowerCase() + ' differs by opening'); }
   say('Impact', function (v) { return no(v) ? 'non-impact' : 'impact'; });
@@ -1516,7 +1650,7 @@ function pgtFillFromMeasure(rows, rates) {
   say('Grids', function (v) { return no(v) ? 'no grids' : 'grids ' + v; });
   return { openings: openings, check: check, says: says.join(', '), file: all('Sheet file')[0] || '',
     customerType: type.length === 1 ? type[0].toLowerCase() : '', material: mat.length === 1 && /^(aluminum|vinyl)$/.test(mat[0]) ? mat[0] : '',
-    tables: sorted.map(function (r) { return { glass: mono(val(r, 'Insulated')) ? 't14' : 'standard', lowe: !no(val(r, 'Low-E')), boxScreen: !!val(r, 'Screen') && !no(val(r, 'Screen')) }; }) };
+    tables: tables };
 }
 
 if (typeof module !== 'undefined') {
@@ -2318,7 +2452,11 @@ function pgtProposalChecks(p, built) {
   var errors = [], notes = [];
   if (!p.quote) errors.push('Enter the quote number');
   if (!p.prices.length) errors.push('No price yet');
-  [['attn', 'customer name'], ['job_address', 'job address'], ['materials', 'materials'], ['glass', 'glass type'], ['hardware', 'hardware'], ['lead', 'lead time']]
+  // never signed or sent without these (Colby 12/24/26: 98166 went out with all three blank)
+  if (!p.glass) errors.push('The glass type is blank: pick the glass on the Product tab');
+  if (!p.hardware) errors.push('The hardware is blank on the proposal');
+  if (!p.lead) errors.push('The lead time is blank: type the PGT lead time in the Job box');
+  [['attn', 'customer name'], ['job_address', 'job address'], ['materials', 'materials']]
     .forEach(function (f) { if (!String(p[f[0]] || '').trim()) notes.push('The ' + f[1] + ' is blank on the proposal'); });
   if (built && built.pages > 2) notes.push('The proposal runs to ' + built.pages + ' pages');
   return { errors: errors, notes: notes };
@@ -2641,7 +2779,10 @@ function barPicked(m) { const b = barsOf().find(x => x.size === pgtMullSize(m.mu
 const blankOption = n => ({ key: String(n), series: '', sers: {}, label: '', costs: {}, lists: {}, off: {}, tbl: {}, units: {}, mulls: {}, extras: [], sealant: '', screws: '' });
 // price-table options for one opening in one option (AGM's usual config is the default: Energy Shield on)
 const TBL = { lowe: true, boxScreen: false, hdRail: false, glass: 'standard' };
-const tblOf = (o, i) => Object.assign({}, TBL, isUnit(i) ? unitOf(o, i).tbl : (o.tbl || {})[i]);
+// the glass and frame picked for a multipart opening count for each of its units, unless a unit has its own
+const GLASS = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'frame'];
+const glassIn = t => Object.fromEntries(GLASS.filter(k => t && t[k] !== undefined).map(k => [k, t[k]]));
+const tblOf = (o, i) => isUnit(i) ? Object.assign({}, TBL, glassIn((o.tbl || {})[S.openings.findIndex(x => unitsOf(x).some(u => u.id === i))]), unitOf(o, i).tbl) : Object.assign({}, TBL, (o.tbl || {})[i]);
 // a price line is an opening ('0', '1' ...) or a unit of a multipart opening (its id)
 const isUnit = ref => String(ref).charAt(0) === 'u';
 const unitOf = (o, id) => (o.units[id] = o.units[id] || { series: '', cost: '', list: '' });
@@ -2719,6 +2860,14 @@ async function loadLiveRates() {
 }
 
 // ---------- the engine job from the page
+// PGT's lead times change daily: a signed proposal keeps the ones it was signed with, until something else on it changes
+let asSigned = false;
+const leadRates = () => Object.fromEntries(Object.entries(rates.all()).filter(([k]) => k.startsWith('pgt.lead_time.')));
+function keepSignedLead() {
+  asSigned = !!(S.signed && S.signed.leadRows);
+  if (!asSigned) return;
+  try { const j = toJob(); asSigned = !!signedFor(pgtProposalData(j, pricePgt(j, rates, listTable || undefined, mullTable || undefined))); } catch (e) { asSigned = false; }
+}
 // '2026-12-16' -> '12/16/26' (lead time as of the quote date when none is typed)
 const shortDate = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ''); return m ? m[2] + '/' + m[3] + '/' + m[1].slice(2) : ''; };
 const numOr = v => v === '' || v == null ? null : Number(v);
@@ -2736,7 +2885,7 @@ function toJob() {
   PKEYS.forEach(k => { if (S.proposal[k] && S.proposal[k].trim()) P[k] = S.proposal[k].trim(); });
   P.exact_sizes = !!S.proposal.exact_sizes;
   return { quoteNumber: S.quoteNumber, date: S.date, customerType: S.customerType, customer: S.customer, jobName: S.jobName, address: S.address,
-    pgtQuote: S.pgtQuote, leadTime: { pgtDays: S.leadTime.pgtDays === '' ? null : Number(S.leadTime.pgtDays), asOf: S.leadTime.asOf || shortDate(S.date) },
+    pgtQuote: S.pgtQuote, leadTime: { pgtDays: S.leadTime.pgtDays === '' ? null : Number(S.leadTime.pgtDays), asOf: S.leadTime.asOf || shortDate(S.date), rows: asSigned ? S.signed.leadRows : undefined },
     openings: S.openings.map(engineOpening),
     options: opts, proposal: P };
 }
@@ -2945,8 +3094,55 @@ function renderProduct() {
       <p class="note" style="margin:0">Seen from outside. X slides, O is fixed.${used}</p>
       <div class="lays">${templatesFor(series).map(t => `<button type="button" data-tpl="${t.id}" aria-pressed="${t === now}">${templatePic(t, series)}<span>${esc(t.name)}</span></button>`).join('')}</div>
       ${!now && (x.config || x.multi) ? `<p class="note">This opening has its own layout (${esc(shapeText(x, series))}), set on the Sizes tab. Picking a picture replaces it.</p>` : ''}
+      ${glassHtml(o, series)}
       <p><button type="button" class="btn primary" data-step="sizes">Next: sizes</button></p>` : ''}`;
 }
+
+// ---------- the glass and the frame color (Colby 12/24/26): clear with Energy Shield unless picked here, and always on the proposal
+let glassAll = null, glassSays = '';   // glassAll: the box "every opening the same" as tapped; null = ticked when they are the same now
+const glassOf = (o, i) => { const t = tblOf(o, i), g = pgtGlass(seriesOf(o, i), t); return [g.tint, t.tintText || '', g.coat, g.mono, t.frame || ''].join('|'); };
+const glassSame = o => { const k = S.openings.map((x, i) => i).filter(i => !o.off[i] && seriesOf(o, i)); return k.every(i => glassOf(o, i) === glassOf(o, k[0])); };
+function glassHtml(o, series) {
+  const t = tblOf(o, S.op), g = pgtGlass(series, t), impact = seriesInfo(series).impact, many = S.openings.length > 1, typed = (S.proposal.glass || '').trim();
+  const chips = (k, list, now) => `<div class="chips" role="group" data-group="${k}">${list.map(([v, name, no]) => `<button type="button" data-glass="${k}.${esc(v)}" aria-pressed="${v === now}" ${no ? 'disabled' : ''}>${esc(name)}</button>`).join('')}</div>`;
+  const extra = [g.extra, pgtFrameExtra(series, t.frame)].filter(Boolean).join(' and '), ref = S.openings[S.op].multi ? null : S.op;
+  const has = ref !== null && (o.costs[ref] || o.lists[ref]);
+  return `<h3>4. Glass and frame color</h3>
+    ${many ? `<label class="chk"><input type="checkbox" id="glassAll" ${(glassAll === null ? glassSame(o) : glassAll) ? 'checked' : ''}> The same for every opening</label>` : ''}
+    <p class="sub">Glass color</p>${chips('tint', Object.entries(PGT_TINTS).concat([['other', 'Other']]), g.tint)}
+    ${g.tint === 'other' ? `<label class="f" style="max-width:320px;margin-top:8px">Other glass<input id="tintText" value="${esc(t.tintText || '')}" placeholder="Rain, Solarcool bronze" autocomplete="off"></label>` : ''}
+    <p class="sub">Low-E</p>${chips('coat', [['shield', 'Energy Shield', g.mono], ['max', 'Energy Shield Max', g.mono && !impact], ['none', 'None']], g.coat || 'none')}
+    <p class="sub">Made up as</p>${chips('mono', [['no', 'Insulated'], ['yes', 'Mono (one piece)']], g.mono ? 'yes' : 'no')}
+    <p class="sub">Frame color</p>${chips('frame', PGT_FRAMES[pgtVinyl(series) ? 'vinyl' : 'aluminum'].map(f => [f, f.charAt(0).toUpperCase() + f.slice(1)]), t.frame || '')}
+    <p class="note" role="status">${esc(glassSays)}${glassSays ? '<br>' : ''}On the proposal: ${esc(typed || g.words + '.')}${typed ? ' <b>This was typed on the Proposal tab and stays as typed.</b>' : ''}</p>
+    ${extra && !has && inTable(series) ? `<div class="flag yellow cost">The price tables don't have ${esc(extra)} on the ${esc(series)}: type the ClearQuote price on the PGT cost tab.</div>` : ''}`;
+}
+/** A pick for the opening shown, or for all of them. Typed PGT prices were for the glass before, so they go (Undo brings them back). */
+function pickGlass(k, v) {
+  const o = S.options[S.active], all = glassAll === null ? glassSame(o) : glassAll; let gone = false;
+  S.openings.forEach((x, i) => {
+    if (i !== S.op && !all) return;
+    const s = seriesOf(o, i), was = glassOf(o, i), cur = Object.assign({}, tblOf(o, i));
+    if (k === 'tint') cur.tint = v === 'clear' ? '' : v;
+    else if (k === 'coat') { cur.lowe = v !== 'none'; cur.coat = v === 'none' || (v === pgtUsualCoat(s) && cur.glass !== 't14') ? '' : v; }
+    else if (k === 'mono') { cur.glass = v === 'yes' ? 't14' : 'standard'; cur.coat = ''; cur.lowe = true; }
+    else if (PGT_FRAMES[pgtVinyl(s) ? 'vinyl' : 'aluminum'].includes(v)) cur.frame = cur.frame === v && i === S.op ? '' : v;
+    o.tbl[i] = cur;
+    const units = unitsOf(x).map(u => o.units[u.id]).filter(Boolean);
+    units.forEach(u => { if (u.tbl) GLASS.forEach(g => { delete u.tbl[g]; }); });
+    if (was === glassOf(o, i) || (k === 'frame' && !pgtFrameExtra(s, v) && !pgtFrameExtra(s, was.split('|')[4]))) return;
+    if (o.costs[i] || o.lists[i] || units.some(u => u.cost || u.list)) gone = true;
+    delete o.costs[i]; delete o.lists[i]; units.forEach(u => { u.cost = ''; u.list = ''; });
+  });
+  if (gone) histAt = 0;   // its own Undo step
+  glassSays = gone ? 'The typed PGT price was for the glass or frame before, so it was cleared. Undo brings it back.' : '';
+}
+document.addEventListener('input', e => {
+  if (e.target.id !== 'tintText') return;
+  const o = S.options[S.active], all = glassAll === null ? glassSame(o) : glassAll, v = e.target.value;
+  S.openings.forEach((x, i) => { if (i === S.op || (all && tblOf(o, i).tint === 'other')) o.tbl[i] = Object.assign({}, o.tbl[i], { tintText: v }); });
+  save(); render(false);
+});
 /** A few words for an opening's layout: 'XO', 'multipart'. */
 const shapeText = (o, series) => { const t = pickedTemplate(o, series); return o.multi ? (t ? t.name : 'multipart') : o.config || ''; };
 function pickTemplate(id) {
@@ -2971,6 +3167,9 @@ function pickSeries(series) {
     if (s === before[i]) return;
     // typed prices were for the other series
     delete opt.costs[i]; delete opt.lists[i];
+    // a frame color or low-E the new material doesn't have, or that is now its usual one
+    const t = opt.tbl[i];
+    if (t) { if (t.frame && !PGT_FRAMES[pgtVinyl(s) ? 'vinyl' : 'aluminum'].includes(t.frame)) t.frame = ''; if (t.coat && t.glass !== 't14') t.coat = t.coat === pgtUsualCoat(before[i]) || t.coat === pgtUsualCoat(s) ? '' : t.coat; }
     unitsOf(x).forEach(u => { delete opt.units[u.id]; }); opt.mulls = {};
     if (pgtKind(s) === pgtKind(before[i])) return;
     if (S.options.some(y => pickedTemplate(x, seriesOf(y, i)))) return;
@@ -2993,11 +3192,16 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.step) { setStep(d.step); save(); $('steps').scrollIntoView({ block: 'start' }); return; }
-  if (d.op !== undefined) { S.op = +d.op; matPick = null; save(); renderProduct(); }
+  if (d.op !== undefined) { S.op = +d.op; matPick = null; glassSays = ''; save(); renderProduct(); }
   else if (d.newop !== undefined) { matPick = null; addOpening(); }
   else if (d.mat) { const s = seriesOf(S.options[S.active], S.op); matPick = s && (pgtVinyl(s) ? 'vinyl' : 'aluminum') === d.mat ? null : d.mat; renderProduct(); }
   else if (d.series) { pickSeries(d.series); reshaped(); }
   else if (d.tpl) { pickTemplate(d.tpl); reshaped(); }
+  else if (d.glass) { const at = d.glass.indexOf('.'); pickGlass(d.glass.slice(0, at), d.glass.slice(at + 1)); reshaped(); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'glassAll') { glassAll = e.target.checked; renderProduct(); }
+  else if (e.target.id === 'tintText') renderProduct();
 });
 document.addEventListener('change', e => { if (e.target.id === 'otherSeries') { pickSeries(e.target.value.toUpperCase().trim()); reshaped(); } });
 
@@ -3199,7 +3403,7 @@ $('sigOk').addEventListener('click', () => {
   if (!name) { say('Type the name under the signature.'); $('sigName').focus(); return; }
   const now = new Date(), was = S.signed;
   S.signed = { hash: JSON.stringify(r.p), sig: img, name, initials: r.p.choice ? $('sigInit').value.trim() || initialsOf(name) : '', picks: r.p.choice ? picks.slice() : [],
-    date: now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }),
+    leadRows: asSigned ? S.signed.leadRows : leadRates(), date: now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }),
     when: now.toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) };
   S.signed.acc = pgtAccepted(r.p, S.signed.picks, rates);
   // signed again after a change: the deposits already taken stay with the job
@@ -3400,7 +3604,7 @@ function renderOption() {
       <td><input data-cost="${ref}" value="${esc(cost == null ? '' : cost)}" inputmode="decimal" ${dis} aria-label="PGT net each"></td>
       <td><input data-list="${ref}" value="${esc(list == null ? '' : list)}" inputmode="decimal" ${dis} aria-label="List each"></td>${hasTable ? `<td class="n" data-tl="${ref}">–</td>` : ''}</tr>` +
       (inTable(series) && !dis ? `<tr><td></td><td colspan="4" class="tbo">
-        <label><input type="checkbox" data-tb="${ref}.lowe" ${t.lowe && t.glass !== 't14' ? 'checked' : ''} ${t.glass === 't14' ? 'disabled' : ''}> Energy Shield ${seriesInfo(series).vinyl ? 'Max' : 'low-E'}</label>
+        <label><input type="checkbox" data-tb="${ref}.lowe" ${t.lowe && t.glass !== 't14' ? 'checked' : ''} ${t.glass === 't14' ? 'disabled' : ''}> ${PGT_COATS[t.coat || pgtUsualCoat(series)]} low-E</label>
         ${isDoor(series) ? `<label><input type="checkbox" data-tb="${ref}.boxScreen" ${t.boxScreen ? 'checked' : ''}> Box screen</label>` : ''}
         ${series === 'HR7610A' ? `<label><input type="checkbox" data-tb="${ref}.hdRail" ${t.hdRail ? 'checked' : ''}> Heavy-duty meeting rail</label>` : ''}
         ${isDoor(series) || t.glass === 't14' ? `<label><input type="checkbox" data-tb="${ref}.t14" ${t.glass === 't14' ? 'checked' : ''}> Mono glass (not insulated)</label>` : ''}
@@ -3454,9 +3658,9 @@ document.addEventListener('change', e => {
   if (t.dataset.off !== undefined) { const o = S.options[S.active]; if (t.checked) delete o.off[t.dataset.off]; else o.off[t.dataset.off] = true; save(); renderOption(); render(false); }
   else if (t.dataset.tb) {
     const o = S.options[S.active], [i, k] = t.dataset.tb.split('.'), cur = tblOf(o, i);
-    if (k === 't14') cur.glass = t.checked ? 't14' : 'standard'; else cur[k] = t.checked;
+    if (k === 't14') { cur.glass = t.checked ? 't14' : 'standard'; cur.coat = ''; cur.lowe = true; } else cur[k] = t.checked;
     if (isUnit(i)) unitOf(o, i).tbl = cur; else o.tbl[i] = cur;
-    save(); renderOption(); render(false);
+    save(); renderProduct(); renderOption(); render(false);
   }
   else if (t.dataset.m && t.tagName === 'SELECT') { const [i, k] = t.dataset.m.split('.'); S.openings[+i].multi[k] = t.value; if (k === 'mull') barPicked(S.openings[+i].multi); reshaped(); }
   else if (t.dataset.o || t.dataset.u || t.dataset.m || t.dataset.us) setTimeout(() => { renderProduct(); renderOption(); render(false); }, 0);   // after the next box has the focus
@@ -3509,8 +3713,8 @@ function removeOpening(i) {
   S.options.forEach(o => { o.costs = shiftMap(o.costs, i); o.lists = shiftMap(o.lists, i); o.off = shiftMap(o.off, i); o.tbl = shiftMap(o.tbl || {}, i); });
   reshaped();
 }
-/** One more opening, sized the way the last one was. */
-function addOpening() { S.openings.push(Object.assign(blankOpening(), { sizeBy: S.openings[S.openings.length - 1].sizeBy || 'frame' })); S.op = S.openings.length - 1; reshaped(); }
+/** One more opening, sized the way the last one was, with its glass and frame color. */
+function addOpening() { const n = S.openings.push(Object.assign(blankOpening(), { sizeBy: S.openings[S.openings.length - 1].sizeBy || 'frame' })) - 1; S.options.forEach(o => { o.tbl[n] = glassIn(tblOf(o, n - 1)); }); S.op = S.openings.length - 1; reshaped(); }
 $('addOpening').addEventListener('click', addOpening);
 /** Another option for the same openings: it starts on the Product tab, on its own series. */
 function addOption() {
@@ -3535,12 +3739,15 @@ function priceTable(it) {
 }
 /** Something about the doors is picked: a blank job has nothing to fix yet. */
 const begun = () => S.openings.some(o => o.width || o.height || o.config || o.multi) || S.options.some(o => o.series || Object.values(o.sers).some(Boolean));
+/** Under the Job box: what the proposal says, and where it comes from. */
+const leadText = t => !t ? '' : 'On the proposal: ' + t + (S.leadTime.pgtDays ? ' (typed here' : ' (PGT\'s latest post') + ' + ' + rates.get('pgt.lead_time.buffer_days') + ').';
 function render() {
   headerJob(S.quoteNumber, S.customer.name || S.jobName); headerFix(0);
   $('ratesLine').textContent = rates ? 'Rates: ' + rateNote : 'No rates loaded yet';
   $('jobSum').textContent = [S.quoteNumber, S.customer.name, S.jobName].filter(Boolean).join(' · ');
   $('stepBadge').hidden = true;
   if (!rates) { $('resCard').innerHTML = '<p>Waiting for the rates…</p>'; return; }
+  keepSignedLead();
   try { priced = pricePgt(toJob(), rates, listTable || undefined, mullTable || undefined); }
   catch (e) { priced = null; $('resCard').innerHTML = `<div class="flag red">${esc(e.message || e)}</div>`; return; }
   const job = toJob(), reds = new Set((priced.checks || []).filter(c => c.level === 'red').map(c => c.msg)).size;
@@ -3585,9 +3792,13 @@ function render() {
   const it = priced.items[S.active] || priced.items[0];
   $('barLabel').textContent = it ? it.proposal.priceLine.label.replace(/:$/, '') : 'Price';
   $('barPrice').textContent = it && priced.ok ? usd0(it.proposal.priceLine.price) : (priced.ok ? '–' : customerView() ? 'Not priced yet' : 'Check red items');
-  PKEYS.forEach(k => { const el = $('p_' + k); if (el && priced.items[0] && k !== 'price_label') el.placeholder = priced.items[0].proposal[k] || ''; });
+  const drafts = pgtProposalFields(job, priced).fields;
+  PKEYS.forEach(k => { const el = $('p_' + k); if (el && priced.items[0] && k !== 'price_label') el.placeholder = drafts[k] || ''; });
+  const lead = priced.items.map(x => x.proposal).filter(x => x.pgtDays).sort((a, b) => b.pgtDays - a.pgtDays)[0];
+  $('l_pgtDays').placeholder = lead && !S.leadTime.pgtDays ? lead.pgtDays + ' working days' : '';
+  $('leadLine').textContent = leadText(drafts.lead);
   if (priced.items[0]) $('p_price_label').placeholder = priced.items[0].proposal.priceLine.label.replace(/(, OPTION .*)?:$/, '');
-  $('l_asOf').placeholder = shortDate(S.date);
+  $('l_asOf').placeholder = lead && !S.leadTime.pgtDays ? lead.leadAsOf : shortDate(S.date);
   $('saveBtn').disabled = !priced.ok; $('draftBtn').disabled = !priced.ok; proposalChanged();
 }
 
