@@ -1277,6 +1277,10 @@ function priceShower(job, rates, priceList, variance) {
       return;
     }
     if (!hp && (p.hingeSide === 'right' ? openR : openL)) red(p.name + ' hinges on the ' + (p.hingeSide === 'right' ? 'right' : 'left') + ' end, which is open (no wall): there is nothing to hang it on.');
+    if (hp && hp.type !== 'door' && hp.type !== 'gap' && hp.channel === 'ceiling') {
+      hp.channelRefused = true;
+      yellow('A door hinges off the ' + (hp.ret ? 'return ' : '') + 'panel set to floor and ceiling clamps: that panel is priced with heavy-duty wall clamps (BFC90) and floor clamps instead.');
+    }
     if (hp && hp.type !== 'door' && hp.type !== 'gap' && (hp.channel === 'wall' || hp.channel === 'full' || hp.channel === 'curb')) {
       hp.channelRefused = true;
       yellow('A door hinges off the ' + (hp.ret ? 'return ' : '') + 'panel set to U-channel: U-channel can\'t carry a door, so that panel is priced with heavy-duty wall clamps (BFC90), not U-channel.');
@@ -1308,6 +1312,8 @@ function priceShower(job, rates, priceList, variance) {
   // 'wall' = channel at the wall(s) and the curb; 'full' = wall(s), curb and ceiling. (A slider's channel panel is set up apart.)
   // 'curb' = U-channel at the curb only, clamps on the wall (Colby 12/21/26): 3/16 off the height, 1/16 at the clamped wall edge.
   function inChannel(p) { return !!p && !p.slider && !p.channelRefused && (p.channel === 'wall' || p.channel === 'full' || p.channel === 'curb') && (p.type === 'panel' || p.type === 'notch' || p.type === 'step'); }   // a step panel's 'curb' is its knee wall (Colby 12/22/26)
+  // 'ceiling' = clamps at the floor (or knee wall) and the ceiling only, none on the wall (Colby 12/24/26); 1/16 off at each
+  function atCeiling(p) { return !!p && !p.slider && !p.channelRefused && !L.header && p.channel === 'ceiling' && (p.type === 'panel' || p.type === 'notch' || p.type === 'step'); }
   function wallGap(p) { return inChannel(p) && p.channel !== 'curb' ? R('size.uchannel_gap') : R('size.clamp_gap'); }
   function endGap(p, side) { return isDoor(p) ? doorGap(p, side) : isGap(p) ? 0 : wallGap(p); }
   function jointGap(a, b) {
@@ -1421,7 +1427,7 @@ function priceShower(job, rates, priceList, variance) {
     var name = counts[o.base] > 1 ? o.base + ' ' + (all.filter(function (q) { return q.type === p.type && !!q.ret === !!p.ret && q.index <= p.index; }).length) : o.base;
     // Trulite cuts a door 7/16 short for the sweep and every other piece 1/16 short (its top/bottom clearance):
     // an 80-1/16 panel is cut 80 and billed 80, not 82 (real TruShowers designs, 12/6/26).
-    var h = pieceHeight(p) + ool - (isDoor(p) ? (p.slider ? SL.hLess : R('size.sweep')) : isGap(p) ? 0 : inChannel(p) ? (p.channel === 'full' ? 2 : 1) * R('size.uchannel_gap') : p.channel === true ? R('size.uchannel_gap') : JGH);   // a u-channel panel: 3/16 at the curb (Core Rules), and 3/16 more at a ceiling channel
+    var h = pieceHeight(p) + ool - (isDoor(p) ? (p.slider ? SL.hLess : R('size.sweep')) : isGap(p) ? 0 : inChannel(p) ? (p.channel === 'full' ? 2 : 1) * R('size.uchannel_gap') : p.channel === true ? R('size.uchannel_gap') : (atCeiling(p) ? 2 : 1) * JGH);   // a u-channel panel: 3/16 at the curb (Core Rules), and 3/16 more at a ceiling channel
     // Header across the top (Core Rules, matches Trulite on Giguere, Mowen, Bay Tree, Hudson): doors lose 1-3/8 more
     // (header + top pivot / clearance), every other piece 7/8. Door 82 -> 80-3/16, panel 82 -> 81-1/16.
     if (L.header && !isGap(p) && !p.slider) h -= isDoor(p) ? R('size.pivot_door_top') : R('size.header_top');
@@ -1475,6 +1481,8 @@ function priceShower(job, rates, priceList, variance) {
       auto = pw <= 24 ? 3 : pw > 34 ? 4 : ph > 84 ? 4 : 3;
     }
     if (inChannel(src)) auto = src.channel === 'curb' ? walls * wallClamps(tall) : 0;   // held by the channel: no clamps unless entered (curb channel: the wall clamps only)
+    // floor and ceiling: 2 + 2, or 1 + 1 up to 12" wide (Colby 12/24/26)
+    if (atCeiling(src)) { auto = floorClamps(floorW) + floorClamps(p.raw.w); p.atCeiling = true; }
     p.channel = inChannel(src) ? src.channel : '';
     p.atWall = { left: !(p.leftN || (openL && p === pieces[0])), right: !(p.rightN || (openR && p === pieces[pieces.length - 1])) };   // for the drawing
     p.wallSides = walls; p.autoFloor = floorClamps(floorW); p.clampsEntered = src.clamps !== undefined && src.clamps !== '' && src.clamps !== null;
@@ -1544,7 +1552,7 @@ function priceShower(job, rates, priceList, variance) {
       var hi = handleInfo(SL ? (job.handle || SL.handle) : handle), bar = hi && (hi.name.match(/(\d+)" (square )?towel bar/) || [])[1];
       if (bar && p.w < +bar + R('size.towelbar_margin')) yellow(p.name + ' is ' + formatInches(p.w) + '" wide: a ' + bar + '" towel bar needs ' + formatInches(+bar + R('size.towelbar_margin')) + '"' + (+bar > 18 ? '. Pick an 18" bar' : ''));
     }
-    if (p.kind !== 'door' && p.kind !== 'gap' && p.kind !== 'transom' && !p.slider && !p.channel && p.clamps + (p.joints || 0) < R('default.min_clamps')) red(p.name + ' has fewer than ' + R('default.min_clamps') + ' anchors');
+    if (p.kind !== 'door' && p.kind !== 'gap' && p.kind !== 'transom' && !p.slider && !p.channel && !(p.atCeiling && p.raw.w <= 12 && p.clamps >= 2) && p.clamps + (p.joints || 0) < R('default.min_clamps')) red(p.name + ' has fewer than ' + R('default.min_clamps') + ' anchors');
   });
 
   // ---------- glass + fabrication (Trulite rates for this thickness)
@@ -1798,6 +1806,7 @@ function priceShower(job, rates, priceList, variance) {
       (slideW.length > 1 ? 'the doors should be ' + slideW.join(' and ') + ' wide' : 'the door should be ' + slideW[0] + ' wide') +
       ', overlap included. Trulite sometimes leaves the overlap off, and the door comes about 2" too narrow.' });
   }
+  if (L.header && all.some(function (p) { return p.channel === 'ceiling'; })) checks.push({ level: 'yellow', check: 'ceiling-clamps', msg: 'Ceiling clamps don\'t go with a header: the panels under it are priced with their usual clamps.' });
   if (pivot) checks.push({ level: 'yellow', check: 'trulite-pivot', msg: "Trulite's builder overcharges pivot cut-outs until Trulite fixes it (confirmed 12/16/26). The invoice bills the normal hinge notch, as the engine does." });
   // parts ordered from FHC (a handle Trulite doesn't sell) have nothing to check in Trulite
   var truCheck = vPart.filter(function (b) { return !fhcBuy(b.part); }).map(function (b) { return b.part; });
@@ -1808,7 +1817,7 @@ function priceShower(job, rates, priceList, variance) {
   return {
     version: SHOWER_ENGINE_VERSION,
     config: L.legacyConfig || pieces.map(function (p) { return (p.ret ? p.ret + '° return ' : '') + ({ door: 'door', panel: 'panel', notch: 'notch panel', step: 'step panel', transom: 'transom' })[p.kind]; }).join(' · '),
-    pieces: pieces.map(function (p) { return { name: p.name, kind: p.kind, ret: p.ret, hingeSide: p.hingeSide, hingeOff: p.hingeOff, hingePanel: !!p.hingePanel, notch: p.notch, notchOut: p.notchOut, t: p.t, corners: p.corners, mitre: p.mitreL || p.mitreR, raw: { w: money(p.raw.w), h: money(p.raw.h) }, block: p.w + ' x ' + p.h, w: p.w, h: p.h, sqft: p.sqft, shaped: p.shaped, clamps: p.clamps, channel: p.channel || undefined, pivot: (pivot && p.kind === 'door' && !p.slider) || undefined, anchors: p.atWall, jointRight: p.jointRight, jointLeft: p.jointLeft }; }),
+    pieces: pieces.map(function (p) { return { name: p.name, kind: p.kind, ret: p.ret, hingeSide: p.hingeSide, hingeOff: p.hingeOff, hingePanel: !!p.hingePanel, notch: p.notch, notchOut: p.notchOut, t: p.t, corners: p.corners, mitre: p.mitreL || p.mitreR, raw: { w: money(p.raw.w), h: money(p.raw.h) }, block: p.w + ' x ' + p.h, w: p.w, h: p.h, sqft: p.sqft, shaped: p.shaped, clamps: p.clamps, channel: p.channel || undefined, atCeiling: p.atCeiling || undefined, pivot: (pivot && p.kind === 'door' && !p.slider) || undefined, anchors: p.atWall, jointRight: p.jointRight, jointLeft: p.jointLeft }; }),
     glass: { thickness: t, type: gtype, sqft: money(sqft), rate: glassRate, amount: glass, mixed: pieces.some(function (p) { return p.t && p.t !== t; }), lines: glassLines },
     fab: fab, fabTotal: fabTotal,
     glassFabCalc: glassFabCalc,
@@ -2728,6 +2737,14 @@ function showerHardware(g, r, next) {
       out.push({ t: 'channel', edge: 'bottom' });
       if (ch === 'full') out.push({ t: 'channel', edge: 'top' });
     }
+    if (r.atCeiling) {   // floor and ceiling only: half at each, the odd one on the floor
+      var e0 = showerOpenEdges(g, r), nb = Math.ceil(n / 2), b0 = g.nh && g.notchLeft ? g.nd / g.w : 0, b1 = g.nh && !g.notchLeft ? 1 - g.nd / g.w : 1;
+      [['bottom', nb, b0, b1, 0], ['top', n - nb, 0, 1, 1]].forEach(function (c) {
+        var in3c = Math.min(3 / g.w, (c[3] - c[2]) / 2), wide = c[3] - c[2];
+        spots(c[1], e0.left ? c[2] + in3c : c[2] + wide * 0.2, e0.right ? c[3] - in3c : c[2] + wide * 0.8).forEach(function (x) { out.push({ t: 'clamp', edge: c[0], x: x, y: c[4] }); });
+      });
+      n = 0; sides = [];
+    }
     // on the walls first, as the engine counts them (1 up to 39" tall, 2 up to 80", then 3 a wall), at least one on the floor
     var tall = g.h - g.nh, per = tall <= 39 ? 1 : tall <= 80 ? 2 : 3;
     var wall = !sides.length ? 0 : ch ? n : r.hingePanel ? Math.min(n, 2 * sides.length) : Math.min(sides.length * per, Math.max(n - 1, 0) || n);
@@ -2902,8 +2919,8 @@ function drawShowerPdf(pg, T, D, box) {
       }
       var px = x + q.x * w, py = y0 + q.y * h + up(q.x);
       if (q.t === 'handle') { marks.push(function () { block(px - 1.5, py - 14, 3, 28); }); return; }
-      var hw = q.t === 'hinge' ? [9, 13] : q.t === 'pivot' ? [13, 6] : q.edge === 'bottom' ? [9, 7] : [7, 9];
-      var bx = q.t === 'joint' ? px + gap / 2 - hw[0] / 2 : q.edge === 'left' ? px - 1 : q.edge === 'right' ? px - hw[0] + 1 : px - hw[0] / 2, by = q.edge === 'bottom' ? py - 1 : q.t === 'pivot' && q.y ? py - hw[1] : q.t === 'pivot' ? py : py - hw[1] / 2;
+      var hw = q.t === 'hinge' ? [9, 13] : q.t === 'pivot' ? [13, 6] : q.edge === 'bottom' || q.edge === 'top' ? [9, 7] : [7, 9];
+      var bx = q.t === 'joint' ? px + gap / 2 - hw[0] / 2 : q.edge === 'left' ? px - 1 : q.edge === 'right' ? px - hw[0] + 1 : px - hw[0] / 2, by = q.edge === 'bottom' ? py - 1 : q.t === 'clamp' && q.edge === 'top' ? py - hw[1] + 1 : q.t === 'pivot' && q.y ? py - hw[1] : q.t === 'pivot' ? py : py - hw[1] / 2;
       marks.push(function () { block(bx, by, hw[0], hw[1]); });
     });
     x += w + gap;
@@ -3109,9 +3126,10 @@ function proposalShower(input, line, job, single) {
     var under = anchor.on === 'tub' ? 'tub' : 'knee wall';
     if (stepH) height = knee > 0 ? 'sitting on ' + (/^(8|11|18)/.test(propIn(knee)) ? 'an ' : 'a ') + propIn(knee) + ' high ' + under + ', glass height to be ' + stepH : under === 'tub' ? 'sitting on the tub, glass height to be ' + stepH : 'glass height above the knee wall to be ' + stepH;
     out.scope = 'Furnish & install (1) frameless shower ' + (stepH ? 'step ' : '') + 'panel' + (rest.length ? ' with ' + propList(rest) : '') +
-      ' only (no door) per the attached drawing. Panel to be anchored on the ' + side + (side === 'left & right' ? ' sides' : ' side') + ' looking from outside the shower, ' +
+      ' only (no door) per the attached drawing. Panel to be anchored ' + (anchor.channel === 'ceiling' && !L.header ? 'at the ' + (anchor.type === 'step' ? under : 'floor') + ' & ceiling' + (L.leftOpen && L.rightOpen ? '' : ', on the ') : 'on the ') + (L.leftOpen && L.rightOpen && anchor.channel === 'ceiling' && !L.header ? '' : side + (side === 'left & right' ? ' sides' : ' side')) + ' looking from outside the shower, ' +
       (gap && gap.width ? 'with a ' + propIn(gap.width) + ' door opening, ' : (gap ? 'with a ___ door opening, ' : 'panel to be ' + width(anchor) + ' wide, ')) + height + '.';
-    var chan = others.some(function (p) { return p.channel; });
+    out.scope = out.scope.replace('& ceiling looking from outside the shower,', '& ceiling,');
+    var chan = others.some(function (p) { return p.channel && p.channel !== 'ceiling'; });
     var clamped = !chan || others.length > 1 || rp.some(function (p) { return p.clamps > 0; });
     out.hardware = [chan && 'u-channel', clamped && clamps, L.header && 'header', L.supportBar && 'support bar'].filter(Boolean).join(', ');
   } else {
@@ -3262,6 +3280,7 @@ function measurePieces(text) {
       else if (type === 'notch' && (m = new RegExp('^notch face ' + D + ' (out|in)$').exec(w))) { p.notchFace = measureSize(m[1]); p.notchFaceDir = m[2]; }
       else if (type === 'step' && (m = new RegExp('^on a (?:' + D + ' )?(knee wall|tub)$').exec(w))) { p.kneeWall = m[1] ? measureSize(m[1]) : ''; if (m[2] === 'tub') p.on = 'tub'; }
       else if (type !== 'door' && type !== 'gap' && (m = /^channel at (curb|wall and curb|wall curb and ceiling)$/.exec(w))) p.channel = { curb: 'curb', 'wall and curb': 'wall', 'wall curb and ceiling': 'full' }[m[1]];
+      else if (type !== 'door' && type !== 'gap' && w === 'clamps at floor and ceiling') p.channel = 'ceiling';
       else if (type !== 'door' && type !== 'gap' && (m = /^(\d+) clamps?$/.exec(w))) p.clamps = m[1];
       else if (type !== 'door' && h[1] === '90' && w === 'mitred') p.junction = 'mitre';
       else if (type !== 'gap' && (m = /^(?:([1-4]) )?clipped corners?$/.exec(w))) p.clip = m[1] || '1';
@@ -3315,7 +3334,7 @@ function showerFillFromMeasure(rows) {
       if (!/^frameless$/.test(style)) tell(style ? '"' + val(r, 'Style') + '" isn\'t a style the app prices' : 'pick frameless or Basco');
       hingedPart(s, got.pieces, curb, tell);
     }
-    if (s.leftLeanDir === 'open' && s.rightLeanDir === 'open') tell('no wall on either side: check the walls');
+    if (s.leftLeanDir === 'open' && s.rightLeanDir === 'open' && !(s.pieces || []).some(function (p) { return p.channel === 'ceiling'; })) tell('no wall on either side: check the walls');
     var to = val(r, 'Measured to').toLowerCase();
     if (/^(inside|outside)/.test(to)) s.measuredTo = /^inside/.test(to) ? 'inside' : 'outside';
     else if (to && !/^center/.test(to)) tell('measured to "' + to + '"');
@@ -3939,8 +3958,9 @@ const layoutText = s => s.pieces.map(p => pieceName(p) + (p.type === 'door' ? ' 
 const field = (k, label, extra = '') => `<label class="f">${label}<input id="s_${k}" data-s="${k}" autocomplete="off" ${extra}></label>`;
 const dir = (k, open) => `<label class="f">${open ? 'Wall' : 'Top of wall'}<select id="s_${k}" data-s="${k}"><option value="plumb">plumb</option><option value="out">leans out</option><option value="in">leans in</option>${open ? '<option value="open">open (no wall)</option>' : ''}</select></label>`;
 // U-channel holds a panel, notch panel or step panel; under a step panel it sits on the knee wall
+const toCeiling = s => s.pieces.some(p => p.channel === 'full' || p.channel === 'ceiling');
 const canChannel = p => p.type === 'panel' || p.type === 'notch' || p.type === 'step';
-const chanText = (c, p) => { const at = p.type === 'step' ? sitsOn(p) : 'curb'; return c === 'full' ? `U-channel at wall, ${at} + ceiling` : c === 'curb' ? `U-channel at ${at}, clamps on wall` : `U-channel at wall + ${at}`; };
+const chanText = (c, p) => { const at = p.type === 'step' ? sitsOn(p) : 'curb'; return c === 'ceiling' ? `Clamps at ${at} + ceiling` : c === 'full' ? `U-channel at wall, ${at} + ceiling` : c === 'curb' ? `U-channel at ${at}, clamps on wall` : `U-channel at wall + ${at}`; };
 // a level / low-on select for a horizontal face (curb, knee wall top, ceiling)
 const lowSel = (id, attr, label) => `<label class="f">${label}<select id="${id}" ${attr}><option value="level">level</option><option value="left">low on the left</option><option value="right">low on the right</option></select></label>`;
 const pf = (i, k, label, extra = '') => `<label class="f">${label}<input id="p${i}_${k}" data-p="${i}.${k}" autocomplete="off" ${extra}></label>`;
@@ -3986,7 +4006,7 @@ function pieceCard(p, i, n, auto) {
       ${p.type === 'step' ? `<label class="f">Sits on<select id="p${i}_on" data-p="${i}.on"><option value="">Knee wall</option><option value="tub">Tub</option></select></label>` : ''}
       ${p.type === 'step' && stepByGlass(S.showers[S.active]) ? pf(i, 'kneeDraw', SitsOn(p) + ' height (' + sitBlank(p) + ' if left blank)', 'data-dim placeholder="' + sitBlank(p) + '"') + '<p class="note" style="grid-column:1/-1">One step panel: the height above is the glass height. The ' + sitsOn(p) + ' only shows on the drawing and in the proposal; it doesn\'t change the price.</p>' : p.type === 'step' ? pf(i, 'kneeWall', SitsOn(p) + ' height', 'data-dim placeholder="' + sitBlank(p) + '"') + `<p class="note" style="grid-column:1/-1">A step panel sits on a knee wall or a tub. Its glass height is worked out: shower height − ${sitsOn(p)} height, plus any ${sitsOn(p)} top outage (Outages tab).</p>` : ''}
       ${cornerSel}
-      ${canChannel(p) ? `<label class="f">Held by<select id="p${i}_channel" data-p="${i}.channel"><option value="">clamps (standard)</option>${['wall', 'full', 'curb'].map(c => `<option value="${c}">${chanText(c, p)}</option>`).join('')}</select></label>` : ''}
+      ${canChannel(p) ? `<label class="f">Held by<select id="p${i}_channel" data-p="${i}.channel"><option value="">clamps (standard)</option>${['ceiling', 'wall', 'full', 'curb'].map(c => `<option value="${c}">${chanText(c, p)}</option>`).join('')}</select></label>` : ''}
       ${isDoor || isGap ? '' : pf(i, 'clamps', `Clamps (auto ${auto !== undefined && auto !== null ? auto : '–'}; type a number to change)`, `inputmode="numeric" placeholder="auto${auto !== undefined && auto !== null ? ' ' + auto : ''}"`)}
     </div></div>`;
 }
@@ -4105,8 +4125,8 @@ function renderShower() {
     ${isBasco(s) ? `<h3>Curb</h3>
     <div class="grid">${field('curbOol', (s.bascoKind === 'hinged' ? 'Curb' : 'Curb / tub deck') + ' out of level', 'data-dim placeholder="0"') + lowSel('s_curbLow', 'data-s="curbLow"', 'Curb')}</div>
     <p class="note">The header line comes from the curb and the two walls. Count each out-of-level or out-of-plumb face as an out-of-square cut (Sizes) when myStro asks for one; fillers go on the myStro quote.</p>`
-    : s.pieces.some(p => p.channel === 'full') ? `<h3>Ceiling</h3>
-    <div class="grid">${field('ceilOol', 'Ceiling out of level (U-channel at the ceiling)', 'data-dim placeholder="0"')}${lowSel('s_ceilLow', 'data-s="ceilLow"', 'Ceiling')}</div>
+    : toCeiling(s) ? `<h3>Ceiling</h3>
+    <div class="grid">${field('ceilOol', 'Ceiling out of level', 'data-dim placeholder="0"')}${lowSel('s_ceilLow', 'data-s="ceilLow"', 'Ceiling')}</div>
     <p class="note">Goes on the order drawing.</p>` : ''}
     ${isBasco(s) ? '' : `<h3>Curb, notches and corners, piece by piece</h3>
     <p class="note">Leave blank when it's level and plumb. Notch outages go on the order drawing; Trulite charges nothing extra for them (12 real designs). Clipped or radius corners: one is a Shape charge; two, or one on a leaning or out-of-level piece, is a CNC/DXF cut.</p>
@@ -4860,7 +4880,7 @@ function estimateHtml(stamp) {
     h += `<h2>${e(sh.label)}${s.option ? ' (' + e(s.option) + ')' : ''}: ${usd(sh.total)}${r.enduroshield ? ' + Enduroshield ' + usd(sh.enduroshield) : ''}</h2>
     <p>${e(layoutText(s))}. Opening ${e(s.width)}" at the curb × ${e(s.height)}" high.<br>
     ${s.pieces.map((p, j) => (j + 1) + '. ' + e(pieceName(p)) + (p.width ? ' ' + e(p.width) + '"' : '') + (p.type === 'notch' ? ', notch ' + e(p.notchH) + ' × ' + e(p.notchD) : '') + (p.type === 'step' && kneeText(s, p) ? ', on a ' + e(kneeText(s, p)) + '" ' + sitsOn(p) : p.type === 'step' && p.on === 'tub' ? ', on a tub' : '') + (p.clamps ? ', ' + e(p.clamps) + ' clamps' : '') + (canChannel(p) && p.channel ? ', ' + chanText(p.channel, p) : '') + (p.ool ? ', curb out of level ' + e(p.ool) : '') + (p.type === 'notch' && p.notchTop ? ', knee wall top ' + e(p.notchTop) + ' low ' + e(p.notchTopLow || 'left') : '') + (p.type === 'notch' && p.notchFace ? ', knee wall face ' + e(p.notchFace) + ' ' + e(p.notchFaceDir || 'out') : '')).join('<br>')}<br>
-    Leans: left wall ${lean(s.leftLean, s.leftLeanDir)}, right wall ${lean(s.rightLean, s.rightLeanDir)}.${s.pieces.map((p, j) => flat((j + 1) + '. ' + (p.type === 'step' ? sitsOn(p) : 'curb'), p.ool, p.oolLow)).join('')}${s.pieces.some(p => p.channel === 'full') ? flat('Ceiling', s.ceilOol, s.ceilLow) : ''}${s.pieces.some(p => +p.ret) ? ' Corner measured to the ' + ({ center: 'glass centerline', inside: 'inside face of the glass', outside: 'outside face of the glass' })[s.measuredTo || 'center'] + '.' : ''}<br>
+    Leans: left wall ${lean(s.leftLean, s.leftLeanDir)}, right wall ${lean(s.rightLean, s.rightLeanDir)}.${s.pieces.map((p, j) => flat((j + 1) + '. ' + (p.type === 'step' ? sitsOn(p) : 'curb'), p.ool, p.oolLow)).join('')}${toCeiling(s) ? flat('Ceiling', s.ceilOol, s.ceilLow) : ''}${s.pieces.some(p => +p.ret) ? ' Corner measured to the ' + ({ center: 'glass centerline', inside: 'inside face of the glass', outside: 'outside face of the glass' })[s.measuredTo || 'center'] + '.' : ''}<br>
     Site: stairs ${e(s.stairs === '0' ? 'none' : s.stairs === '3' ? '3+ flights' : s.stairs + ' flight(s)')}${s.elevator ? ', elevator' : ''}${s.travel ? ', travel' : ''}${s.removeDispose ? ', remove & dispose' : ''}${+s.manHours ? ', ' + e(s.manHours) + ' extra man-hours' : ''}${s.labor !== '' ? ', labor entered by hand' : ''}.</p>
     <table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Glass piece</th><th>Block</th><th>Sqft</th></tr>${r.pieces.map(p => row(e(p.name), e(p.block), p.sqft)).join('')}</table>
     <p><b>Glass + fab (${r.cost.fromActuals ? 'Trulite price' : 'calculated'}):</b></p>
@@ -5593,8 +5613,8 @@ draw = function (sh, s) {
       }
       const px = x + q.x * w, py = base - q.y * h - up(q.x);
       if (q.t === 'handle') return box(px - 2.5, py - 16, 5, 32, 'handle', 2.5);
-      const [bw, bh] = q.t === 'hinge' ? [8, 16] : q.t === 'pivot' ? [15, 6] : q.edge === 'bottom' ? [10, 7] : [7, 10];
-      return box(q.t === 'joint' ? px + gap / 2 - bw / 2 : q.edge === 'left' ? px - 1 : q.edge === 'right' ? px - bw + 1 : px - bw / 2, q.edge === 'bottom' ? py - bh + 1 : q.t === 'pivot' ? (q.y ? py : py - bh) : py - bh / 2, bw, bh, q.t);
+      const [bw, bh] = q.t === 'hinge' ? [8, 16] : q.t === 'pivot' ? [15, 6] : q.edge === 'bottom' || q.edge === 'top' ? [10, 7] : [7, 10];
+      return box(q.t === 'joint' ? px + gap / 2 - bw / 2 : q.edge === 'left' ? px - 1 : q.edge === 'right' ? px - bw + 1 : px - bw / 2, q.edge === 'bottom' ? py - bh + 1 : q.t === 'clamp' && q.edge === 'top' ? py - 1 : q.t === 'pivot' ? (q.y ? py : py - bh) : py - bh / 2, bw, bh, q.t);
     }).join('');
   };
   P.forEach((p, i) => {
@@ -5670,7 +5690,7 @@ draw = function (sh, s) {
       { key: 'H', attr: 'data-s="height"', label: by ? 'Glass height' : s.pieces.some(p => p.type === 'step') && !s.slider ? 'Full height (' + sitsOnOf(s) + ' + glass)' : 'Height', cap: by ? 'Glass height' : s.pieces.some(p => p.type === 'step') && !s.slider ? 'Full height' : '', cx: hx, cy: (topY + hb) / 2, v: s.height, ph: 'height', must: !NICE(s.height), big: 1 });
   } else {
     for (const sd of ['right', 'left']) if (!isOpen(sd)) chips.unshift({ key: sd, attr: 'data-s="' + sd + 'Lean"', label: (sd === 'left' ? 'Left' : 'Right') + ' wall out of plumb', cap: sd === 'left' ? 'Left wall' : 'Right wall', cx: sd === 'left' ? Math.max(CW / 2 + 2, Math.min(x0, W / 2 - CW)) : Math.min(W - CW / 2 - 2, Math.max(x1, W / 2 + CW)), cy: Math.max(34, topY - 28), v: s[sd + 'Lean'], ph: 'plumb', after: lean(sd) ? 'leans ' + s[sd + 'LeanDir'] : '' });
-    if (s.pieces.some(p => p.channel === 'full')) chip('ceil', 'data-s="ceilOol"', 'Ceiling out of level', W / 2, Math.max(34, topY - 28), { v: s.ceilOol, ph: 'level', cap: 'Ceiling', after: dimN(s.ceilOol) ? 'low ' + (s.ceilLow === 'right' ? 'right' : 'left') : '' });
+    if (toCeiling(s)) chip('ceil', 'data-s="ceilOol"', 'Ceiling out of level', W / 2, Math.max(34, topY - 28), { v: s.ceilOol, ph: 'level', cap: 'Ceiling', after: dimN(s.ceilOol) ? 'low ' + (s.ceilLow === 'right' ? 'right' : 'left') : '' });
   }
   svg.innerHTML = g;
   setChips(chips, CW, CH, typing);
@@ -5736,7 +5756,7 @@ function piecePanel(s, p, i, n) {
       <button type="button" class="btn sm" data-pa="del:${i}" ${n > 1 ? '' : 'disabled'}>Remove</button></span></div>
     ${door ? segs(id('hingeSide'), dp('hingeSide'), 'Hinges on', [['left', 'Left side', hingeWhy(s, i, 'left')], ['right', 'Right side', hingeWhy(s, i, 'right')]]) : ''}
     ${p.type === 'step' ? segs(id('on'), dp('on'), 'Sits on a', [['', 'Knee wall'], ['tub', 'Tub']]) : ''}
-    ${canChannel(p) ? segs(id('channel'), dp('channel'), 'Held by', [['', 'Clamps'], ...['wall', 'full', 'curb'].map(c => [c, chanText(c, p), doorOn(s, i) ? 'a door hinges off this panel, so it always gets heavy-duty wall clamps' : ''])]) : ''}
+    ${canChannel(p) ? segs(id('channel'), dp('channel'), 'Held by', [['', 'Clamps'], ...['ceiling', 'wall', 'full', 'curb'].map(c => [c, chanText(c, p), doorOn(s, i) ? 'a door hinges off this panel, so it always gets heavy-duty wall clamps' : c === 'ceiling' && s.header ? 'a header runs across the top' : ''])]) : ''}
     ${door || gap ? '' : `<label class="f" style="margin-top:10px;max-width:260px"><span id="autoCl">Clamps</span><input id="${id('clampsN')}" ${dp('clamps')} inputmode="numeric" autocomplete="off"></label>`}
     ${ret === 90 && !door ? segs(id('junction'), dp('junction'), 'Corner joint', [['square', 'Front panel overlaps'], ['mitre', 'Mitred']]) : ''}
     ${ret === 135 && !door ? segs(id('cornerClamp'), dp('cornerClamp'), 'Corner clamp', [['sfc', 'SFC135 slip-fit'], ['cbu', 'CBU135 pair', cornerDoor(s, i) ? "there's a door at this corner, so it takes no corner clamps" : '']]) : ''}
@@ -5764,7 +5784,7 @@ function allPanel(s) {
     ${s.slider ? `<div class="grid" style="margin-top:10px"><label class="f">Slider<select id="s_slider" data-s="slider">${[['napa', 'NAPA bypass'], ...['clearwater', 'crescent', 'serenity', 'denali', 'pacifica', 'hydroslide'].map(k => [k, SLIDERS[k].name])].map(([v, t]) => { const no = v === 'hydroslide' && hydroWhy(); return `<option value="${v}"${no ? ' disabled' : ''}>${t}${no ? ' (' + no + ')' : ''}</option>`; }).join('')}</select></label></div>` +
       (s.slider !== 'napa' ? segs('s_sliderMount', 'data-s="sliderMount"', 'Fixed panel held by', [['clamps', 'Clamps'], ['channel', 'U-channel']]) : '') : ''}
     ${!s.slider && s.pieces.some(p => +p.ret) ? segs('s_measuredTo', 'data-s="measuredTo"', 'At the corner, measured to', [['center', 'Centerline (standard)'], ['inside', 'Inside face'], ['outside', 'Outside face']]) : ''}
-    ${s.pieces.some(p => p.channel === 'full') && !s.slider ? segs('s_ceilLow', 'data-s="ceilLow"', 'Ceiling', [['level', 'Level'], ['left', 'Low on the left'], ['right', 'Low on the right']]) + amount('s_ceilOol', 'data-s="ceilOol"', 'Out of level by', '0') : ''}
+    ${toCeiling(s) && !s.slider ? segs('s_ceilLow', 'data-s="ceilLow"', 'Ceiling', [['level', 'Level'], ['left', 'Low on the left'], ['right', 'Low on the right']]) + amount('s_ceilOol', 'data-s="ceilOol"', 'Out of level by', '0') : ''}
     ${s.slider ? '' : `<div class="fs"><span>Add a piece on the right end</span><div class="seg"><button type="button" data-pa="add:door">+ Door</button><button type="button" data-pa="add:panel">+ Panel</button><button type="button" data-pa="add:notch">+ Notch panel</button><button type="button" data-pa="add:step">+ Step panel</button><button type="button" data-pa="add:gap">+ Opening</button></div></div>`}
     <div class="grid" style="margin-top:12px">${field('label', 'Name (as on paperwork)')}${field('option', 'Option (blank if none)', 'placeholder="option #1"')}</div></div>`;
 }
