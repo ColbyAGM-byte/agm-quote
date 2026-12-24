@@ -194,7 +194,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 </style>
 
 <header class="top" id="top">
-  <nav class="hsw" aria-label="Quote type"><span aria-current="page">Showers</span><a href="pgt.html">PGT</a></nav>
+  <nav class="hsw" aria-label="Quote type"><span aria-current="page">Showers</span><a href="pgt.html">PGT</a><a href="glass.html">Glass</a></nav>
   <button class="hjob" id="hJob" type="button"><b id="hJobA">Job</b><small id="hJobB">Add quote #</small></button>
   <button class="hfix cost" id="hFix" type="button" hidden><i><b id="hFixN"></b><span> to fix</span></i></button>
   <div class="hrow" id="hRow"><label class="tgl" id="custTgl"><input type="checkbox" id="custView"> Customer view</label><button class="hbtn" id="undoBtn" type="button" disabled>Undo</button><button class="hbtn" id="hMore" type="button" aria-expanded="false" aria-controls="hMenu">Menu</button>
@@ -3452,6 +3452,8 @@ var AGM_SHEETS = {
   showers: '1GJej2pcAlyXwZe8VGznQYXGooM-NmES2R-euL6-uMF4',
   common: '1U4hptAc2VXME3xpsPF8TlnORrfl0BFxddomlSoxI0dM',
   pgt: '1i0S-tCPwfXnnI71xoYPv3clWOd5DHXreiRz6baifFYI',   // AGM Rates – PGT (read by the PGT page only)
+  glass: '1uVTCouyrkYMdy4OGa5FRucHQNkfRBkvXJzJr18BtUXM',   // AGM Rates – Glass (read by the Glass page only)
+  glassTabs: { rules: 'Rates!A1:H', prices: 'Prices!A1:M', fab: "'Edges and holes'!A1:G", parts: 'Parts!A1:E', obe: "'OBE tempered'!A1:D" },
   log: '171cWskyujwA0Zf8v9k7MAulko5V2-LvZ7G5Rpsjm1eE',
   logRange: 'Quotes!A1',
   reads: {
@@ -5271,17 +5273,17 @@ function headerUndo(n) { $('undoBtn').disabled = !n; $('undoBtn').textContent = 
 /** How many red items the whole job has. Tapping it goes to them (the page's goFix). */
 function headerFix(n) { $('hFix').hidden = !n; $('hFixN').textContent = n; $('hFix').setAttribute('aria-label', n + ' to fix'); }
 $('hFix').addEventListener('click', () => goFix());
-/** Same job on both pages: the switch takes the quote number and customer along. Each page has carryOut() (its job), carryHere()
+/** Same job on every page: the switch takes the quote number and customer along. Each page has carryOut() (its job), carryHere()
  *  ({ quote, blank, loses }: what is open, and what starting another would lose) and carryIn(job, fresh). */
 const CARRY = 'agm-carry', CARRY_KEPT = 'agm-carry-kept', digits = v => String(v || '').replace(/\D/g, '');
-document.querySelector('.hsw a').addEventListener('click', () => { try { sessionStorage.setItem(CARRY, JSON.stringify(carryOut())); } catch (e) { /* nothing goes along */ } });
+document.querySelectorAll('.hsw a').forEach(a => a.addEventListener('click', () => { try { sessionStorage.setItem(CARRY, JSON.stringify(Object.assign({ from: document.querySelector('.hsw [aria-current]').textContent }, carryOut()))); } catch (e) { /* nothing goes along */ } }));
 function headerArrive() {
   let c = null, kept = ''; try { c = JSON.parse(sessionStorage.getItem(CARRY)); sessionStorage.removeItem(CARRY); kept = sessionStorage.getItem(CARRY_KEPT); } catch (e) { /* none */ }
   if (!c || !digits(c.quote)) return;
   const here = carryHere(), pair = digits(c.quote) + '|' + digits(here.quote);
   if (here.blank || digits(here.quote) === digits(c.quote)) { carryIn(c, false); return; }
   if (kept === pair) return;   // already asked
-  const mine = here.quote || 'another job', from = document.querySelector('.hsw a').textContent;
+  const mine = here.quote || 'another job', from = c.from || document.querySelector('.hsw a').textContent;
   $('carryText').textContent = from + ' has ' + c.quote + ' open; this page still has ' + mine + '. Starting ' + c.quote + ' here replaces it, and Undo brings it back.';
   $('carryGo').textContent = 'Start ' + c.quote; $('carryNo').textContent = 'Keep ' + mine; $('carryQ').hidden = false;
   $('carryNo').onclick = () => { $('carryQ').hidden = true; try { sessionStorage.setItem(CARRY_KEPT, pair); } catch (e) { /* asks again */ } };
