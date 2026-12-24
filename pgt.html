@@ -868,7 +868,13 @@ function pgtListPrice(table, spec) {
     return x.config === cfg && w > x.width_min - 0.125 + 1e-9 && w <= x.width_max + 1e-9 && h > x.height_min - 0.125 + 1e-9 && h <= x.height_max + 1e-9 &&
       (!x.ui_max || (w + h > x.ui_min - 0.125 + 1e-9 && w + h <= x.ui_max + 1e-9));
   })[0];
-  if (!r) return { ok: false, msg: series + (cfg ? ' ' + cfg : '') + ' ' + size + ' is outside the price tables' };
+  if (!r) {
+    // say what the series is and how big its table goes: usually it's the wrong series for the opening (a window series on a patio door)
+    var its = rows.filter(function (x) { return x.config === cfg && x.base !== null; }), all = function (k, pick) { return formatInches(pick.apply(null, its.map(function (x) { return x[k]; }))); };
+    var united = its.length && its.every(function (x) { return x.ui_max; }) ? ', width plus height up to ' + all('ui_max', Math.max) : '';
+    return { ok: false, outside: true, msg: series + (cfg ? ' ' + cfg : '') + ' ' + size + ' is outside the price tables. ' + series + ' is a ' + pgtKind(series) +
+      (its.length ? ', priced ' + all('width_min', Math.min) + ' to ' + all('width_max', Math.max) + ' wide and ' + all('height_min', Math.min) + ' to ' + all('height_max', Math.max) + ' high' + united : '') };
+  }
   if (r.base === null) return { ok: false, msg: series + (cfg ? ' ' + cfg : '') + ' ' + size + ' is not offered in AGM\'s usual config' + (r.note ? ' (' + r.note + ')' : '') };
   // the tables are one glass and frame color: anything else needs its own ClearQuote cost
   var extra = [pgtGlass(series, o).extra, pgtFrameExtra(series, o.frame)].filter(Boolean).join(' and ');
@@ -2963,10 +2969,13 @@ function useMeasure() {
   const { n, fill } = measureRead; let type = '';
   if (S.measure && S.measure.n !== n && S.measure.type === S.customerType) S.customerType = '';
   setOpenings(fill.openings, fill.tables);
+  // a series left from another job that makes none of these sizes (a window series on patio doors) goes: he picks again
+  const lost = S.options.filter(o => o.series && listTable && fill.openings.every(x => x.width && x.height && pgtListPrice(listTable, { series: o.series, config: x.config, width: parseInches(x.width), height: parseInches(x.height) }).outside)).map(o => { const was = o.series; o.series = ''; return was; });
   if (!S.customerType && ['homeowner', 'contractor', 'property manager'].includes(fill.customerType)) S.customerType = type = fill.customerType;
   S.measure = { n, type, is: openingsNow() };
   matPick = S.options[S.active].series ? null : fill.material || null;
   bindJobValues(); reshaped(); showMeasure();
+  if (lost.length) $('mMsg').insertAdjacentHTML('beforeend', ' <b>Pick the series on the Product tab:</b> ' + esc(lost.join(', ')) + ' doesn\'t come in these sizes.');
 }
 function showMeasure(offer) {
   const { fill } = measureRead, k = fill.openings.length, many = k + (k > 1 ? ' openings' : ' opening');
