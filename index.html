@@ -241,7 +241,10 @@ label.pt{margin-top:10px}
 .pj>button span span{display:block;font-size:13px;color:var(--mute)}
 .pj>button>b{white-space:nowrap}
 .pjd{padding:0 14px 14px}
+.pjd table{width:100%;border-collapse:collapse;font-size:15px}
+.pjd td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}.pjd td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pjd th{font-size:13px;font-weight:500;color:var(--mute);text-align:right;padding:4px}.pjd th:first-child{text-align:left}
+.pjd .acts2{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pjd .acts2 a{line-height:28px}
 #propPrev canvas{display:block;width:100%;height:auto;margin:8px 0;background:#fff;border:1px solid var(--line);border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 #sigPad{width:100%;height:auto;aspect-ratio:3/1;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none;margin:8px 0}
 .flag.ok2{background:var(--panel);color:var(--mute)}
@@ -3524,38 +3527,53 @@ if (typeof module !== 'undefined') module.exports = { AGM_SHEETS: AGM_SHEETS, sh
 // saved job back into the page's own state. Plain JS, no imports: embedded in the phone page and loaded by Node tests.
 // Columns: A saved, B quote #, C customer, D job/address, E shower, F option, G layout, I finish, Q price,
 // R Enduroshield add, S flags, X inputs (JSON), Y job folder. The list never reads X (it is long); opening a job does.
+// The PGT tab (12/24/26, on both pages): one row per option per save. A saved, B quote #, C customer, D job, E option, F customer type,
+// G series, H openings, M price, Q job (JSON, the engine's job from pgt.html's toJob), R job folder.
 
-const HISTORY_READS = { rows: 'Quotes!A2:S', folders: 'Quotes!Y2:Y' };
-const historyRange = save => 'Quotes!A' + save.first + ':Y' + save.last;
+const HISTORY_READS = { rows: 'Quotes!A2:S', folders: 'Quotes!Y2:Y', pgtRows: 'PGT!A2:M', pgtFolders: 'PGT!R2:R' };
+const historyRange = save => save.kind === 'pgt' ? 'PGT!A' + save.first + ':Q' + save.last : 'Quotes!A' + save.first + ':Y' + save.last;
 const historyMoney = v => { const n = Number(String(v == null ? '' : v).replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; };
 
-/** The log's rows -> jobs, newest save first: [{ quote, name, job, folder, saves: [{ at, first, last, showers }] }]. */
-function historyJobs(rows, folders) {
+/** The log's rows -> jobs, newest save first: [{ kind, quote, name, job, folder, saves: [{ kind, at, first, last, showers }] }]. */
+const historyJobs = (rows, folders) => historyGroup('shower', rows, folders,
+  (r, c) => ({ label: c(4), option: c(5), layout: c(6), finish: c(8), price: historyMoney(r[16]), endu: historyMoney(r[17]) }));
+/** The PGT tab's rows the same way; a save's `showers` are its options. */
+const historyPgtJobs = (rows, folders) => historyGroup('pgt', rows, folders,
+  (r, c) => ({ label: c(4), option: '', layout: [c(6), c(7)].filter(Boolean).join(': '), price: historyMoney(r[12]), endu: 0 }));
+/** When a save was made, as a number to sort by: '12/23/2026, 5:47:01 PM', with or without the comma. */
+function historyTime(at) {
+  const m = /^(\d+)\/(\d+)\/(\d+),?\s+(\d+):(\d+)(?::(\d+))?\s*([AP])M/i.exec(at || '');
+  return m ? Date.UTC(+m[3], m[1] - 1, +m[2], m[4] % 12 + (/p/i.test(m[7]) ? 12 : 0), +m[5], +(m[6] || 0)) : 0;
+}
+/** Both kinds in one list, newest save first. Jobs whose time can't be read keep their place at the end. */
+const historyMerge = (a, b) => a.concat(b).sort((x, y) => historyTime(y.saves[0].at) - historyTime(x.saves[0].at));
+
+function historyGroup(kind, rows, folders, item) {
   const saves = [];
   (rows || []).forEach((r, i) => {
     const c = k => String(r[k] == null ? '' : r[k]).trim();
     if (!c(0) && !c(4)) return;
     const n = i + 2, folder = String(((folders || [])[i] || [])[0] || '').trim(), prev = saves[saves.length - 1];
     const key = [c(0), c(1), c(2), c(3), folder].join('|');
-    const shower = { label: c(4), option: c(5), layout: c(6), finish: c(8), price: historyMoney(r[16]), endu: historyMoney(r[17]) };
-    // one save writes its showers on rows next to each other, all with the same time
+    const shower = item(r, c);
+    // one save writes its showers (or options) on rows next to each other, all with the same time
     if (prev && prev.key === key && prev.last === n - 1) { prev.last = n; prev.showers.push(shower); return; }
-    saves.push({ key, at: c(0), first: n, last: n, quote: c(1), name: c(2), job: c(3), folder, showers: [shower] });
+    saves.push({ kind, key, at: c(0), first: n, last: n, quote: c(1), name: c(2), job: c(3), folder, showers: [shower] });
   });
   const jobs = new Map();
   saves.reverse().forEach(s => {   // rows are only ever added at the bottom, so the last row is the newest
     const id = s.folder || [s.quote, s.name, s.job].join('|').toLowerCase();
-    if (!jobs.has(id)) jobs.set(id, { quote: s.quote, name: s.name, job: s.job, folder: s.folder, saves: [] });
+    if (!jobs.has(id)) jobs.set(id, { kind, quote: s.quote, name: s.name, job: s.job, folder: s.folder, saves: [] });
     jobs.get(id).saves.push(s);
   });
   return Array.from(jobs.values());
 }
 
-/** Jobs matching every word typed, in the quote #, customer, job or address of any of their saves. */
+/** Jobs matching every word typed, in the quote #, customer, job or address of any of their saves ('pgt' or 'shower' picks that kind). */
 function historyFind(jobs, text) {
   const words = String(text || '').toLowerCase().split(/\s+/).filter(Boolean);
   return jobs.filter(j => {
-    const hay = j.saves.map(s => [s.quote, s.name, s.job].join(' ')).join(' ').toLowerCase();
+    const hay = j.kind + ' ' + j.saves.map(s => [s.quote, s.name, s.job].join(' ')).join(' ').toLowerCase();
     return words.every(w => hay.includes(w));
   });
 }
@@ -3568,27 +3586,91 @@ function historyJobInputs(S) {
 }
 function historyShowerInputs(s) { const c = Object.assign({}, s); delete c.past; return c; }
 
+const historyFolderId = save => (save.folder.match(/^https:\/\/drive\.google\.com\/.*\/folders\/([\w-]{20,})/) || [])[1] || '';
+function historySame(rows, save) {
+  if (!rows || rows.length !== save.showers.length || rows.some(r => String(r[0] || '').trim() !== save.at || String(r[1] || '').trim() !== save.quote))
+    throw new Error('The quotes log changed since this list was loaded. Close Past jobs and open it again.');
+}
+
 /**
  * A save's rows (A:Y) -> { state, noThick }: the page's state for that quote, each shower carrying what it was saved at
  * (past). Throws when the rows are no longer that save (a row was deleted from the log) or can't be read.
  * noThick: saved before the glass thickness was kept, so 1/2" glass has to be picked again.
  */
 function historyState(rows, save) {
-  if (!rows || rows.length !== save.showers.length || rows.some(r => String(r[0] || '').trim() !== save.at || String(r[1] || '').trim() !== save.quote))
-    throw new Error('The quotes log changed since this list was loaded. Close Past jobs and open it again.');
+  historySame(rows, save);
   let inputs;
   try { inputs = rows.map(r => JSON.parse(r[23])); } catch (e) { inputs = null; }
   if (!inputs || !inputs.every(x => x && x.shower)) throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
   const state = Object.assign({}, inputs[0].job, { active: 0, folder: null });
   const noThick = !state.thick;
   delete state.propDate;   // a reopened quote goes out with today's date
-  const id = (save.folder.match(/^https:\/\/drive\.google\.com\/.*\/folders\/([\w-]{20,})/) || [])[1];
+  const id = historyFolderId(save);
   if (id) state.folder = { id, title: [save.quote, save.name, save.job].filter(Boolean).join(' - '), url: save.folder };
   state.showers = inputs.map((x, i) => Object.assign({}, x.shower, { past: { at: save.at, price: save.showers[i].price, endu: save.showers[i].endu } }));
   return { state, noThick };
 }
 
-if (typeof module !== 'undefined') module.exports = { HISTORY_READS, historyRange, historyJobs, historyFind, historyJobInputs, historyShowerInputs, historyState };
+/**
+ * A PGT save's rows (A:Q) -> the PGT page's own state, from the engine's job kept in the log. Everything that moves a price comes back;
+ * only what the log never had is missing (the signature, notes read off a measure sheet, what was typed for an opening left out of an option).
+ * today: '2026-12-24'; size: a frame size as the page shows it (formatInches). `past` is what it was saved at.
+ */
+function historyPgtState(rows, save, today, size) {
+  historySame(rows, save);
+  let job; try { job = JSON.parse(rows[0][16]); } catch (e) { job = null; }
+  if (!job || !Array.isArray(job.openings) || !job.openings.length || !Array.isArray(job.options) || !job.options.length)
+    throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
+  const text = v => v === null || v === undefined ? '' : String(v), dim = v => typeof v === 'number' && size ? size(v) : text(v);
+  const glass = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'frame'], unitId = (i, n) => 'uh' + i + 'n' + n;
+  const c = job.customer || {}, lead = job.leadTime || {}, P = Object.assign({}, job.proposal);
+  const openings = job.openings.map((o, i) => {
+    const typed = o.measured || {}, opening = typed.width !== undefined || typed.height !== undefined; let n = 0;
+    const x = { room: text(o.room), config: text(o.config), width: opening ? text(typed.width) : dim(o.width), height: opening ? text(typed.height) : dim(o.height),
+      sizeBy: opening ? 'opening' : 'frame', qty: o.qty || 1, manDays: text(o.manDays), multi: null };
+    if (typed.widths || typed.heights) x.sheet = { widths: text(typed.widths), heights: text(typed.heights), notes: '' };
+    if (o.multi) {
+      const groups = o.multi.groups.map(g => g.map(u => ({ id: unitId(i, n++), config: text(u.config), width: dim(u.width), height: dim(u.height) })));
+      x.multi = { dir: o.multi.dir, mull: text(o.multi.mull), mullColor: o.multi.mullColor || 'W', mullWidth: text(o.multi.mullWidth), even: groups.flat().every(u => !u.width && !u.height), groups };
+    }
+    return x;
+  });
+  const options = job.options.map((o, k) => {
+    const opt = { key: text(o.key) || String(k + 1), series: text(o.series), sers: {}, label: text(o.label), costs: {}, lists: {}, off: {}, tbl: {}, units: {}, mulls: {},
+      extras: (o.extras || []).map(x => ({ description: text(x.description), amount: text(x.amount) })), sealant: text(o.sealant), screws: text(o.screws) };
+    openings.forEach((x, i) => { opt.off[i] = true; });
+    (o.lines || []).forEach(l => {
+      const i = l.opening; delete opt.off[i];
+      if (l.series && l.series !== opt.series) opt.sers[i] = l.series;
+      if (l.units) {
+        // glass that every unit shares is the opening's; a unit keeps only what is its own
+        const all = l.units.map(u => u.table || {}), same = {};
+        glass.forEach(g => { if (all.length && all[0][g] !== undefined && all.every(t => t[g] === all[0][g])) same[g] = all[0][g]; });
+        opt.tbl[i] = same;
+        l.units.forEach((u, n) => { const own = Object.assign({}, u.table); Object.keys(same).forEach(g => { delete own[g]; });
+          opt.units[unitId(i, n)] = { series: text(u.series), cost: text(u.pgtCost), list: text(u.pgtList), tbl: own }; });
+        Object.assign(opt.mulls, l.mulls);
+      } else {
+        opt.tbl[i] = Object.assign({}, l.table);
+        if (l.pgtCost !== null && l.pgtCost !== undefined) opt.costs[i] = text(l.pgtCost);
+        if (l.pgtList !== null && l.pgtList !== undefined) opt.lists[i] = text(l.pgtList);
+      }
+    });
+    return opt;
+  });
+  const quote = text(job.quoteNumber), jobName = text(job.jobName), id = historyFolderId(save);
+  return {
+    quoteNumber: quote, date: today, customerType: text(job.customerType), jobName, address: text(job.address), pgtQuote: text(job.pgtQuote),
+    customer: { name: text(c.name), attn: text(c.attn), phone: text(c.phone), email: text(c.email) },
+    // a typed lead time keeps the day it was typed for; otherwise PGT's latest post counts
+    leadTime: lead.pgtDays ? { pgtDays: text(lead.pgtDays), asOf: text(lead.asOf) } : { pgtDays: '', asOf: '' },
+    openings, options, proposal: P, active: 0, op: 0, step: 'price',
+    folder: id ? { id, key: [quote, jobName].map(x => x.trim()).join('|') } : undefined,
+    past: { at: save.at, prices: save.showers.map(x => x.price) }
+  };
+}
+
+if (typeof module !== 'undefined') module.exports = { HISTORY_READS, historyRange, historyJobs, historyFind, historyJobInputs, historyShowerInputs, historyState, historyPgtJobs, historyMerge, historyTime, historyPgtState };
 
 </script>
 <script>
@@ -4389,77 +4471,90 @@ function drawMeasure() {
     : R0 ? esc(R0.why) : '';
 }
 
-// ---------- past jobs (Colby 12/23/26): the quotes log read back; the grouping and reopening are in form/history.js
-let pastJobs = null;
-const pastPrice = x => x.price > 0 ? usd(x.price) + (x.endu > 0 ? ' + ' + usd(x.endu) + ' Enduroshield' : '') : 'no price (it had Stop flags)';
+// ---------- past jobs: this page's part (the list is form/past.js)
+// ---------- past jobs (Colby 12/23/26; PGT too 12/24/26): the quotes log read back, one list for both pages. The grouping and
+// reopening are in form/history.js; build.js puts this inside each page's script. Each page prices and opens its own kind, through its
+// PAST: { kind, load(rows, save) -> { state, now: [{ total, enduroshield }], notes: [html] }, unsaved(), loses(), open(state) }.
+// A job of the other kind shows what it was saved at and a button to that page, which opens the list at that job.
+const PAST_PAGES = { shower: { name: 'Showers', page: 'index.html', one: 'Shower', many: 'showers' }, pgt: { name: 'PGT', page: 'pgt.html', one: 'Option', many: 'options' } };
+const PAST_GO = 'agm-past-open';
+let pastJobs = null, pastMissing = '';
+const pastEnduro = x => x.endu > 0 ? ' + ' + usd(x.endu) + ' Enduroshield' : '';
+const pastPrice = x => x.price > 0 ? usd(x.price) + pastEnduro(x) : 'no price (it had Stop flags)';
+const pastDay = at => String(at).split(/[,\s]/)[0];
 const pastSay = (t, ok) => { const m = $('pastMsg'); m.textContent = t; m.style.color = ok === false ? 'var(--red)' : ''; };
-const pastWhy = e => /Only the rates sheets/.test((e && e.message) || '') ? 'Past jobs needs the new AGM Quote script version (Deploy > Manage deployments > New version).'
-  : e && e.code === 'server_unavailable' ? 'No signal: past jobs are read from Drive, so this needs a connection.' : why(e, SHEETS);
-const logRead = async range => values((await mcp.callTool(SHEETS, 'get_values', { spreadsheetId: AGM_SHEETS.log, range })).payload);
-async function openPast() {
+const pastOld = e => /Only the rates sheets/.test((e && e.message) || '');
+const pastWhy = e => pastOld(e) ? 'Past jobs needs the new AGM Quote script version (Deploy > Manage deployments > New version).'
+  : e && e.code === 'server_unavailable' ? 'No signal: past jobs are read from Drive, so this needs a connection.' : 'Past jobs not read: ' + ((e && e.message) || e);
+const logRead = async range => { const p = (await mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: AGM_SHEETS.log, range })).payload || {}; return p.values || (p.content && p.content.values) || []; };
+/** at: a save to open the list on, from the other page: { kind, first, quote }. */
+async function openPast(at) {
   $('past').hidden = false; document.body.style.overflow = 'hidden';
-  $('pastFind').value = ''; $('pastList').innerHTML = ''; pastJobs = null;
-  if (!mcp) { pastSay(backend && backend.missing ? 'This app is missing its key. Open the link from your "AGM Quote app link" email.' : 'Past jobs needs the AGM Quote app or the Claude app.', false); return; }
+  $('pastFind').value = ''; $('pastList').innerHTML = ''; pastJobs = null; pastMissing = '';
+  if (!mcp) { pastSay('Past jobs needs the AGM Quote app: open the link from your "AGM Quote app link" email.', false); return; }
   pastSay('Loading past jobs…');
   try {
-    const [rows, folders] = await Promise.all([logRead(HISTORY_READS.rows), logRead(HISTORY_READS.folders)]);
-    pastJobs = historyJobs(rows, folders); drawPast();
+    const R = HISTORY_READS;
+    const [rows, folders, pgt] = await Promise.all([logRead(R.rows), logRead(R.folders),
+      // a script version from before 12/24/26 has no PGT quotes to give: the showers still show
+      Promise.all([logRead(R.pgtRows), logRead(R.pgtFolders)]).catch(e => { if (!pastOld(e)) throw e; pastMissing = ' PGT quotes need the new AGM Quote script version.'; return [[], []]; })]);
+    pastJobs = historyMerge(historyJobs(rows, folders), historyPgtJobs(pgt[0], pgt[1]));
+    if (at && at.quote) $('pastFind').value = at.quote;
+    drawPast();
+    if (!at) return;
+    const k = pastJobs.findIndex(j => j.kind === at.kind && j.saves.some(s => s.first === at.first)), card = $('pastList').querySelector(`[data-pj="${k}"]`);
+    if (card) { card.firstElementChild.setAttribute('aria-expanded', 'true'); pastDetail(card, pastJobs[k].saves.findIndex(s => s.first === at.first)); }
   } catch (e) { pastSay(pastWhy(e), false); }
 }
 function closePast() { $('past').hidden = true; document.body.style.overflow = ''; }
 function drawPast() {
   if (!pastJobs) return;
-  const hits = historyFind(pastJobs, $('pastFind').value), show = hits.slice(0, 60), box = $('pastList');
-  pastSay(!pastJobs.length ? 'No jobs saved yet. A quote shows here once it is saved to its job folder.' : !hits.length ? 'Nothing matches that.'
-    : hits.length > show.length ? 'Showing the newest ' + show.length + ' of ' + hits.length + '. Type to narrow it down.' : hits.length + ' job' + (hits.length > 1 ? 's' : '') + ', newest first');
-  box.innerHTML = show.map(j => {
+  const hits = historyFind(pastJobs, $('pastFind').value), show = hits.slice(0, 60);
+  pastSay((!pastJobs.length ? 'No jobs saved yet. A quote shows here once it is saved to its job folder.' : !hits.length ? 'Nothing matches that.'
+    : hits.length > show.length ? 'Showing the newest ' + show.length + ' of ' + hits.length + '. Type to narrow it down.' : hits.length + ' job' + (hits.length > 1 ? 's' : '') + ', newest first.') + pastMissing);
+  $('pastList').innerHTML = show.map(j => {
     const s = j.saves[0], n = s.showers.length;
-    return `<div class="pj" data-pj="${pastJobs.indexOf(j)}"><button type="button" aria-expanded="false"><span>${esc([j.quote, j.name].filter(Boolean).join(' · ') || 'No name')}<span>${esc(j.job)}</span><span>${esc(s.at.split(',')[0])}${j.saves.length > 1 ? ' · saved ' + j.saves.length + ' times' : ''}</span></span><b>${n === 1 ? (s.showers[0].price > 0 ? usd(s.showers[0].price) : '—') : n + ' showers'}</b></button></div>`;
+    return `<div class="pj" data-pj="${pastJobs.indexOf(j)}"><button type="button" aria-expanded="false"><span>${esc([j.quote, j.name].filter(Boolean).join(' · ') || 'No name')}<span>${esc(j.job)}</span><span>${j.kind === 'pgt' ? 'PGT' : 'Shower'} · ${esc(pastDay(s.at))}${j.saves.length > 1 ? ' · saved ' + j.saves.length + ' times' : ''}</span></span><b>${n === 1 ? (s.showers[0].price > 0 ? usd(s.showers[0].price) : '—') : n + ' ' + PAST_PAGES[j.kind].many}</b></button></div>`;
   }).join('');
 }
-// a saved quote priced with today's rates, without touching the quote on the screen
-function priceState(state) { const keep = S; S = state; try { return priceAll(); } finally { S = keep; } }
 async function pastDetail(card, k) {
-  const at = +card.dataset.pj, job = pastJobs[at], sv = job.saves[k], mine = card.dataset.load = at + '.' + k + '.' + Date.now();
+  const at = +card.dataset.pj, job = pastJobs[at], sv = job.saves[k], mine = card.dataset.load = at + '.' + k + '.' + Date.now(), here = job.kind === PAST.kind, P = PAST_PAGES[job.kind];
   let d = card.querySelector('.pjd'); if (!d) { d = document.createElement('div'); d.className = 'pjd'; card.append(d); }
-  d.innerHTML = '<p class="note">Loading…</p>';
-  let got = null, now = null, err = '';
-  try {
-    got = historyState(await logRead(historyRange(sv)), sv);
-    got.state = Object.assign(blankJob(), got.state); got.state.job = noTask(got.state.job);
-    got.state.showers.forEach(migrate); got.state.showers.forEach(x => { x.picked = x.picked || 'live'; });
-    now = priceState(got.state);
-  } catch (e) { err = e && e.code ? pastWhy(e) : e.message; }
-  if (card.dataset.load !== mine) return;   // another save was picked while this one loaded
-  const cell = x => x && !x.error && x.total > 0 ? usd(x.total) + (x.enduroshield > 0 ? '<br><small>+ ' + usd(x.enduroshield) + ' Enduro</small>' : '') : '—';
+  let got = null, err = '';
+  if (here) {
+    d.innerHTML = '<p class="note">Loading…</p>';
+    try { got = await PAST.load(await logRead(historyRange(sv)), sv); } catch (e) { err = e && e.code ? pastWhy(e) : e.message; }
+    if (card.dataset.load !== mine) return;   // another save was picked while this one loaded
+  }
+  const cell = x => x && x.total > 0 ? usd(x.total) + (x.enduroshield > 0 ? '<br><small>+ ' + usd(x.enduroshield) + ' Enduro</small>' : '') : '—';
   d.innerHTML = (job.saves.length > 1 ? `<label class="f">Save<select data-pastsave>${job.saves.map((x, i) => `<option value="${i}"${i === k ? ' selected' : ''}>${esc(x.at)}${i ? '' : ' (newest)'}</option>`).join('')}</select></label>` : '') +
-    `<table><tr><th>Shower</th><th>Saved</th><th>Today</th></tr>${sv.showers.map((x, i) => `<tr><td>${esc(x.label)}${x.option ? ' (' + esc(x.option) + ')' : ''}<br><small>${esc(x.layout)}</small></td><td class="n">${cell({ total: x.price, enduroshield: x.endu })}</td><td class="n">${now && now.showers ? cell(now.showers[i]) : '—'}</td></tr>`).join('')}</table>` +
-    (now && now.error ? `<p class="note">${esc(now.error)}</p>` : '') +
-    (got && got.noThick && !got.state.showers.every(isBasco) ? '<div class="flag yellow">Check: this save doesn\'t say the glass thickness, so it opens as 3/8". Pick 1/2" on Materials if it was.</div>' : '') +
-    (err ? `<div class="flag red">${esc(err)}</div>` : '') + '<div class="row" style="justify-content:flex-start;margin-top:10px"></div>';
-  const row = d.lastElementChild;
-  if (got) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary'; b.textContent = 'Open this quote'; b.addEventListener('click', () => usePast(got.state, b)); row.append(b); }
-  const a = link(sv.folder, 'Job folder'); if (a) { a.className = 'btn'; a.style.lineHeight = '28px'; row.append(a); }
+    `<table><tr><th>${P.one}</th><th>Saved</th>${here ? '<th>Today</th>' : ''}</tr>${sv.showers.map((x, i) => `<tr><td>${esc(x.label)}${x.option ? ' (' + esc(x.option) + ')' : ''}<br><small>${esc(x.layout)}</small></td><td class="n">${cell({ total: x.price, enduroshield: x.endu })}</td>${here ? `<td class="n">${cell(got && got.now[i])}</td>` : ''}</tr>`).join('')}</table>` +
+    (got ? got.notes.join('') : '') + (err ? `<div class="flag red">${esc(err)}</div>` : '') + '<div class="acts2"></div>';
+  const row = d.lastElementChild, add = (text, act) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary'; b.textContent = text; b.addEventListener('click', () => act(b)); row.append(b); };
+  if (got) add('Open this quote', b => usePast(got.state, b));
+  else if (!here) add('Open on the ' + P.name + ' page', () => {
+    try { sessionStorage.setItem(PAST_GO, JSON.stringify({ kind: job.kind, first: sv.first, quote: sv.quote })); } catch (e) { /* that page opens without it */ }
+    location.href = P.page;
+  });
+  if (/^https:\/\//.test(sv.folder)) { const a = document.createElement('a'); a.href = sv.folder; a.textContent = 'Job folder'; a.className = 'btn'; a.target = '_blank'; a.rel = 'noopener'; row.append(a); }
 }
-// something typed here that is not in Drive yet
-const unsaved = () => photos.length > 0 || (keyOf(S) !== savedKey && (['name', 'job', 'address', 'quoteNumber'].some(k => NICE(S[k])) || S.showers.some(s => NICE(s.width) || NICE(s.height))));
+/** Put a past quote on the screen in place of the one open; one that isn't in Drive yet asks first. */
 function usePast(state, b) {
-  if (unsaved() && !b.dataset.arm) {
+  if (PAST.unsaved() && !b.dataset.arm) {
     b.dataset.arm = 1; b.textContent = 'Tap again to open';
-    const n = document.createElement('p'); n.className = 'note'; n.style.color = 'var(--red)';
-    n.textContent = 'The quote you have open isn\'t saved to a job folder. Opening this one replaces it (Undo brings it back' + (photos.length ? ', but not its photos' : '') + ').';
+    const n = document.createElement('p'), loses = PAST.loses(); n.className = 'note'; n.style.color = 'var(--red)';
+    n.textContent = 'The quote you have open isn\'t saved to a job folder. Opening this one replaces it (Undo brings it back' + (loses ? ', but not its ' + loses : '') + ').';
     b.closest('.pjd').append(n); return;
   }
   histAt = 0;   // its own Undo step, however soon after the last change
-  S = state; S.active = 0;
-  if (S.folder) S.folder.title = folderName() || S.folder.title;
-  custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) { /* ok */ }
-  photos = []; $('photos').value = ''; showPhotos(); $('folderPick').innerHTML = ''; $('copyBox').style.display = 'none'; msg('');
-  openPiece = 0; pickSel('all'); closePast(); setStep('price'); setJob(); renderTabs(); save(); render(); renderShower();
-  savedKey = keyOf(S);
-  window.scrollTo({ top: 0 });
+  closePast(); PAST.open(state); window.scrollTo({ top: 0 });
 }
-$('pastBtn').addEventListener('click', openPast);
+/** Coming from the other page's list: open this page's at that job. */
+function pastArrive() {
+  let at = null; try { at = JSON.parse(sessionStorage.getItem(PAST_GO)); sessionStorage.removeItem(PAST_GO); } catch (e) { /* none */ }
+  if (at && at.kind === PAST.kind) openPast(at);
+}
+$('pastBtn').addEventListener('click', () => openPast());
 $('pastClose').addEventListener('click', closePast);
 $('pastFind').addEventListener('input', drawPast);
 $('pastList').addEventListener('click', e => {
@@ -4470,6 +4565,31 @@ $('pastList').addEventListener('click', e => {
 });
 $('pastList').addEventListener('change', e => { if (e.target.dataset.pastsave !== undefined) pastDetail(e.target.closest('.pj'), +e.target.value); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('past').hidden) closePast(); });
+
+// a saved quote priced with today's rates, without touching the quote on the screen
+function priceState(state) { const keep = S; S = state; try { return priceAll(); } finally { S = keep; } }
+// something typed here that is not in Drive yet
+const unsaved = () => photos.length > 0 || (keyOf(S) !== savedKey && (['name', 'job', 'address', 'quoteNumber'].some(k => NICE(S[k])) || S.showers.some(s => NICE(s.width) || NICE(s.height))));
+const PAST = {
+  kind: 'shower', unsaved, loses: () => photos.length ? 'photos' : '',
+  async load(rows, sv) {
+    if (!R) await ratesReady;   // first time on this phone, coming from the PGT page
+    const got = historyState(rows, sv), state = Object.assign(blankJob(), got.state); state.job = noTask(state.job);
+    state.showers.forEach(migrate); state.showers.forEach(x => { x.picked = x.picked || 'live'; });
+    const now = priceState(state) || {};
+    return { state, now: (now.showers || []).map(x => x.error ? {} : x), notes: [
+      now.error ? `<p class="note">${esc(now.error)}</p>` : '',
+      got.noThick && !state.showers.every(isBasco) ? '<div class="flag yellow">Check: this save doesn\'t say the glass thickness, so it opens as 3/8". Pick 1/2" on Materials if it was.</div>' : ''] };
+  },
+  open(state) {
+    S = state; S.active = 0;
+    if (S.folder) S.folder.title = folderName() || S.folder.title;
+    custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) { /* ok */ }
+    photos = []; $('photos').value = ''; showPhotos(); $('folderPick').innerHTML = ''; $('copyBox').style.display = 'none'; msg('');
+    openPiece = 0; pickSel('all'); setStep('price'); setJob(); renderTabs(); save(); render(); renderShower();
+    savedKey = keyOf(S);
+  }
+};
 
 // ---------- events
 function showPhotos() { $('photoMsg').textContent = photos.length ? photos.length + ' photo' + (photos.length > 1 ? 's' : '') + ' ready to save with the job' : ''; }
@@ -4588,7 +4708,7 @@ document.addEventListener('click', e => {
   markSegs(); save(); render();
 });
 // ---------- connectors: live rates, quotes log, Gmail draft (through claude.ai, no setup)
-let mcp = null, savedKey = null;   // savedKey: the quote as it was last saved to its folder (or reopened from Past jobs)
+let mcp = null, ratesReady = null, savedKey = null;   // savedKey: the quote as it was last saved to its folder (or reopened from Past jobs)
 const SHEETS = 'Google Sheets', GMAIL = 'Gmail';
 const msg = (t, ok) => { const m = $('actMsg'); m.textContent = t; m.style.color = ok === false ? 'var(--red)' : ''; };
 function why(e, server) {
@@ -5190,9 +5310,9 @@ const gas = window.google && google.script && google.script.run ? {
     .api(tool, input))
 } : null;
 if (backend && backend.missing) { noKey(); }
-else if (backend) { mcp = backend; loadLiveRates(); flushOutbox(); }
-else if (gas) { mcp = gas; loadLiveRates(); flushOutbox(); }
-else Promise.resolve(window.claude && window.claude.use ? window.claude.use('mcp') : null).catch(() => null).then(m => { mcp = m; if (mcp) { loadLiveRates(); flushOutbox(); } });
+else if (backend) { mcp = backend; ratesReady = loadLiveRates(); flushOutbox(); }
+else if (gas) { mcp = gas; ratesReady = loadLiveRates(); flushOutbox(); }
+else Promise.resolve(window.claude && window.claude.use ? window.claude.use('mcp') : null).catch(() => null).then(m => { mcp = m; if (mcp) { ratesReady = loadLiveRates(); flushOutbox(); } });
 $('photos').addEventListener('change', e => { photos = photos.concat(Array.from(e.target.files || [])); e.target.value = ''; showPhotos(); });
 $('rmFind').addEventListener('input', renderRatesMenu);
 $('rmClose').addEventListener('click', () => { $('ratesMenu').open = false; });
@@ -5797,7 +5917,7 @@ function testDone() { try { localStorage.setItem(TEST_DONE, '1'); } catch (e) { 
 setStep(firstStep());
 $('jobBox').open = false;   // the pictures come first
 setJob(); renderTabs(); renderShower(); render();
-headerArrive();
+headerArrive(); pastArrive();
 }
 </script>
 </body>

@@ -1819,7 +1819,7 @@ function pgtLogRows(job, priced, rateNote, stamp) {
         var op = o.multi && (it.openings || []).find(function (x) { return x.opening === i; });
         if (op) return (o.qty > 1 ? o.qty + 'x ' : '') + (o.room || '') + ' multipart ' + formatInches(op.w) + ' x ' + formatInches(op.h) + ' (' +
           it.pgtLines.filter(function (l) { return l.opening === i; }).map(function (l) { return l.qty + ' ' + (l.mull ? 'mull ' + l.mull : l.series + ' ' + formatInches(l.w) + ' x ' + formatInches(l.h)); }).join(', ') + ')';
-        return (o.qty > 1 ? o.qty + 'x ' : '') + (o.room || '') + ' ' + (o.config || '') + ' ' + o.width + ' x ' + o.height; }).join('; '),
+        return (o.qty > 1 ? o.qty + 'x ' : '') + (o.room || '') + ' ' + (o.config ? o.config + ' ' : '') + [o.width, o.height].map(function (v) { return typeof v === 'number' ? formatInches(v) : v; }).join(' x '); }).join('; '),
       it.labor.manDays, t.doors, t.cost, t.sellExact, it.proposal.priceLine.price,
       it.checks.map(function (k) { return k.level + ': ' + k.msg; }).join('; '), it.version, rateNote || '', JSON.stringify(job)];
   });
