@@ -280,7 +280,7 @@ label.pt{margin-top:10px}
       <label class="f">Quote #<input id="j_quote" data-j="quoteNumber" inputmode="numeric" autocomplete="off"></label>
       <button type="button" class="btn primary" id="qLookup">Look up</button>
     </div>
-    <p class="note" id="qMsg" style="margin:4px 0 0">Job already on the schedule? Type the quote #: the customer fills in, and the showers too once the measure sheet has been read.</p>
+    <p class="note" id="qMsg" style="margin:4px 0 0">Job on the schedule or in a job folder? Type the quote #: the customer fills in, and the showers too once the measure sheet has been read.</p>
     <p class="note" id="mMsg" style="margin:4px 0 0"></p>
     <div class="grid" style="margin-top:8px">
       <label class="f">Customer<input id="j_name" data-j="name" autocomplete="off"></label>
@@ -4244,7 +4244,7 @@ function summary(forCustomer = customerView()) {
   return lines.join('\n');
 }
 
-// ---------- quote # look-up: a job already on the schedule fills the job box (AGM Quote script, job_lookup), and a read
+// ---------- quote # look-up: a job on the schedule, else its job folder, fills the job box (AGM Quote script, job_lookup), and a read
 // measure sheet fills the showers and materials (shower_measure; Colby 12/23/26, as on the PGT page)
 const quoteDigits = () => String(S.quoteNumber || '').replace(/\D/g, '');
 let looking = '';
@@ -4265,10 +4265,12 @@ async function lookupQuote(auto) {
     const got = showerFillFromSchedule(S, Object.assign({}, r, { job: noTask(r.job) }));
     S.example = false; measureFound(n, read);
     save(); setJob(); render();
-    if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.'; return; }
-    msg.textContent = (got.filled.length ? 'Filled ' + got.filled.join(', ') + ' from the schedule' : 'On the schedule; nothing blank to fill') + ' (' + r.title + (r.date ? ', ' + r.date : '') + ').' +
+    if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.noFolder ? ' and has no job folder' : '') + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.'; return; }
+    const folder = r.from === 'folder';
+    msg.textContent = (got.filled.length ? 'Filled ' + got.filled.join(', ') + ' from ' + (folder ? 'the job folder' : 'the schedule') : (folder ? 'Job folder found' : 'On the schedule') + '; nothing blank to fill') + ' (' + r.title + (r.date ? ', ' + r.date : '') + ').' +
+      (folder ? ' ' + n + ' itself isn\'t on the schedule' + (r.contact ? '; phone and email are from ' + r.contact : '') + '.' + (r.folders > 1 ? ' ' + r.folders + ' folders have this number: check the job name and address.' : '') : '') +
       (got.kept.length ? ' Kept what you typed for ' + got.kept.join(', ') + '.' : '') +
-      (!String(S.email || '').trim() ? ' No email on the schedule for this job: type it in.' : '') + (S.customerType ? '' : ' Pick the customer type.');
+      (!String(S.email || '').trim() ? ' No email found for this job: type it in.' : '') + (S.customerType ? '' : ' Pick the customer type.');
   } catch (e) {
     if (stale()) return;
     const m = String((e && e.message) || e);

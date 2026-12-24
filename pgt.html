@@ -2835,7 +2835,7 @@ function undo() {
 // ---------- rates: built-in snapshot (private build), else the PGT and Common sheets through the backend
 // listTable: the ClearQuote list-price tables (AGM Rates – PGT, tab "ClearQuote list"), for lines with no ClearQuote cost.
 // mullTable: the ClearQuote mull bar prices (tab "ClearQuote mulls").
-let rates = null, rateNote = '', listTable = null, mullTable = null;
+let rates = null, rateNote = '', listTable = null, mullTable = null, ratesReady = null;
 function ratesFrom(common, pgt) { return makeRates(common).merge(makeRates(pgt)); }
 if (window.AGM_PGT_RATES) { rates = ratesFrom(AGM_PGT_RATES.common, AGM_PGT_RATES.pgt); listTable = pgtListRows(AGM_PGT_RATES.list || []); mullTable = pgtMullRows(AGM_PGT_RATES.mulls || []); rateNote = 'built-in ' + AGM_PGT_RATES.asOf; }
 else { try { const s = JSON.parse(localStorage.getItem(LIVEKEY) || 'null'); if (s) { rates = ratesFrom(s.common, s.pgt); listTable = s.list ? pgtListRows(s.list) : null; mullTable = s.mulls ? pgtMullRows(s.mulls) : null; rateNote = 'saved Sheets ' + s.at; } } catch (e) { /* none */ } }
@@ -2900,8 +2900,8 @@ function bindJob() {
   const ex = $('p_exact_sizes'); ex.checked = !!S.proposal.exact_sizes; ex.addEventListener('change', () => { S.proposal.exact_sizes = ex.checked; save(); render(); });
   $('j_customerType').addEventListener('change', e => { S.customerType = e.target.value; save(); render(); });
 }
-// ---------- quote # look-up: a job already on the schedule fills the customer boxes (AGM Quote script, job_lookup)
-const Q_HINT = 'Job already on the schedule? Type the quote # and the customer boxes fill in.';
+// ---------- quote # look-up: a job on the schedule, else its job folder, fills the customer boxes (AGM Quote script, job_lookup)
+const Q_HINT = 'Job on the schedule or in a job folder? Type the quote # and the customer boxes fill in.';
 let looking = '';
 async function lookupQuote(auto) {
   const n = String(S.quoteNumber || '').replace(/\D/g, ''), msg = $('qMsg'), job = S;
@@ -2914,15 +2914,18 @@ async function lookupQuote(auto) {
   try {
     const sheet = mcp.callTool('AGM', 'pgt_measure', { n }).then(x => x.payload || {}, e => ({ error: String((e && e.message) || e) }));
     const r = (await mcp.callTool('AGM', 'job_lookup', { n })).payload || {}, read = await sheet;
+    if (!rates) await ratesReady;   // the measure sheet's frame sizes need them (first time on this tablet, coming from the shower page)
     if (stale()) return;
     histAt = 0;   // its own Undo step
     measureFound(n, read);
     const got = pgtFillFromSchedule(S, r);
     save(); bindJobValues(); render();
-    if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.'; return; }
-    msg.textContent = (got.filled.length ? 'Filled ' + got.filled.join(', ') + ' from the schedule' : 'On the schedule; nothing blank to fill') + ' (' + r.title + (r.date ? ', ' + r.date : '') + ').' +
+    if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.noFolder ? ' and has no job folder' : '') + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.'; return; }
+    const folder = r.from === 'folder';
+    msg.textContent = (got.filled.length ? 'Filled ' + got.filled.join(', ') + ' from ' + (folder ? 'the job folder' : 'the schedule') : (folder ? 'Job folder found' : 'On the schedule') + '; nothing blank to fill') + ' (' + r.title + (r.date ? ', ' + r.date : '') + ').' +
+      (folder ? ' ' + n + ' itself isn\'t on the schedule' + (r.contact ? '; phone and email are from ' + r.contact : '') + '.' + (r.folders > 1 ? ' ' + r.folders + ' folders have this number: check the job name and address.' : '') : '') +
       (got.kept.length ? ' Kept what you typed for ' + got.kept.join(', ') + '.' : '') +
-      (!S.customer.email ? ' No email on the schedule for this job: type it in.' : '') + (S.customerType ? '' : ' Pick the customer type.');
+      (!S.customer.email ? ' No email found for this job: type it in.' : '') + (S.customerType ? '' : ' Pick the customer type.');
   } catch (e) {
     if (stale()) return;
     const m = String((e && e.message) || e);
@@ -3973,7 +3976,7 @@ function carryIn(c, fresh) {
 bindJob(); boot();
 $('bar').addEventListener('click', () => { setStep('price'); save(); (S.step === 'price' ? $('steps') : $('resCard')).scrollIntoView({ block: 'start' }); });
 if (backend && backend.missing) note('This page is missing the app key. Open the link from your "AGM Quote app link" email once, then use this page.', true);
-else if (backend || gas) { mcp = backend || gas; loadLiveRates().then(flushOutbox); }
+else if (backend || gas) { mcp = backend || gas; ratesReady = loadLiveRates(); ratesReady.then(flushOutbox); }
 loadPhotos().then(headerArrive);
 window.addEventListener('online', () => { if (mcp) flushOutbox(); });
 })();
