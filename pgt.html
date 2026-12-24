@@ -19,14 +19,54 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
 input,select,button,textarea{font:inherit;font-size:16px;color:inherit}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between;padding:16px max(4vw,16px);background:#0f6fa6;color:#fff}
-.top h1{font-size:clamp(24px,4vw,32px)}
-.top small{display:block;opacity:.85;font-size:13px}
-.hrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
-.hbtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid #fff;border-radius:8px;background:transparent;color:#fff;cursor:pointer;font-weight:600;text-decoration:none}
-.hbtn.on{background:#fff;color:#0f6fa6}
+/* The blue header, one for the shower and PGT pages (Colby 12/24/26): one row that stays at the top while scrolling.
+   Phone and tablet: the page's buttons are in its Menu. Laptop (1100px up): they sit in the row. */
+:root{--hh:60px}
+html{scroll-padding-top:calc(var(--hh) + 8px)}
+.top{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:8px;height:var(--hh);padding:0 max(4vw,16px);background:#0f6fa6;color:#fff}
+.hsw{display:flex;flex:none;border:1px solid #fff;border-radius:8px;overflow:hidden}
+.hsw>*{display:flex;align-items:center;min-height:42px;padding:0 14px;color:#fff;font-weight:600;text-decoration:none}
+.hsw>[aria-current]{background:#fff;color:#0f6fa6}
+.hjob{flex:1;min-height:44px;padding:0 6px;border:0;background:transparent;color:#fff;text-align:left;line-height:1.25;cursor:pointer}
+.hjob b,.hjob small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hjob b{font-weight:600}.hjob small{font-size:13px}
+.hfix{flex:none;min-width:32px;min-height:44px;padding:0;border:0;background:transparent;color:#fff;font-size:15px;cursor:pointer;white-space:nowrap}
+.hfix i{display:block;min-width:28px;padding:3px 8px;border-radius:14px;background:#b3261e;font-style:normal;font-weight:600;line-height:22px}
+.hfix[hidden],.hnote[hidden]{display:none}
+.hnote{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px max(4vw,16px);background:var(--amberbg);font-size:14px}
+.hrow{display:flex;flex:none;gap:8px;align-items:center}
+.hbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #fff;border-radius:8px;background:transparent;color:#fff;cursor:pointer;font-weight:600;white-space:nowrap}
+.hbtn:disabled{opacity:.55;cursor:default}
+.hbtn[data-arm],.hbtn[data-sure],.hbtn[aria-expanded=true]{background:#fff;color:#0f6fa6}
+@media(max-width:699px){body.cv #hMore{background:#fff;color:#0f6fa6}}   /* Customer view is on, and its box is in the menu */
+.top :focus-visible{outline:2px solid #fff;outline-offset:2px}
+.tgl{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;white-space:nowrap;cursor:pointer}
+.tgl input{width:20px;height:20px;accent-color:#fff}
+/* Customer view: everything marked .cost is hidden, .cvo shows only then */
+body.cv .cost,body:not(.cv) .cvo{display:none!important}
+.top details{margin:0}
+.hinfo{margin:0;font-size:13px}
+@media(max-width:1099px){
+  .hmenu{position:absolute;top:var(--hh);right:0;display:none;flex-direction:column;gap:8px;width:min(100%,320px);max-height:calc(100vh - var(--hh));overflow:auto;padding:12px 16px 16px;background:#0f6fa6;border-top:1px solid #ffffff55;border-radius:0 0 0 10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  .hmenu.open{display:flex}
+  .hmenu .hbtn{width:100%}
+}
+@media(min-width:1100px){.hmenu{display:flex;gap:8px;align-items:center}#hMore,.hinfo{display:none}}
+/* phone: Undo and Menu are icons, so the job has room; the words stay for screen readers */
+@media(max-width:599px){
+  .top{gap:6px;padding:0 12px}.hrow{gap:6px}.hjob{padding:0 2px}
+  .hsw>*{padding:0 8px}
+  .hfix span{display:none}
+  #undoBtn,#hMore{justify-content:center;width:44px;padding:0;font-size:0}
+  #undoBtn::before,#hMore::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--i) center/24px no-repeat;mask:var(--i) center/24px no-repeat}
+  #undoBtn{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4 4 8l4 4M4 8h10a5.5 5.5 0 0 1 0 11H8'/%3E%3C/svg%3E")}
+  #hMore{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E")}
+}
+/* the number keypad on a short phone needs the room: the header scrolls off until it closes */
+@media(max-height:760px){body.kpopen .top{position:relative}}
+
 .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 120px;max-width:1280px;margin:0 auto}
-@media(min-width:1000px){.wrap{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
+@media(min-width:1000px){.wrap{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:calc(var(--hh) + 16px);max-height:calc(100vh - var(--hh) - 32px);overflow:auto}}
 .card{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:16px;margin-bottom:16px}
 h2{font-size:20px;margin:0 0 12px}
 h3{font-size:16px;margin:14px 0 8px}
@@ -97,13 +137,14 @@ tr.head td{font-weight:600;border-bottom:0}
 .card>summary{cursor:pointer;font-family:"Inter Tight",Inter,sans-serif;font-size:20px;font-weight:700;letter-spacing:-.02em}
 .card>summary .note{margin-left:10px;font-family:Inter,sans-serif;font-weight:400;letter-spacing:0}
 details.card[open]>summary{margin-bottom:12px}
-.steps{display:grid;grid-template-columns:repeat(5,auto);margin:4px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;scroll-margin-top:8px}
+.steps{display:grid;grid-template-columns:repeat(5,auto);margin:4px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .steps button{min-height:48px;border:0;border-right:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;padding:0 4px}
 .steps button:last-child{border-right:0}
 .steps button[aria-selected=true]{background:var(--blue);color:#fff}
 .steps .n{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:11px;margin-right:6px;font-size:13px;background:var(--panel);color:var(--ink)}
 .steps .badge{margin-left:6px;padding:0 7px;border-radius:10px;background:var(--red);color:#fff;font-size:12px}
-@media(min-width:1000px){.steps{grid-template-columns:repeat(4,auto)}.steps button[data-step=price]{display:none}}
+body.cv .steps{grid-template-columns:repeat(4,auto)}
+@media(min-width:1000px){.steps{grid-template-columns:repeat(4,auto)}body.cv .steps{grid-template-columns:repeat(3,auto)}.steps button[data-step=price]{display:none}}
 @media(max-width:560px){.steps .n{display:none}.steps button{font-size:14px;padding:0 2px}}
 @media(max-width:999px){body:not([data-step=price]) .res{display:none}}
 body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,body:not([data-step=cost]) #option,body:not([data-step=proposal]) #propBox{display:none}
@@ -140,10 +181,14 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
 </style>
 </head>
 <body>
-<header class="top">
-  <div><h1>AGM PGT Quote</h1><small id="ratesLine"></small></div>
-  <div class="hrow"><a class="hbtn" href="index.html">Showers</a><span class="hbtn on" aria-current="page">PGT</span><button class="hbtn" id="newJob" type="button">New job</button></div>
+<header class="top" id="top">
+  <nav class="hsw" aria-label="Quote type"><a href="index.html">Showers</a><span aria-current="page">PGT</span></nav>
+  <button class="hjob" id="hJob" type="button"><b id="hJobA">Job</b><small id="hJobB">Add quote #</small></button>
+  <button class="hfix cost" id="hFix" type="button" hidden><i><b id="hFixN"></b><span> to fix</span></i></button>
+  <div class="hrow" id="hRow"><label class="tgl" id="custTgl"><input type="checkbox" id="custView"> Customer view</label><button class="hbtn" id="undoBtn" type="button" disabled>Undo</button><button class="hbtn" id="hMore" type="button" aria-expanded="false" aria-controls="hMenu">Menu</button>
+    <div class="hmenu" id="hMenu"><button class="hbtn" id="newJob" type="button">New job</button><p class="hinfo" id="ratesLine"></p></div></div>
 </header>
+<div class="hnote" id="carryQ" role="status" hidden><span id="carryText"></span><button type="button" class="btn sm" id="carryGo"></button><button type="button" class="btn sm" id="carryNo"></button></div>
 
 <main class="wrap">
 <section class="ins">
@@ -170,7 +215,7 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
     </div>
     <div id="photoList"></div>
     <p class="note" id="photoMsg" role="status"></p>
-    <details class="other" id="signedBox" hidden><summary>Signed on this tablet (<span id="signedN"></span>)</summary><div id="signedList"></div></details>
+    <details class="other cost" id="signedBox" hidden><summary>Signed on this tablet (<span id="signedN"></span>)</summary><div id="signedList"></div></details>
     <button class="btn" type="button" id="photoSave" hidden>Save photos now</button>
   </details>
 
@@ -179,17 +224,17 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
     <div class="steps" id="steps" role="tablist" aria-label="Quote steps">
       <button type="button" role="tab" data-step="product"><span class="n">1</span>Product</button>
       <button type="button" role="tab" data-step="sizes"><span class="n">2</span>Sizes</button>
-      <button type="button" role="tab" data-step="cost"><span class="n">3</span>PGT cost</button>
+      <button type="button" role="tab" data-step="cost" class="cost"><span class="n">3</span>PGT cost</button>
       <button type="button" role="tab" data-step="proposal"><span class="n">4</span>Proposal</button>
       <button type="button" role="tab" data-step="price"><span class="n">5</span>Price<span class="badge" id="stepBadge" hidden></span></button>
     </div>
     <div id="product"></div>
     <div id="sizesBox">
       <div class="row"><h2>Openings</h2><button class="btn add" type="button" id="addOpening">+ Opening</button></div>
-      <p class="note">Sizes in inches (88, 81-1/2), the same for every option. Man-days are for one whole opening; quantity multiplies them.</p>
+      <p class="note">Sizes in inches (88, 81-1/2), the same for every option.<span class="cost"> Man-days are for one whole opening; quantity multiplies them.</span></p>
       <div id="openings"></div>
     </div>
-    <div id="option"></div>
+    <div id="option" class="cost"></div>
     <div id="propBox">
     <h2>Proposal wording</h2>
     <p class="note">The engine drafts what is left empty. {size} or {size1}, {size2} put in the rounded opening sizes.</p>
@@ -2622,7 +2667,29 @@ let S;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
 if (!S || !Array.isArray(S.openings)) S = blankJob();
 S.options.forEach(o => { o.tbl = o.tbl || {}; o.units = o.units || {}; o.mulls = o.mulls || {}; o.sers = o.sers || {}; });
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
+// Undo, as on the shower page: every saved change keeps the state before it (typing within a second counts as one change).
+// What was signed, paid or put in Drive is never undone: while it is the same job, those stay as they are now.
+const KEPT = ['signed', 'saved', 'folder'], hist = [];
+const keyOf = x => JSON.stringify(Object.assign({}, x, { signed: 0, saved: 0, folder: 0, step: 0, active: 0, op: 0,   // looking around isn't a change
+  options: x.options.map(o => Object.assign({}, o, { units: Object.entries(o.units || {}).filter(([, u]) => Object.values(u).some(v => v && (typeof v !== 'object' || Object.keys(v).length))) })) }));
+let histS = S, histJob = 0, histJobs = 0, histAt = 0, curState = JSON.stringify(S), curKey = keyOf(S);
+const save = () => {
+  const now = JSON.stringify(S), k = keyOf(S), other = S !== histS;   // another job was opened in its place
+  if (k !== curKey) { if (other || !hist.length || Date.now() - histAt > 1000) { hist.push({ s: curState, job: histJob }); if (hist.length > 60) hist.shift(); } histAt = Date.now(); curKey = k; headerUndo(hist.length); }
+  if (other) { histS = S; histJob = ++histJobs; }
+  curState = now;
+  try { localStorage.setItem(KEY, now); } catch (e) { /* private mode */ }
+};
+function undo() {
+  const h = hist.pop(); if (!h) return;
+  const was = S, same = h.job === histJob;
+  S = JSON.parse(h.s);
+  if (same) { KEPT.forEach(k => { if (was[k] === undefined) delete S[k]; else S[k] = was[k]; }); S.step = was.step; S.active = Math.min(was.active, S.options.length - 1); S.op = Math.min(was.op || 0, S.openings.length - 1); }
+  histS = S; histJob = h.job; histAt = 0; curState = JSON.stringify(S); curKey = keyOf(S); lastPdf = null; matPick = null;
+  save();
+  if (same) { bindJobValues(); setStep(S.step); reshaped(); $('qMsg').textContent = Q_HINT; } else boot();
+  headerUndo(hist.length);
+}
 
 // ---------- rates: built-in snapshot (private build), else the PGT and Common sheets through the backend
 // listTable: the ClearQuote list-price tables (AGM Rates – PGT, tab "ClearQuote list"), for lines with no ClearQuote cost.
@@ -2699,6 +2766,7 @@ async function lookupQuote(auto) {
     const sheet = mcp.callTool('AGM', 'pgt_measure', { n }).then(x => x.payload || {}, e => ({ error: String((e && e.message) || e) }));
     const r = (await mcp.callTool('AGM', 'job_lookup', { n })).payload || {}, read = await sheet;
     if (stale()) return;
+    histAt = 0;   // its own Undo step
     measureFound(n, read);
     const got = pgtFillFromSchedule(S, r);
     save(); bindJobValues(); render();
@@ -2781,7 +2849,7 @@ function renderOpenings() {
       ${o.multi ? '' : `<label class="f">Config<input data-o="${i}.config" value="${esc(o.config)}" placeholder="XO" autocomplete="off"></label>`}
       ${['width', 'height'].map(k => sizeInput(`data-o="${i}.${k}"`, o[k], (o.sizeBy === 'opening' ? 'Opening ' : o.multi ? 'Overall frame ' : 'Frame ') + k)).join('')}
       <label class="f">Qty<input data-o="${i}.qty" value="${esc(o.qty)}" inputmode="numeric" autocomplete="off"></label>
-      <label class="f">Man-days each<input data-o="${i}.manDays" value="${esc(o.manDays)}" inputmode="decimal" autocomplete="off"></label>
+      <label class="f cost">Man-days each<input data-o="${i}.manDays" value="${esc(o.manDays)}" inputmode="decimal" autocomplete="off"></label>
     </div><p class="note fc" data-fc="${i}"></p>${o.sheet ? `<details class="note"><summary>From the measure sheet</summary>Widths ${esc(o.sheet.widths)}. Heights ${esc(o.sheet.heights)}. ${esc(o.sheet.notes)}</details>` : ''}${o.multi ? '' : `<div class="draw" data-draw="${i}"></div>`}${multiHtml(o, i)}</div>`).join('');
   renderFits();
 }
@@ -2913,6 +2981,7 @@ function pickSeries(series) {
 // ---------- the tabs: Product, Sizes, PGT cost, Proposal, Price (Price is always beside them on a wide screen)
 const STEPS = ['product', 'sizes', 'cost', 'proposal', 'price'];
 function setStep(st) {
+  if (st === 'cost' && customerView()) st = 'price';   // no cost tab in Customer view
   if (STEPS.indexOf(st) < 0 || (st === 'price' && matchMedia('(min-width:1000px)').matches)) st = 'product';
   S.step = st; document.body.dataset.step = st;
   document.querySelectorAll('#steps button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.step === st)));
@@ -3449,7 +3518,9 @@ function addOption() {
   o.off = Object.assign({}, prev.off); o.tbl = JSON.parse(JSON.stringify(prev.tbl || {})); o.mulls = {};
   S.options.push(o); S.active = S.options.length - 1; S.op = 0; matPick = null; setStep('product'); reshaped();
 }
-$('newJob').addEventListener('click', () => { if (!sure($('newJob'))) { if (photos.length) showPhotos(photos.length + ' photo(s) not in Drive yet: a new job removes them from this tablet.'); return; } keepSigned(); S = blankJob(); lastPdf = null; matPick = null; clearPhotos(); $('jobBox').open = true; save(); boot(); });
+$('newJob').addEventListener('click', () => { if (!sure($('newJob'))) { if (photos.length) $('newJob').textContent = 'Tap again: ' + photos.length + ' photo(s) not saved'; if (photos.length) showPhotos(photos.length + ' photo(s) not in Drive yet: a new job removes them from this tablet.'); return; } clearJob(); headerMenu(false); });
+/** A blank job in place of the one open. Undo brings it back, but not its photos; a signed one is also in the signed list. */
+function clearJob() { keepSigned(); S = blankJob(); lastPdf = null; matPick = null; clearPhotos(); $('jobBox').open = true; save(); boot(); }
 
 // ---------- results
 let priced = null;
@@ -3462,7 +3533,10 @@ function priceTable(it) {
     `<tr${i && i === list.length - 1 ? ' class="all"' : ''}><td>${esc(l.label.replace(opt, '').replace(/:$/, ''))}</td><td>${usd(l.price)}</td>${d ? `<td>${usd(l.deposit.amount)}</td><td>${usd(l.deposit.card)}</td>` : ''}</tr>`).join('')}</tbody></table></div>` +
     (d ? '' : '<p class="note">Deposit rates not loaded: refresh the rates to show the deposits.</p>');
 }
+/** Something about the doors is picked: a blank job has nothing to fix yet. */
+const begun = () => S.openings.some(o => o.width || o.height || o.config || o.multi) || S.options.some(o => o.series || Object.values(o.sers).some(Boolean));
 function render() {
+  headerJob(S.quoteNumber, S.customer.name || S.jobName); headerFix(0);
   $('ratesLine').textContent = rates ? 'Rates: ' + rateNote : 'No rates loaded yet';
   $('jobSum').textContent = [S.quoteNumber, S.customer.name, S.jobName].filter(Boolean).join(' · ');
   $('stepBadge').hidden = true;
@@ -3470,15 +3544,15 @@ function render() {
   try { priced = pricePgt(toJob(), rates, listTable || undefined, mullTable || undefined); }
   catch (e) { priced = null; $('resCard').innerHTML = `<div class="flag red">${esc(e.message || e)}</div>`; return; }
   const job = toJob(), reds = new Set((priced.checks || []).filter(c => c.level === 'red').map(c => c.msg)).size;
-  $('stepBadge').hidden = !reds; $('stepBadge').textContent = reds;
+  $('stepBadge').hidden = !reds; $('stepBadge').textContent = reds; headerFix(begun() ? reds : 0);
   const flags = (priced.checks || []).filter(c => !priced.items.some(it => it.checks.some(k => c.msg === k.msg || c.msg.endsWith(': ' + k.msg))));
-  $('resCard').innerHTML = `<h2>Price</h2>${flags.map(c => `<div class="flag ${c.level}">${esc(c.msg)}</div>`).join('')}` + priced.items.map(it => {
+  $('resCard').innerHTML = `<h2>Price</h2>${flags.map(c => `<div class="flag ${c.level} cost">${esc(c.msg)}</div>`).join('')}` + priced.items.map(it => {
     const t = it.totals;
     return `<div style="margin:14px 0 18px"><h3>${esc(it.proposal.priceLine.label.replace(/:$/, ''))}</h3>
-      <div class="price"><b>${it.ok ? usd0(it.proposal.priceLine.price) : '–'}</b><span>${!it.ok ? 'fix the red items' : job.customerType ? esc(job.customerType) + ' x' + t.markup : 'pick the customer type'}</span></div>
+      <div class="price"><b>${it.ok ? usd0(it.proposal.priceLine.price) : '–'}</b><span class="cvo">${it.ok ? '' : 'Not priced yet'}</span><span class="cost">${!it.ok ? 'fix the red items' : job.customerType ? esc(job.customerType) + ' x' + t.markup : 'pick the customer type'}</span></div>
       ${it.ok ? priceTable(it) : ''}
-      <div class="flags">${it.checks.map(c => `<div class="flag ${c.level}">${esc(c.msg)}</div>`).join('')}</div>
-      <div class="tot">
+      <div class="flags cost">${it.checks.map(c => `<div class="flag ${c.level}">${esc(c.msg)}</div>`).join('')}</div>
+      <div class="tot cost">
         <div><span>Labor: ${it.labor.manDays} man-days x ${usd(it.labor.rate)}</span><b>${usd(t.labor)}</b></div>
         <div><span>PGT doors and windows${it.pgtLines.some(l => l.mull) ? ', with mull bars' : ''}</span><b>${usd(t.doors)}</b></div>
         <div><span>Sealant (${t.perimeterFt.toFixed(1)} ft)</span><b>${usd(t.sealant)}</b></div>
@@ -3510,7 +3584,7 @@ function render() {
   });
   const it = priced.items[S.active] || priced.items[0];
   $('barLabel').textContent = it ? it.proposal.priceLine.label.replace(/:$/, '') : 'Price';
-  $('barPrice').textContent = it && priced.ok ? usd0(it.proposal.priceLine.price) : (priced.ok ? '–' : 'Check red items');
+  $('barPrice').textContent = it && priced.ok ? usd0(it.proposal.priceLine.price) : (priced.ok ? '–' : customerView() ? 'Not priced yet' : 'Check red items');
   PKEYS.forEach(k => { const el = $('p_' + k); if (el && priced.items[0] && k !== 'price_label') el.placeholder = priced.items[0].proposal[k] || ''; });
   if (priced.items[0]) $('p_price_label').placeholder = priced.items[0].proposal.priceLine.label.replace(/(, OPTION .*)?:$/, '');
   $('l_asOf').placeholder = shortDate(S.date);
@@ -3548,8 +3622,8 @@ function showSaved(res) {
   lastPdf = res.pdf && res.pdf.content ? res.pdf : null;
   const bad = (res.checks || []).filter(c => !c.ok);
   const a = (o, t) => o && o.viewUrl && o.viewUrl.startsWith('https://') ? `<a href="${esc(o.viewUrl)}" target="_blank" rel="noopener">${t}</a>` : '';
-  note(`Saved. <span class="links">${a(res.folder, 'Folder')}${a(res.sheet, 'Estimate Sheet')}${a(res.doc, 'Proposal Doc')}${a(res.pdf, 'PDF')}</span>` +
-    (bad.length ? `<br><b>The Sheet does not match the app on ${bad.map(c => esc(c.tab) + ' (Sheet ' + usd(c.sheetSell) + ', app ' + usd(c.appSell) + ')').join(', ')}. Check it before sending.</b>` : '<br>The Sheet matches the app on every option.'), bad.length > 0);
+  note(`Saved. <span class="links">${a(res.folder, 'Folder')}<span class="cost">${a(res.sheet, 'Estimate Sheet')}</span>${a(res.doc, 'Proposal Doc')}${a(res.pdf, 'PDF')}</span>` +
+    (bad.length ? `<br><b class="cost">The Sheet does not match the app on ${bad.map(c => esc(c.tab) + ' (Sheet ' + usd(c.sheetSell) + ', app ' + usd(c.appSell) + ')').join(', ')}. Check it before sending.</b>` : '<br>The Sheet matches the app on every option.'), bad.length > 0);
   rememberFolder(res.folder);
   S.saved = { folder: res.folder && res.folder.viewUrl, at: new Date().toLocaleString('en-US') }; save();
 }
@@ -3611,10 +3685,85 @@ function bindJobValues() {
   PKEYS.forEach(k => set('p_' + k, S.proposal[k]));
   set('p_exact_sizes', S.proposal.exact_sizes);
 }
-bindJob(); boot(); loadPhotos();
+// The header's own behavior, the same on the shower and PGT pages (header.html, header.css); build.js puts it inside each page's script.
+/** The job in the header: quote number over the customer. Tapping it goes to the Job box. */
+function headerJob(quote, who) {
+  quote = String(quote || '').trim(); who = String(who || '').trim();
+  $('hJobA').textContent = quote || who || 'Job'; $('hJobB').textContent = quote ? who || 'Add customer' : 'Add quote #';
+}
+function headerMenu(open) { $('hMenu').classList.toggle('open', open); $('hMore').setAttribute('aria-expanded', String(open)); if (!open && $('ratesMenu')) $('ratesMenu').open = false; }
+$('hMore').addEventListener('click', () => headerMenu(!$('hMenu').classList.contains('open')));
+$('hJob').addEventListener('click', () => {
+  $('jobBox').open = true; window.scrollTo({ top: 0 });
+  const q = $('jobBox').querySelector('input'); if (!q.value.trim()) q.focus({ preventScroll: true });
+});
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#hRow')) headerMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') headerMenu(false); });
+// a menu button closes the menu, unless it is waiting for its second tap
+$('hMenu').addEventListener('click', e => { const b = e.target.closest('button.hbtn'); if (b) setTimeout(() => { if (!b.dataset.arm && !b.dataset.sure) headerMenu(false); }, 0); });
+/** Customer view hides the costs on both pages. It carries over between them while the app is open, and is off when the app is opened again. */
+const CUST = 'agm-customer-view';
+function customerView(on) {
+  if (on !== undefined) { document.body.classList.toggle('cv', on); $('custView').checked = on; try { sessionStorage.setItem(CUST, on ? '1' : ''); } catch (e) { /* this page only */ } }
+  return document.body.classList.contains('cv');
+}
+try { customerView(sessionStorage.getItem(CUST) === '1'); } catch (e) { /* off */ }
+$('custView').addEventListener('change', e => { customerView(e.target.checked); render(); });
+// in the header's row where there is room, in its menu on a phone
+const custRoom = matchMedia('(min-width:700px)'), custPlace = () => custRoom.matches ? $('hRow').prepend($('custTgl')) : $('hMenu').prepend($('custTgl'));
+custRoom.addEventListener('change', custPlace); custPlace();
+function headerUndo(n) { $('undoBtn').disabled = !n; $('undoBtn').textContent = n ? 'Undo (' + n + ')' : 'Undo'; }
+/** How many red items the whole job has. Tapping it goes to them (the page's goFix). */
+function headerFix(n) { $('hFix').hidden = !n; $('hFixN').textContent = n; $('hFix').setAttribute('aria-label', n + ' to fix'); }
+$('hFix').addEventListener('click', () => goFix());
+/** Same job on both pages: the switch takes the quote number and customer along. Each page has carryOut() (its job), carryHere()
+ *  ({ quote, blank, loses }: what is open, and what starting another would lose) and carryIn(job, fresh). */
+const CARRY = 'agm-carry', CARRY_KEPT = 'agm-carry-kept', digits = v => String(v || '').replace(/\D/g, '');
+document.querySelector('.hsw a').addEventListener('click', () => { try { sessionStorage.setItem(CARRY, JSON.stringify(carryOut())); } catch (e) { /* nothing goes along */ } });
+function headerArrive() {
+  let c = null, kept = ''; try { c = JSON.parse(sessionStorage.getItem(CARRY)); sessionStorage.removeItem(CARRY); kept = sessionStorage.getItem(CARRY_KEPT); } catch (e) { /* none */ }
+  if (!c || !digits(c.quote)) return;
+  const here = carryHere(), pair = digits(c.quote) + '|' + digits(here.quote);
+  if (here.blank || digits(here.quote) === digits(c.quote)) { carryIn(c, false); return; }
+  if (kept === pair) return;   // already asked
+  const mine = here.quote || 'another job', from = document.querySelector('.hsw a').textContent;
+  $('carryText').textContent = from + ' has ' + c.quote + ' open; this page still has ' + mine + '. Starting ' + c.quote + ' here replaces it, and Undo brings it back.';
+  $('carryGo').textContent = 'Start ' + c.quote; $('carryNo').textContent = 'Keep ' + mine; $('carryQ').hidden = false;
+  $('carryNo').onclick = () => { $('carryQ').hidden = true; try { sessionStorage.setItem(CARRY_KEPT, pair); } catch (e) { /* asks again */ } };
+  $('carryGo').onclick = e => {
+    const loses = carryHere().loses;
+    if (loses && !e.target.dataset.arm) { e.target.dataset.arm = 1; e.target.textContent = 'Tap again: Undo won\'t bring back its ' + loses; return; }
+    delete e.target.dataset.arm; $('carryQ').hidden = true; carryIn(c, true);
+  };
+}
+
+/** Customer view takes the PGT cost tab away: off that tab if it is open, and the others numbered again. */
+function custSteps() {
+  setStep(S.step || 'product');
+  [...document.querySelectorAll('#steps button')].filter(b => !customerView() || b.dataset.step !== 'cost').forEach((b, i) => { b.querySelector('.n').textContent = i + 1; });
+}
+$('custView').addEventListener('change', custSteps); custSteps();
+$('undoBtn').addEventListener('click', undo);
+/** The red count in the header: to the first red item. */
+function goFix() {
+  if (!matchMedia('(min-width:1000px)').matches) { setStep('price'); save(); }
+  ($('resCard').querySelector('.flag.red') || $('resCard')).scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+const carryOut = () => ({ quote: S.quoteNumber, name: S.customer.name, job: S.jobName, address: S.address, email: S.customer.email, phone: S.customer.phone });
+const carryHere = () => ({ quote: String(S.quoteNumber || '').trim(), blank: !S.quoteNumber && !S.customer.name && !begun() && !photos.length, loses: photos.length ? 'photos' : '' });
+/** The shower page's job here: a new one, or only the blank boxes of the one open. The look-up then fills the rest, as when the quote # is typed. */
+function carryIn(c, fresh) {
+  histAt = 0; if (fresh) clearJob();
+  const started = !S.quoteNumber, put = (to, k, v) => { if (!to[k] && v) to[k] = v; };
+  put(S, 'quoteNumber', c.quote); put(S, 'jobName', c.job); put(S, 'address', c.address);
+  ['name', 'phone', 'email'].forEach(k => put(S.customer, k, c[k]));
+  save(); bindJobValues(); render(); if (started) lookupQuote(true);
+}
+bindJob(); boot();
 $('bar').addEventListener('click', () => { setStep('price'); save(); (S.step === 'price' ? $('steps') : $('resCard')).scrollIntoView({ block: 'start' }); });
 if (backend && backend.missing) note('This page is missing the app key. Open the link from your "AGM Quote app link" email once, then use this page.', true);
 else if (backend || gas) { mcp = backend || gas; loadLiveRates().then(flushOutbox); }
+loadPhotos().then(headerArrive);
 window.addEventListener('online', () => { if (mcp) flushOutbox(); });
 })();
 </script>

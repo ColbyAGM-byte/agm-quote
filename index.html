@@ -72,21 +72,59 @@ body.picking #fig,body.picking #figHint{display:none}
 </head>
 <body>
 <style>
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between;padding:16px max(4vw,16px);background:#0f6fa6;color:#fff}
-.top h1{font-size:clamp(24px,4vw,32px)}
-.top small{display:block;opacity:.85;font-size:13px}
-.hrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
-.hbtn{min-height:44px;padding:8px 14px;border:1px solid #fff;border-radius:8px;background:transparent;color:#fff;cursor:pointer;font-weight:600}
-.hbtn[data-arm]{background:#fff;color:#0f6fa6}
+/* The blue header, one for the shower and PGT pages (Colby 12/24/26): one row that stays at the top while scrolling.
+   Phone and tablet: the page's buttons are in its Menu. Laptop (1100px up): they sit in the row. */
+:root{--hh:60px}
+html{scroll-padding-top:calc(var(--hh) + 8px)}
+.top{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:8px;height:var(--hh);padding:0 max(4vw,16px);background:#0f6fa6;color:#fff}
+.hsw{display:flex;flex:none;border:1px solid #fff;border-radius:8px;overflow:hidden}
+.hsw>*{display:flex;align-items:center;min-height:42px;padding:0 14px;color:#fff;font-weight:600;text-decoration:none}
+.hsw>[aria-current]{background:#fff;color:#0f6fa6}
+.hjob{flex:1;min-height:44px;padding:0 6px;border:0;background:transparent;color:#fff;text-align:left;line-height:1.25;cursor:pointer}
+.hjob b,.hjob small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hjob b{font-weight:600}.hjob small{font-size:13px}
+.hfix{flex:none;min-width:32px;min-height:44px;padding:0;border:0;background:transparent;color:#fff;font-size:15px;cursor:pointer;white-space:nowrap}
+.hfix i{display:block;min-width:28px;padding:3px 8px;border-radius:14px;background:#b3261e;font-style:normal;font-weight:600;line-height:22px}
+.hfix[hidden],.hnote[hidden]{display:none}
+.hnote{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px max(4vw,16px);background:var(--amberbg);font-size:14px}
+.hrow{display:flex;flex:none;gap:8px;align-items:center}
+.hbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #fff;border-radius:8px;background:transparent;color:#fff;cursor:pointer;font-weight:600;white-space:nowrap}
+.hbtn:disabled{opacity:.55;cursor:default}
+.hbtn[data-arm],.hbtn[data-sure],.hbtn[aria-expanded=true]{background:#fff;color:#0f6fa6}
+@media(max-width:699px){body.cv #hMore{background:#fff;color:#0f6fa6}}   /* Customer view is on, and its box is in the menu */
+.top :focus-visible{outline:2px solid #fff;outline-offset:2px}
+.tgl{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;white-space:nowrap;cursor:pointer}
+.tgl input{width:20px;height:20px;accent-color:#fff}
+/* Customer view: everything marked .cost is hidden, .cvo shows only then */
+body.cv .cost,body:not(.cv) .cvo{display:none!important}
+.top details{margin:0}
+.hinfo{margin:0;font-size:13px}
+@media(max-width:1099px){
+  .hmenu{position:absolute;top:var(--hh);right:0;display:none;flex-direction:column;gap:8px;width:min(100%,320px);max-height:calc(100vh - var(--hh));overflow:auto;padding:12px 16px 16px;background:#0f6fa6;border-top:1px solid #ffffff55;border-radius:0 0 0 10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  .hmenu.open{display:flex}
+  .hmenu .hbtn{width:100%}
+}
+@media(min-width:1100px){.hmenu{display:flex;gap:8px;align-items:center}#hMore,.hinfo{display:none}}
+/* phone: Undo and Menu are icons, so the job has room; the words stay for screen readers */
+@media(max-width:599px){
+  .top{gap:6px;padding:0 12px}.hrow{gap:6px}.hjob{padding:0 2px}
+  .hsw>*{padding:0 8px}
+  .hfix span{display:none}
+  #undoBtn,#hMore{justify-content:center;width:44px;padding:0;font-size:0}
+  #undoBtn::before,#hMore::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--i) center/24px no-repeat;mask:var(--i) center/24px no-repeat}
+  #undoBtn{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4 4 8l4 4M4 8h10a5.5 5.5 0 0 1 0 11H8'/%3E%3C/svg%3E")}
+  #hMore{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E")}
+}
+/* the number keypad on a short phone needs the room: the header scrolls off until it closes */
+@media(max-height:760px){body.kpopen .top{position:relative}}
+
 #ratesBox{margin-top:14px}#ratesBox>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:15px}#ratesBox>summary::-webkit-details-marker{display:none}#ratesBox>summary::after{content:'▾';font-size:18px}#ratesBox[open]>summary::after{content:'▴'}#ratesDiff{padding:8px 4px}
 .rmenu{position:relative}.rmenu>summary{list-style:none;display:inline-flex;align-items:center}.rmenu>summary::-webkit-details-marker{display:none}
-.rpanel{position:fixed;left:50%;transform:translateX(-50%);top:136px;z-index:50;width:min(94vw,520px);max-height:70vh;overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.rpanel{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--hh) + 8px);z-index:50;width:min(94vw,520px);max-height:calc(100vh - var(--hh) - 24px);overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .rpanel h4{margin:12px 0 4px;font-size:14px}.rpanel .rr{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}.rpanel .rr b{white-space:nowrap}.rpanel .prov{color:var(--red);font-size:12px}
-.tgl{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;min-height:44px}
-.tgl input{width:20px;height:20px;accent-color:#fff}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 110px;max-width:1240px;margin:0 auto}
 .ins{order:1}.res{order:2}
-@media(min-width:960px){.wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:16px}.steps button[data-step=price]{display:none}}
+@media(min-width:960px){.wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.res{position:sticky;top:calc(var(--hh) + 16px)}.steps button[data-step=price]{display:none}}
 /* one step at a time on a phone: Materials, Sizes, Outages, Extras, Price */
 @media(max-width:959px){body:not([data-step=price]) .res{display:none}body[data-step=price] #showerForm{display:none}}
 body:not([data-step=measure]):not([data-step=outages]) #fig,body:not([data-step=measure]):not([data-step=outages]) #figHint{display:none}
@@ -155,13 +193,18 @@ details{margin-top:12px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 </style>
 
-<header class="top">
-  <div><h1>AGM Shower Quote</h1><small id="ratesLine"></small></div>
-  <div class="hrow"><a class="hbtn" href="pgt.html">PGT</a><label class="tgl"><input type="checkbox" id="custView"> Customer view</label><details class="rmenu" id="ratesMenu"><summary class="hbtn">Rates ▾</summary><div class="rpanel">
+<header class="top" id="top">
+  <nav class="hsw" aria-label="Quote type"><span aria-current="page">Showers</span><a href="pgt.html">PGT</a></nav>
+  <button class="hjob" id="hJob" type="button"><b id="hJobA">Job</b><small id="hJobB">Add quote #</small></button>
+  <button class="hfix cost" id="hFix" type="button" hidden><i><b id="hFixN"></b><span> to fix</span></i></button>
+  <div class="hrow" id="hRow"><label class="tgl" id="custTgl"><input type="checkbox" id="custView"> Customer view</label><button class="hbtn" id="undoBtn" type="button" disabled>Undo</button><button class="hbtn" id="hMore" type="button" aria-expanded="false" aria-controls="hMenu">Menu</button>
+    <div class="hmenu" id="hMenu"><details class="rmenu cost" id="ratesMenu"><summary class="hbtn">Rates ▾</summary><div class="rpanel">
+    <div class="row"><b>Rates</b><button class="btn sm" type="button" id="rmClose">Close</button></div>
     <p class="note" id="rmSource"></p>
     <div class="row" style="gap:8px;margin:6px 0 10px"><input id="rmFind" type="search" placeholder="Find a rate (e.g. hinge, 1/2, labor)" autocomplete="off" style="flex:1"><button class="btn sm" type="button" id="rmReload">Reload from Sheets</button></div>
-    <div id="rmList"></div></div></details><button class="hbtn" id="pastBtn" type="button">Past jobs</button><button class="hbtn" id="undoBtn" type="button" disabled>Undo</button><button class="hbtn" id="newJob" type="button">New job</button></div>
+    <div id="rmList"></div></div></details><button class="hbtn" id="pastBtn" type="button">Past jobs</button><button class="hbtn" id="newJob" type="button">New job</button><p class="hinfo" id="ratesLine"></p></div></div>
 </header>
+<div class="hnote" id="carryQ" role="status" hidden><span id="carryText"></span><button type="button" class="btn sm" id="carryGo"></button><button type="button" class="btn sm" id="carryNo"></button></div>
 <div class="drawnote" id="testQ" hidden><span id="testQText"></span><button type="button" class="btn sm" data-dx="testopen">Open it</button><button type="button" class="btn sm" data-dx="testno">Leave it</button></div>
 
 <main class="wrap">
@@ -185,8 +228,6 @@ tr.sum td{font-weight:600;border-bottom:0}
 .tot{display:grid;gap:4px;margin-top:12px;padding-top:12px;border-top:2px solid var(--ink)}
 .tot div{display:flex;justify-content:space-between;gap:12px}
 .tot b{white-space:nowrap}
-.cost{display:block}
-body.cv .cost{display:none}
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
 .sheetin{max-width:760px;margin:0 auto;padding:16px max(4vw,16px) 60px}
 .sheet textarea,label.pt textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;line-height:1.4;resize:vertical}
@@ -3621,11 +3662,10 @@ const blankJob = () => ({ name: '', job: '', address: '', email: '', folder: nul
 if (!S || !S.showers || !S.showers.length || S.example) S = blankJob();
 S.showers.forEach(migrate);
 S.job = noTask(S.job);
-let customerView = false;
 // Undo: every saved change keeps the state before it (typing in one field within a second counts as one change).
 const hist = []; const keyOf = x => JSON.stringify(Object.assign({}, x, { active: 0 }));   // switching tabs isn't a change
 let curState = JSON.stringify(S), curKey = keyOf(S), histAt = 0;
-const updUndo = () => { const b = document.getElementById('undoBtn'); if (b) { b.disabled = !hist.length; b.textContent = hist.length ? 'Undo (' + hist.length + ')' : 'Undo'; } };
+const updUndo = () => headerUndo(hist.length);
 const save = () => {
   const now = JSON.stringify(S), k = keyOf(S);
   if (k !== curKey) { if (!hist.length || Date.now() - histAt > 1000) { hist.push(curState); if (hist.length > 60) hist.shift(); } histAt = Date.now(); curKey = k; updUndo(); }
@@ -4092,6 +4132,7 @@ function draw(sh, s) {
 let last = null;
 function render() {
   const res = priceAll(); last = res;
+  headerJob(S.quoteNumber, S.name || jobTitle());
   showHandleAdds();
   if (res.error) { $('flags').innerHTML = `<div class="flag red">${esc(res.error)}</div>`; return; }
   const sh = res.showers[S.active], s = S.showers[S.active], r = sh.result;
@@ -4153,10 +4194,39 @@ function render() {
     if (card && pc) card.textContent = pieceSummary(pc, p.clamps);
   });
   const reds = fl.filter(c => c.level === 'red').length;
+  headerFix(jobReds(res).total);
   $('stepBadge').hidden = !reds; $('stepBadge').textContent = reds;
   $('jobSum').textContent = [S.name, jobTitle()].filter(Boolean).join(' · ');
 }
-function summary(forCustomer = customerView) {
+const noSize = (s, l) => l.result.basco ? !l.measured : !NICE(s.width) || !NICE(s.height);
+/** Red items on every shower that has its size, and on the job as a whole: { total, first (the first shower with one) }. */
+function jobReds(res) {
+  const red = c => c.level === 'red', each = res.showers.map((l, i) => noSize(S.showers[i], l) ? 0 : l.result.checks.filter(red).length);
+  const job = res.checks.filter(c => red(c) && !res.showers.some(l => c.msg.startsWith(l.label + ': '))).length;
+  return { total: each.reduce((a, n) => a + n, 0) + (each.length && res.showers.every((l, i) => noSize(S.showers[i], l)) ? 0 : job), first: each.findIndex(n => n > 0), here: each[S.active] };
+}
+/** The red count in the header: to the flags, on the shower that has them. */
+function goFix() {
+  const r = last && !last.error && jobReds(last); if (!r) return;
+  if (!r.here && r.first >= 0) { S.active = r.first; openPiece = 0; pickSel('all'); renderTabs(); }
+  if (!matchMedia('(min-width:960px)').matches) setStep('price');
+  save(); render(); renderShower(); ($('flags').querySelector('.flag.red') || $('flags')).scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+/** A blank job in place of the one open. Undo brings it back, but not its photos or signature. */
+function clearJob() {
+  S = blankJob(); custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) { /* ok */ }
+  openPiece = 0; setStep(firstStep()); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); $('folderPick').innerHTML = ''; msg('');
+}
+const carryOut = () => ({ quote: S.quoteNumber, name: S.name, job: jobName(), address: S.address, email: S.email, phone: S.phone });
+const carryHere = () => ({ quote: NICE(S.quoteNumber), blank: !unsaved() && !NICE(S.quoteNumber) && !NICE(S.name) && untouched(), loses: [photos.length ? 'photos' : '', custSigned ? 'signature' : ''].filter(Boolean).join(' and ') });
+/** The PGT page's job here: a new one, or only the blank boxes of the one open. The look-up then fills the rest, as when the quote # is typed. */
+function carryIn(c, fresh) {
+  histAt = 0; if (fresh) { pickSel('all'); clearJob(); }
+  const started = !NICE(S.quoteNumber);
+  for (const [k, v] of Object.entries({ quoteNumber: c.quote, name: c.name, job: noTask(c.job), address: c.address, email: c.email, phone: c.phone })) if (!NICE(S[k]) && NICE(v)) S[k] = v;
+  save(); setJob(); render(); renderShower(); if (started) lookupQuote(true);
+}
+function summary(forCustomer = customerView()) {
   const res = last; if (!res || res.error) return '';
   const lines = [`${S.name || 'Customer'}${jobTitle() ? ' — ' + jobTitle() : ''}${S.quoteNumber ? ' (quote ' + S.quoteNumber + ')' : ''}`, ''];
   res.showers.forEach((sh, i) => {
@@ -4440,7 +4510,7 @@ document.addEventListener('click', e => {
     if (S.showers.length > 1) { S.showers.splice(S.active, 1); S.active = Math.max(0, S.active - 1); renderTabs(); renderShower(); }
   } else if (b.id === 'undoBtn') { undo(); return;
   } else if (b.id === 'newJob') {
-    if (b.dataset.arm) { S = blankJob(); custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) { /* ok */ } openPiece = 0; setStep(firstStep()); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); delete b.dataset.arm; b.textContent = 'New job'; $('folderPick').innerHTML = ''; msg(''); }
+    if (b.dataset.arm) { clearJob(); delete b.dataset.arm; b.textContent = 'New job'; }
     else { b.dataset.arm = 1; b.textContent = 'Tap again to clear'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'New job'; }, 4000); return; }
   } else if (b.id === 'copyBtn') {
     const txt = summary(), box = $('copyBox');
@@ -5059,8 +5129,8 @@ else if (gas) { mcp = gas; loadLiveRates(); flushOutbox(); }
 else Promise.resolve(window.claude && window.claude.use ? window.claude.use('mcp') : null).catch(() => null).then(m => { mcp = m; if (mcp) { loadLiveRates(); flushOutbox(); } });
 $('photos').addEventListener('change', e => { photos = photos.concat(Array.from(e.target.files || [])); e.target.value = ''; showPhotos(); });
 $('rmFind').addEventListener('input', renderRatesMenu);
+$('rmClose').addEventListener('click', () => { $('ratesMenu').open = false; });
 $('rmReload').addEventListener('click', async () => { $('rmReload').disabled = true; $('rmReload').textContent = 'Loading…'; try { await loadLiveRates(); } finally { $('rmReload').disabled = false; $('rmReload').textContent = 'Reload from Sheets'; showRates(); render(); } });
-$('custView').addEventListener('change', e => { customerView = e.target.checked; document.body.classList.toggle('cv', customerView); render(); });
 const ro = new ResizeObserver(() => { if (last && !last.error) draw(last.showers[S.active], S.showers[S.active]); });
 ro.observe($('fig'));
 // ---------- fraction keypad: whole inches + a fraction button, for every size box (phones only)
@@ -5106,6 +5176,58 @@ $('kp').addEventListener('click', e => {
     if (j >= 0 && all[j + 1]) all[j + 1].focus(); else kpClose();
   }
 });
+// The header's own behavior, the same on the shower and PGT pages (header.html, header.css); build.js puts it inside each page's script.
+/** The job in the header: quote number over the customer. Tapping it goes to the Job box. */
+function headerJob(quote, who) {
+  quote = String(quote || '').trim(); who = String(who || '').trim();
+  $('hJobA').textContent = quote || who || 'Job'; $('hJobB').textContent = quote ? who || 'Add customer' : 'Add quote #';
+}
+function headerMenu(open) { $('hMenu').classList.toggle('open', open); $('hMore').setAttribute('aria-expanded', String(open)); if (!open && $('ratesMenu')) $('ratesMenu').open = false; }
+$('hMore').addEventListener('click', () => headerMenu(!$('hMenu').classList.contains('open')));
+$('hJob').addEventListener('click', () => {
+  $('jobBox').open = true; window.scrollTo({ top: 0 });
+  const q = $('jobBox').querySelector('input'); if (!q.value.trim()) q.focus({ preventScroll: true });
+});
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#hRow')) headerMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') headerMenu(false); });
+// a menu button closes the menu, unless it is waiting for its second tap
+$('hMenu').addEventListener('click', e => { const b = e.target.closest('button.hbtn'); if (b) setTimeout(() => { if (!b.dataset.arm && !b.dataset.sure) headerMenu(false); }, 0); });
+/** Customer view hides the costs on both pages. It carries over between them while the app is open, and is off when the app is opened again. */
+const CUST = 'agm-customer-view';
+function customerView(on) {
+  if (on !== undefined) { document.body.classList.toggle('cv', on); $('custView').checked = on; try { sessionStorage.setItem(CUST, on ? '1' : ''); } catch (e) { /* this page only */ } }
+  return document.body.classList.contains('cv');
+}
+try { customerView(sessionStorage.getItem(CUST) === '1'); } catch (e) { /* off */ }
+$('custView').addEventListener('change', e => { customerView(e.target.checked); render(); });
+// in the header's row where there is room, in its menu on a phone
+const custRoom = matchMedia('(min-width:700px)'), custPlace = () => custRoom.matches ? $('hRow').prepend($('custTgl')) : $('hMenu').prepend($('custTgl'));
+custRoom.addEventListener('change', custPlace); custPlace();
+function headerUndo(n) { $('undoBtn').disabled = !n; $('undoBtn').textContent = n ? 'Undo (' + n + ')' : 'Undo'; }
+/** How many red items the whole job has. Tapping it goes to them (the page's goFix). */
+function headerFix(n) { $('hFix').hidden = !n; $('hFixN').textContent = n; $('hFix').setAttribute('aria-label', n + ' to fix'); }
+$('hFix').addEventListener('click', () => goFix());
+/** Same job on both pages: the switch takes the quote number and customer along. Each page has carryOut() (its job), carryHere()
+ *  ({ quote, blank, loses }: what is open, and what starting another would lose) and carryIn(job, fresh). */
+const CARRY = 'agm-carry', CARRY_KEPT = 'agm-carry-kept', digits = v => String(v || '').replace(/\D/g, '');
+document.querySelector('.hsw a').addEventListener('click', () => { try { sessionStorage.setItem(CARRY, JSON.stringify(carryOut())); } catch (e) { /* nothing goes along */ } });
+function headerArrive() {
+  let c = null, kept = ''; try { c = JSON.parse(sessionStorage.getItem(CARRY)); sessionStorage.removeItem(CARRY); kept = sessionStorage.getItem(CARRY_KEPT); } catch (e) { /* none */ }
+  if (!c || !digits(c.quote)) return;
+  const here = carryHere(), pair = digits(c.quote) + '|' + digits(here.quote);
+  if (here.blank || digits(here.quote) === digits(c.quote)) { carryIn(c, false); return; }
+  if (kept === pair) return;   // already asked
+  const mine = here.quote || 'another job', from = document.querySelector('.hsw a').textContent;
+  $('carryText').textContent = from + ' has ' + c.quote + ' open; this page still has ' + mine + '. Starting ' + c.quote + ' here replaces it, and Undo brings it back.';
+  $('carryGo').textContent = 'Start ' + c.quote; $('carryNo').textContent = 'Keep ' + mine; $('carryQ').hidden = false;
+  $('carryNo').onclick = () => { $('carryQ').hidden = true; try { sessionStorage.setItem(CARRY_KEPT, pair); } catch (e) { /* asks again */ } };
+  $('carryGo').onclick = e => {
+    const loses = carryHere().loses;
+    if (loses && !e.target.dataset.arm) { e.target.dataset.arm = 1; e.target.textContent = 'Tap again: Undo won\'t bring back its ' + loses; return; }
+    delete e.target.dataset.arm; $('carryQ').hidden = true; carryIn(c, true);
+  };
+}
+
 // Drawing page (Colby 12/22/26: "more like Trulite's program"), steps 1 and 2: pick the shower from a picture, then type
 // the sizes and outages on the drawing and tap a piece or wall to change it.
 // Live 12/22/26. form/build.js puts this inside template.html's own script, just before it starts. It replaces the form's
@@ -5551,8 +5673,9 @@ kpOpen = function (el) {
   kpEl = el; kp16 = false; $('kpLabel').textContent = el.closest('label').querySelector('.lb').textContent; $('kpVal').textContent = el.value || '0';
   kpDraw(); $('kp').hidden = false; document.body.classList.add('kpopen');
   setTimeout(() => {
-    const room = innerHeight - $('kp').offsetHeight, f = $('fig').getBoundingClientRect(), y = el.getBoundingClientRect().top - f.top + 16;
-    window.scrollTo({ top: scrollY + f.top + (f.height + 8 <= room ? -4 : Math.max(-4, Math.min(f.height - room + 4, y - room / 2))), behavior: 'smooth' });
+    const hh = getComputedStyle($('top')).position === 'sticky' ? $('top').offsetHeight : 0;   // the header stays on top of the page
+    const room = innerHeight - $('kp').offsetHeight - hh, f = $('fig').getBoundingClientRect(), y = el.getBoundingClientRect().top - f.top + 16;
+    window.scrollTo({ top: scrollY + f.top - hh + (f.height + 8 <= room ? -4 : Math.max(-4, Math.min(f.height - room + 4, y - room / 2))), behavior: 'smooth' });
   }, 50);
 };
 document.addEventListener('click', e => {   // before the page's own click code
@@ -5608,6 +5731,7 @@ function testDone() { try { localStorage.setItem(TEST_DONE, '1'); } catch (e) { 
 setStep(firstStep());
 $('jobBox').open = false;   // the pictures come first
 setJob(); renderTabs(); renderShower(); render();
+headerArrive();
 }
 </script>
 </body>
