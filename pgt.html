@@ -124,6 +124,7 @@ td input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--b
 .multi{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
 .grp{margin:10px 0;padding:10px;border-radius:8px;background:var(--panel)}
 .unit{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:8px}
+.evens{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
 .draw svg{display:block;margin:12px auto 0;max-width:100%;color:var(--ink)}
 .fc:empty{display:none}
 td.un{padding-left:14px}
@@ -2798,8 +2799,16 @@ function unitSeries(o, u) {
 /** The opening as the engine takes it: always the frame size. What was typed goes along, for the log. */
 const engineOpening = o => { const size = pgtFrameSize(o, pgtTakeOff(rates)); return { room: o.room, config: o.multi ? '' : o.config, width: size.width || '', height: size.height || '', qty: Number(o.qty) || 1, manDays: o.manDays === '' ? null : Number(o.manDays),
   measured: o.sizeBy === 'opening' ? { width: o.width, height: o.height } : o.sheet ? { widths: o.sheet.widths, heights: o.sheet.heights } : undefined,
-  multi: o.multi ? { dir: o.multi.dir, mull: o.multi.mull, mullColor: o.multi.mullColor || 'W', mullWidth: o.multi.mullWidth, groups: o.multi.groups.map(g => g.map(u => ({ config: u.config, width: u.width, height: u.height }))) } : undefined }; };
+  multi: o.multi ? { dir: o.multi.dir, mull: o.multi.mull, mullColor: o.multi.mullColor || 'W', mullWidth: o.multi.mullWidth, groups: o.multi.groups.map(g => g.map(u => o.multi.even ? { config: u.config, width: '', height: '' } : { config: u.config, width: u.width, height: u.height })) } : undefined }; };
 const layoutOf = o => { try { return pgtLayout(engineOpening(o), o.room || 'Opening'); } catch (e) { return null; } };
+/** How many units across and down; '' when the rows (or columns) don't all have the same number. */
+function gridOf(m) { const n = m.groups[0].length, each = m.groups.every(g => g.length === n) ? n : ''; return m.dir === 'cols' ? { across: m.groups.length, down: each } : { across: each, down: m.groups.length }; }
+/** Change it: new units are like the last one there, the ones taken away come off the end. */
+function setGrid(m, side, n) {
+  const fit = (list, more) => { while (list.length < n) list.push(more(list[list.length - 1])); return list.splice(n); };
+  if ((side === 'across') === (m.dir === 'cols')) dropUnits(fit(m.groups, g => g.map(u => blankUnit(u.config))).flat());
+  else m.groups.forEach(g => dropUnits(fit(g, u => blankUnit(u.config))));
+}
 const unitsOf = o => o.multi ? o.multi.groups.flat() : [];
 const blankJob = () => ({ quoteNumber: '', date: today(), customerType: '', customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', pgtQuote: '',
   leadTime: { pgtDays: '', asOf: '' }, openings: [blankOpening()], options: [blankOption(1)], proposal: {}, active: 0, op: 0, step: 'product' });
@@ -2973,24 +2982,29 @@ const okDim = v => { try { return v !== '' && parseInches(v) > 0; } catch (e) { 
 const sizeInput = (attr, v, label) => `<label class="f">${label}<input ${attr} value="${esc(v == null ? '' : v)}" class="${v && !okDim(v) ? 'bad' : ''}" data-dim inputmode="text" autocomplete="off"></label>`;
 function multiHtml(o, i) {
   if (!o.multi) return `<div class="row" style="justify-content:flex-start;margin-top:10px"><span class="note" style="margin:0">Multipart:</span>
-    <button class="btn sm" type="button" data-split="${i}.side">Units side by side</button><button class="btn sm" type="button" data-split="${i}.transom">Transom over door</button></div>`;
+    <button class="btn sm" type="button" data-split="${i}.even">Split into even frames</button><button class="btn sm" type="button" data-split="${i}.side">Custom sizes</button><button class="btn sm" type="button" data-split="${i}.transom">Transom over door</button></div>`;
   const m = o.multi, cols = m.dir === 'cols', what = cols ? 'Column' : 'Row'; let n = 0;
   const bars = barsOf(), mine = pgtMullSize(m.mull), bar = bars.find(b => b.size === mine);
   const barOpts = list => list.map(b => `<option value="${esc(b.size)}" ${b.size === mine ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
+  const grid = gridOf(m), count = (k, label, max) => `<label class="f">${label}<select data-grid="${i}.${k}">${grid[k] === '' ? '<option value="" selected>Mixed</option>' : ''}${Array.from({ length: Math.max(max, grid[k] || 0) }, (x, a) => a + 1).map(a => `<option ${a === grid[k] ? 'selected' : ''}>${a}</option>`).join('')}</select></label>`;
   return `<div class="multi"><div class="row"><h3>Multipart units</h3><button class="btn sm" type="button" data-unsplit="${i}">Back to one unit</button></div>
+    <div class="seg" role="group" aria-label="Opening ${i + 1}: sizes of the units" style="margin:8px 0">${[['1', 'Even sizes'], ['', 'Custom sizes']].map(([v, t]) => `<button type="button" data-even="${i}.${v}" aria-pressed="${!!m.even === !!v}">${t}</button>`).join('')}</div>
     <div class="grid">
+      ${count('across', 'Frames across', 8)}${count('down', 'Frames down', 6)}
       <label class="f">Laid out in<select data-m="${i}.dir"><option value="rows" ${cols ? '' : 'selected'}>Rows, top to bottom</option><option value="cols" ${cols ? 'selected' : ''}>Columns, left to right</option></select></label>
       <label class="f">Mull bar<select data-m="${i}.mull">${m.mull && !bar ? `<option value="${esc(mine)}" selected>${esc(mine)}</option>` : ''}${['aluminum', 'vinyl'].map(k => bars.some(b => b.material === k) ? `<optgroup label="${k === 'vinyl' ? 'Vinyl' : 'Aluminum'}">${barOpts(bars.filter(b => b.material === k))}</optgroup>` : '').join('')}<option value="" ${m.mull ? '' : 'selected'}>None</option></select></label>
       ${bar ? `<label class="f">Mull color<select data-m="${i}.mullColor">${bar.colors.map(c => `<option value="${esc(c)}" ${c === (m.mullColor || 'W') ? 'selected' : ''}>${esc(MULL_COLORS[c] || c)}</option>`).join('')}</select></label>` : ''}
       ${m.mull ? sizeInput(`data-m="${i}.mullWidth"`, m.mullWidth, 'Width it takes') : ''}
     </div>
-    <p class="note">Leave a unit size blank to split what is left evenly.</p>
+    ${m.even ? `<p class="note" data-ev="${i}" role="status"></p>
+    <div class="evens">${m.groups.map((g, gi) => g.map((u, k) => { n++; return `<label class="f">Unit ${n}<input data-u="${i}.${gi}.${k}.config" value="${esc(u.config)}" placeholder="F, XO" autocomplete="off"></label>`; }).join('')).join('')}</div>` : `
+    <p class="note">The gray sizes split what is left evenly. Type over any of them.</p>
     ${m.groups.map((g, gi) => `<div class="grp"><b>${what} ${gi + 1}</b>${g.map((u, k) => { n++; return `<div class="unit">
       <label class="f">Unit ${n}<input data-u="${i}.${gi}.${k}.config" value="${esc(u.config)}" placeholder="F, XO" autocomplete="off"></label>
       ${sizeInput(`data-u="${i}.${gi}.${k}.width" data-ph="${i}.${n - 1}.w"`, u.width, 'Width')}${sizeInput(`data-u="${i}.${gi}.${k}.height" data-ph="${i}.${n - 1}.h"`, u.height, 'Height')}
       <button class="btn sm" type="button" data-rm-unit="${i}.${gi}.${k}" aria-label="Remove unit ${n}">×</button></div>`; }).join('')}
       <button class="btn add sm" type="button" data-add-unit="${i}.${gi}">+ Unit ${cols ? 'below' : 'beside'}</button></div>`).join('')}
-    <button class="btn add sm" type="button" data-add-group="${i}">+ ${what}</button>
+    <button class="btn add sm" type="button" data-add-group="${i}">+ ${what}</button>`}
     <div class="draw" data-draw="${i}"></div></div>`;
 }
 function renderOpenings() {
@@ -2999,7 +3013,7 @@ function renderOpenings() {
     <div class="grid" style="margin-top:8px">
       <label class="f wide">Room<input data-o="${i}.room" value="${esc(o.room)}" placeholder="Living room" autocomplete="off"></label>
       ${o.multi ? '' : `<label class="f">Config<input data-o="${i}.config" value="${esc(o.config)}" placeholder="XO" autocomplete="off"></label>`}
-      ${['width', 'height'].map(k => sizeInput(`data-o="${i}.${k}"`, o[k], (o.sizeBy === 'opening' ? 'Opening ' : o.multi ? 'Overall frame ' : 'Frame ') + k)).join('')}
+      ${['width', 'height'].map(k => sizeInput(`data-o="${i}.${k}"`, o[k], (o.multi ? (o.sizeBy === 'opening' ? 'Overall opening ' : 'Overall frame ') : o.sizeBy === 'opening' ? 'Opening ' : 'Frame ') + k)).join('')}
       <label class="f">Qty<input data-o="${i}.qty" value="${esc(o.qty)}" inputmode="numeric" autocomplete="off"></label>
       <label class="f cost">Man-days each<input data-o="${i}.manDays" value="${esc(o.manDays)}" inputmode="decimal" autocomplete="off"></label>
     </div><p class="note fc" data-fc="${i}"></p>${o.sheet ? `<details class="note"><summary>From the measure sheet</summary>Widths ${esc(o.sheet.widths)}. Heights ${esc(o.sheet.heights)}. ${esc(o.sheet.notes)}</details>` : ''}${o.multi ? '' : `<div class="draw" data-draw="${i}"></div>`}${multiHtml(o, i)}</div>`).join('');
@@ -3157,7 +3171,7 @@ function pickTemplate(id) {
     // the bar goes with the frames; vinyl takes a vinyl one when the mull table has it
     const bar = pgtVinyl(seriesOf(opt, S.op)) ? (barsOf().find(b => b.material === 'vinyl') || {}).size : '';
     o.config = '';
-    o.multi = { dir: 'rows', mull: bar || DEFAULT_BAR, mullColor: 'W', mullWidth: '', groups: t.rows.map(g => g.map(c => blankUnit(c))) };
+    o.multi = { dir: 'rows', mull: bar || DEFAULT_BAR, mullColor: 'W', mullWidth: '', even: t.rows.flat().every(c => c === 'F'), groups: t.rows.map(g => g.map(c => blankUnit(c))) };
     barPicked(o.multi);
   }
 }
@@ -3568,6 +3582,10 @@ function renderFits() {
       e.width && e.height ? `Frame: ${formatInches(e.width)} x ${formatInches(e.height)} (${formatInches(pgtTakeOff(rates))}" off each way)` : '';
   });
   document.querySelectorAll('[data-ph]').forEach(el => { const [i, n, d] = el.dataset.ph.split('.'), u = lays[+i] && lays[+i].units[+n]; el.placeholder = u && u[d] > 0 ? formatInches(u[d]) : ''; });
+  document.querySelectorAll('[data-ev]').forEach(p => {
+    const i = +p.dataset.ev, l = lays[i], u = l && l.units, sizes = u ? [...new Set(u.map(x => x.w > 0 && x.h > 0 ? formatInches(x.w) + ' x ' + formatInches(x.h) : ''))] : [''], m = S.openings[i].multi, bar = !m.mull ? 0 : okDim(m.mullWidth) ? parseInches(m.mullWidth) : pgtMullWidth(m.mull);
+    p.textContent = sizes.includes('') ? 'Type the overall width and height above.' : u.length + ' frames, ' + (sizes.length > 1 ? sizes.map(z => u.filter(x => formatInches(x.w) + ' x ' + formatInches(x.h) === z).length + ' at ' + z).join(', ') : 'each ' + sizes[0]) + (bar > 0 ? ', with ' + formatInches(bar) + '" for each mull bar.' : '.');
+  });
   document.querySelectorAll('[data-draw]').forEach(d => { d.innerHTML = drawing(lays[+d.dataset.draw], +d.dataset.draw); });
 }
 /** The opening to scale with its panels, in the series of the option shown. */
@@ -3665,6 +3683,7 @@ document.addEventListener('change', e => {
     if (isUnit(i)) unitOf(o, i).tbl = cur; else o.tbl[i] = cur;
     save(); renderProduct(); renderOption(); render(false);
   }
+  else if (t.dataset.grid) { const [i, k] = t.dataset.grid.split('.'); if (t.value) { setGrid(S.openings[+i].multi, k, +t.value); reshaped(); } }
   else if (t.dataset.m && t.tagName === 'SELECT') { const [i, k] = t.dataset.m.split('.'); S.openings[+i].multi[k] = t.value; if (k === 'mull') barPicked(S.openings[+i].multi); reshaped(); }
   else if (t.dataset.o || t.dataset.u || t.dataset.m || t.dataset.us) setTimeout(() => { renderProduct(); renderOption(); render(false); }, 0);   // after the next box has the focus
 });
@@ -3683,8 +3702,9 @@ function multiClick(b) {
   if (d.split) {
     const [i, how] = d.split.split('.'), o = S.openings[+i];
     const main = blankUnit(o.config || (how === 'transom' ? 'XO' : 'F'));
-    o.multi = { dir: 'rows', mull: DEFAULT_BAR, mullColor: 'W', mullWidth: '1', groups: how === 'transom' ? [[blankUnit('F')], [main]] : [[main, blankUnit('F')]] };
+    o.multi = { dir: 'rows', mull: DEFAULT_BAR, mullColor: 'W', mullWidth: '1', even: how === 'even', groups: how === 'transom' ? [[blankUnit('F')], [main]] : [[main, blankUnit(how === 'even' ? main.config : 'F')]] };
   } else if (d.unsplit) { if (!sure(b)) return true; const o = S.openings[+d.unsplit]; dropUnits(unitsOf(o)); o.multi = null; }
+  else if (d.even !== undefined) { const [i, v] = d.even.split('.'); S.openings[+i].multi.even = !!v; }
   else if (d.addUnit) { const [i, g] = d.addUnit.split('.'), grp = S.openings[+i].multi.groups[+g]; grp.push(blankUnit(grp[grp.length - 1].config)); }
   else if (d.addGroup) S.openings[+d.addGroup].multi.groups.push([blankUnit('F')]);
   else if (d.rmUnit) { const [i, g, n] = d.rmUnit.split('.').map(Number), m = S.openings[i].multi; dropUnits(m.groups[g].splice(n, 1)); m.groups = m.groups.filter(x => x.length); if (!m.groups.length) S.openings[i].multi = null; }
