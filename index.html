@@ -1789,6 +1789,15 @@ function priceShower(job, rates, priceList, variance) {
   // Trulite builder trap (12/16/26): a new 90° corner defaults to "No Overlap - Miter", and switching it to an
   // overlap leaves the mitre charge on both edges until the corner is opened and saved again.
   if (pieces.some(function (p) { return p.ret === 90 && p.kind !== 'door' && !p.mitreL && !p.mitreR; })) checks.push({ level: 'yellow', check: 'trulite-corner', msg: 'In Trulite, a 90° corner starts as a mitre. After setting it to overlap, open the corner and Save it again, or the mitre charge stays.' });
+  // Trulite's builder sometimes leaves the overlap off a sliding door (a Clearwater and a Crescent door were
+  // remade). The engine always adds it, so the Trulite order must show the engine's door width (Colby 12/24/26).
+  if (SL) {
+    var slideDoors = pieces.filter(function (p) { return p.slider && p.kind === 'door'; });
+    var slideW = slideDoors.map(function (p) { return formatInches(p.raw.w) + '"'; });
+    checks.push({ level: 'yellow', check: 'trulite-slider', msg: 'Before ordering, check the sliding door glass on the Trulite order: ' +
+      (slideW.length > 1 ? 'the doors should be ' + slideW.join(' and ') + ' wide' : 'the door should be ' + slideW[0] + ' wide') +
+      ', overlap included. Trulite sometimes leaves the overlap off, and the door comes about 2" too narrow.' });
+  }
   if (pivot) checks.push({ level: 'yellow', check: 'trulite-pivot', msg: "Trulite's builder overcharges pivot cut-outs until Trulite fixes it (confirmed 12/16/26). The invoice bills the normal hinge notch, as the engine does." });
   // parts ordered from FHC (a handle Trulite doesn't sell) have nothing to check in Trulite
   var truCheck = vPart.filter(function (b) { return !fhcBuy(b.part); }).map(function (b) { return b.part; });
