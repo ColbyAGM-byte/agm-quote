@@ -205,7 +205,7 @@ body.kpopen{padding-bottom:330px}
   <details class="card" id="propBox"><summary>Proposal</summary>
     <div class="grid" style="grid-template-columns:minmax(0,1fr)">
       <label class="f">Lead time<input id="j_lead" autocomplete="off" placeholder="2 to 3 weeks"></label>
-      <label class="f">Scope, if you want your own words<textarea id="j_scope"></textarea></label>
+      <label class="f">Special instructions<textarea id="j_scope"></textarea></label>
     </div>
     <p class="note">What the customer gets. It changes as you type and works without signal.</p>
     <div class="flags" id="propCheck"></div>
@@ -213,7 +213,7 @@ body.kpopen{padding-bottom:330px}
       <button class="btn primary" type="button" id="ppSign">Customer signs</button>
       <button class="btn primary" type="button" id="ppFinish" hidden>Deposit and email</button>
       <button class="btn" type="button" id="ppView">View PDF</button>
-      <button class="btn" type="button" id="mySigBtn">Set up my signature</button>
+      <button class="btn" type="button" id="mySigBtn" hidden>Set up my signature</button>
     </div></div>
     <p class="note" id="propMsg" role="status"></p>
     <div class="pages" id="propPrev"></div>
@@ -662,25 +662,25 @@ function priceGlass(job, rates, table, extra) {
   var lines = priced.map(function (r, i) {
     var p = pieces[i], size = r.width && r.height && p.kind !== 'stock' ? ', ' + formatInches(r.width) + ' x ' + formatInches(r.height) : '';
     var work = (r.fab || []).map(function (x) { return x.words; });
-    return { code: r.row ? r.row.code : '', description: glassWords(p, r.row) + size + (work.length ? ', ' + work.join(', ') : ''), location: p.place || '', qty: r.qty || 0, unit: 'ea', price: r.each, amount: r.amount, tax: 'taxable', cost: null };
+    return { code: r.row ? r.row.code : '', description: glassWords(p, r.row) + size + (work.length ? ', ' + work.join(', ') : ''), location: p.place || '', qty: r.qty || 0, unit: 'ea', list: r.listEach, price: r.each, amount: r.amount, tax: 'taxable', cost: null };
   });
   var tubes = Number(job.sealant) || 0;
   if (tubes < 0 || tubes !== Math.round(tubes)) { checks.push({ level: 'red', check: 'sealant', msg: 'Sealant tubes have to be a whole number.' }); tubes = 0; }
   if (tubes) {
     var tube = glassCents(rates.get('glass.sealant') * keep);
-    lines.push({ code: 'SLT-SEALANT', description: 'Sealant', location: '', qty: tubes, unit: 'ea', price: tube, amount: glassCents(tube * tubes), tax: 'taxable', cost: null });
+    lines.push({ code: 'SLT-SEALANT', description: 'Sealant', location: '', qty: tubes, unit: 'ea', list: rates.get('glass.sealant'), price: tube, amount: glassCents(tube * tubes), tax: 'taxable', cost: null });
   }
   Object.keys(job.parts || {}).forEach(function (c) {
     var n = Number(job.parts[c]) || 0, r = partList[c]; if (!n) return;
     if (!r || r.price === null) { checks.push({ level: 'red', check: 'part', msg: (r ? r.description : c) + ' has no price on the price list.' }); return; }
     var each = glassCents(r.price * keep);
-    lines.push({ code: c, description: r.group === 'plate' ? 'Mirror cover plate, ' + r.description : r.description, location: '', qty: n, unit: 'ea', price: each, amount: glassCents(each * n), tax: 'taxable', cost: null });
+    lines.push({ code: c, description: r.group === 'plate' ? 'Mirror cover plate, ' + r.description : r.description, location: '', qty: n, unit: 'ea', list: r.price, price: each, amount: glassCents(each * n), tax: 'taxable', cost: null });
   });
   (job.other || []).forEach(function (o) {
     var n = Number(o.qty), price = glassNum(o.price), what = String(o.what || '').trim();
     if (!what && (price === null || isNaN(price))) return;
     if (!what || price === null || isNaN(price) || !(n > 0)) { checks.push({ level: 'red', check: 'other', msg: (what || 'Something else') + ': needs a name, how many and a price.' }); return; }
-    lines.push({ code: 'OTHER', description: what, location: '', qty: n, unit: 'ea', price: glassCents(price), amount: glassCents(glassCents(price) * n), tax: 'taxable', cost: null });
+    lines.push({ code: 'OTHER', description: what, location: '', qty: n, unit: 'ea', list: glassCents(price), price: glassCents(price), amount: glassCents(glassCents(price) * n), tax: 'taxable', cost: null });
   });
   var mirrors = pieces.filter(function (p) { return p.kind === 'mirror'; });
   if (mirrors.length && install && !['SLT-MASTIC', 'SLT-MASTIC-PREM'].some(function (c) { return Number((job.parts || {})[c]) > 0; })) checks.push({ level: 'yellow', check: 'mastic', msg: 'Mirrors with no mastic on the job. Is that right?' });
@@ -712,6 +712,7 @@ function priceGlass(job, rates, table, extra) {
   };
   return { engine: 'glass', version: GLASS_ENGINE_VERSION, quoteNumber: job.quoteNumber || '', items: [item], checks: checks, ok: item.ok };
 }
+function glassPartCode(l, parts) { return l.code === 'SLT-SEALANT' ? 'SEAL' : l.code === 'OTHER' ? 'NSI' : ((parts || {})[l.code] || {}).flatglass || l.code; }
 function glassTicketText(job, result, parts) {
   var it = result.items[0], usd = function (n) { return n.toFixed(2); }, out = [];
   if (job.quoteNumber) out.push('Quote ' + job.quoteNumber);
@@ -722,7 +723,7 @@ function glassTicketText(job, result, parts) {
     if (r.fab && (p.shape === 'pattern' || p.shape === 'round')) out.push('   CUT TO PATTERN: SEE DRAWING / TEMPLATE');
     (r.fab || []).forEach(function (x) { out.push('   ' + x.qty + '  ' + (x.flatglass || '?') + '  ' + x.words + (x.unit === 'inch' ? ' (' + x.qty + ' inches)' : '')); });
   });
-  var part = function (l) { return l.code === 'SLT-SEALANT' ? 'SEAL' : l.code === 'OTHER' ? 'NSI ' + l.description : ((parts || {})[l.code] || {}).flatglass || l.code; };
+  var part = function (l) { return glassPartCode(l, parts) + (l.code === 'OTHER' ? ' ' + l.description : ''); };
   it.lines.slice(it.pieces.length).forEach(function (l) { out.push(l.qty + '  ' + part(l) + '  ' + usd(l.price) + ' ea  ' + usd(l.amount)); });
   if (it.labor.sell) out.push('1  LABOR  ' + usd(it.labor.sell) + '  (' + it.labor.men + 'M/' + it.labor.hours + 'H)');
   out.push('Subtotal ' + usd(it.totals.materials) + '   Labor ' + usd(it.labor.sell) + '   Tax ' + usd(it.totals.tax) + '   Total ' + usd(it.totals.sell));
@@ -821,6 +822,7 @@ function pdfDoc(info) {
         return pdfWidth(s, font, size) + (wordSpace || 0) * (s.split(' ').length - 1);
       },
       textRight: function (xRight, y, s, font, size) { return pg.text(xRight - pdfWidth(s, font, size), y, s, font, size); },
+      ink: function (c) { cmds.push({ k: 'ink', c: c }); ops.push(c.map(pdfNum).join(' ') + ' rg ' + c.map(pdfNum).join(' ') + ' RG'); },
       line: function (x1, y1, x2, y2, width) {
         cmds.push({ k: 'line', x1: x1, y1: y1, x2: x2, y2: y2, width: width || 1 });
         ops.push(pdfNum(width || 1) + ' w ' + pdfNum(x1) + ' ' + pdfNum(y1) + ' m ' + pdfNum(x2) + ' ' + pdfNum(y2) + ' l S');
@@ -871,7 +873,7 @@ function pdfDoc(info) {
     function reserve() { return nextId++; }
     var catalog = reserve(), pagesId = reserve(), infoId = reserve();
     var fontIds = {};
-    var fonts = Object.keys(PDF_FONTS).filter(function (k) { return !PDF_EMBED[k] || pages.some(function (pg) { return pg._fonts[k]; }); });
+    var fonts = Object.keys(PDF_FONTS).filter(function (k) { return ['R', 'B', 'I', 'BI'].indexOf(k) >= 0 || pages.some(function (pg) { return pg._fonts[k]; }); });
     var fileIds = {};
     fonts.forEach(function (k) { fontIds[k] = reserve(); if (PDF_EMBED[k]) fileIds[k] = [reserve(), reserve()]; });
     var imgIds = images.map(function () { return reserve(); });
@@ -1700,7 +1702,7 @@ function pgtProposalPages(p, assets, pageCount) {
   }
   para('Scope:', p.scope, p.scope_2 ? 6 : 20);
   if (p.scope_2) para('', p.scope_2, 20);
-  (p.rows || [['Materials:', p.materials], ['Glass type:', p.glass], ['Hardware:', p.hardware], ['Warranty:', 'See attached.']]).forEach(function (r) { para(r[0], r[1], r[2] || 13.4); });
+  [['Materials:', p.materials], ['Glass type:', p.glass], ['Hardware:', p.hardware], ['Warranty:', 'See attached.']].forEach(function (r) { para(r[0], r[1], 13.4); });
   function small(s, f) {
     var w = propWrap([{ t: s, f: f }], 10, 12.2, WIDE);
     room(w.h); propDrawWrap(pg, w, L, top, text); top += w.h;
@@ -1708,7 +1710,7 @@ function pgtProposalPages(p, assets, pageCount) {
   room(50);
   small('EXCLUSIONS:', 'CBI'); small(C.EXCLUSIONS, 'CI'); top += 12;
   room(40);
-  small('PLEASE NOTE:', 'CBI'); (p.notes || C.NOTES).forEach(function (s) { small(s, 'CI'); });
+  small('PLEASE NOTE:', 'CBI'); C.NOTES.forEach(function (s) { small(s, 'CI'); });
   top += 4; pg.line(L, H - top, R, H - top, 0.8);
   var groups = p.prices, TERMS_H = 206, GROUP = 34.2, GAP = 17.1;
   var pricesH = (p.initial_note ? GROUP : 0) + groups.reduce(function (a, g, i) { return a + (g.deposit ? GROUP : GAP) + (i ? GAP : 0); }, 0);
@@ -1829,6 +1831,126 @@ if (typeof module !== 'undefined') {
   module.exports = { pgtAccepted: pgtAccepted, pgtPayment: pgtPayment, pgtDepositDue: pgtDepositDue, pgtDepositRow: pgtDepositRow, buildPgtReceiptPdf: buildPgtReceiptPdf };
 }
 
+PDF_FONTS.HR = 'Helvetica'; PDF_FONTS.HB = 'Helvetica-Bold';
+PDF_WIDTHS['Helvetica'] = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,761,556,0,222,556,333,1000,556,556,333,1000,667,333,1000,0,611,0,0,222,222,333,333,350,556,1000,333,1000,500,333,944,0,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500];
+PDF_WIDTHS['Helvetica-Bold'] = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,761,556,0,278,556,500,1000,556,556,333,1000,667,333,1000,0,611,0,0,278,278,500,500,350,556,1000,333,1000,556,333,944,0,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
+var GLASS_PROP = {
+  L: 36, R: 576, BOTTOM: 752, NAVY: [.039, .267, .404], GREY: [.365, .42, .478], RULE: [.604, .655, .706], PALE: [.898, .925, .957], BLACK: [0, 0, 0], WHITE: [1, 1, 1],
+  NAME: 'AGM Glass', ADDRESS: ['8040 Moss Creek Rd', 'Myrtle Beach, SC 29588', '(843) 650-2468'],
+  VALID_DAYS: 30,
+  TERMS: ['All material sold is guaranteed to be as specified, and is not safety glazed material unless so marked. It is sold with the understanding that this material will not be ' +
+    'glazed in a "hazardous location" as defined by the Consumer Product Safety Commission. All merchandise returned for credit, refund or exchange must be in resalable condition, ' +
+    'authorized for return, accompanied by this receipt, and may be subject to restocking fees. No returns will be authorized for special orders or cut flat glass. ' +
+    'We will not be held liable/responsible for customer\'s materials or any items left over 30 days.',
+    'Terms of payment are 30 days from invoice date. A service charge of 1.5% per month (18% per annum) will be added to past due accounts.'],
+  ACCEPT: 'To accept this quote, sign and date below and return it to us, or reply to our email. Prices are good until the date shown at the top.'
+};
+function glassWrap(s, font, size, width) {
+  var out = [], line = '';
+  String(s || '').split(/\s+/).filter(Boolean).forEach(function (w) {
+    var more = line ? line + ' ' + w : w;
+    if (line && pdfWidth(more, font, size) > width) { out.push(line); line = w; } else line = more;
+  });
+  return line ? out.concat([line]) : out;
+}
+function glassMoney(n) { return pgtMoneyText(n).replace('$', ''); }
+function buildGlassProposalPdf(p, assets) {
+  var one = glassProposalPages(p, assets || {}, 1);
+  return one.pages === 1 ? one : glassProposalPages(p, assets || {}, one.pages);
+}
+function glassProposalPages(p, assets, pageCount) {
+  var C = GLASS_PROP, L = C.L, R = C.R, text = [], page = 0, pg, top = 0;
+  var doc = pdfDoc({ title: 'AGM Glass Quote' + (p.quote ? ' #' + p.quote : ''), author: 'Active Glass & Mirror' }), H = 792;
+  var acc = assets.accepted || null, accSig = acc && acc.signature ? doc.jpeg(acc.signature) : null;
+  function T(x, y, s, f, size, ink) { text.push(s); pg.ink(ink || C.BLACK); pg.text(x, H - y, s, f, size); }
+  function TR(x, y, s, f, size, ink) { T(x - pdfWidth(s, f, size), y, s, f, size, ink); }
+  function line(x1, y1, x2, y2, w) { pg.ink(C.RULE); pg.line(x1, H - y1, x2, H - y2, w || .5); }
+  function box(x1, y1, x2, y2) { line(x1, y1, x2, y1); line(x1, y2, x2, y2); line(x1, y1, x1, y2); line(x2, y1, x2, y2); }
+  function fill(x1, y1, x2, y2, c) { pg.rect(x1, H - y2, x2 - x1, y2 - y1, { fill: c }); }
+  function newPage() {
+    pg = doc.page(); page++;
+    T(L, 766.8, 'Quote ' + p.quote + (p.customer ? ' · ' + p.customer : ''), 'HR', 7, C.GREY);
+    TR(R, 766.8, 'Page ' + page + (pageCount > 1 ? ' of ' + pageCount : ''), 'HR', 7, C.GREY);
+    top = 40;
+  }
+  newPage();
+  T(L, 61, C.NAME, 'HB', 16, C.NAVY);
+  C.ADDRESS.forEach(function (s, i) { T(L, 73 + i * 11, s, 'HB', 9); });
+  TR(R, 62, 'QUOTE', 'HB', 14, C.NAVY);
+  var bx = 367.2, bm = 471.6;
+  [[bx, 71, 'Quote #', p.quote, 12], [bm, 71, 'Date', p.day, 9], [bx, 98, 'Sold by', 'Colby Grassie', 9], [bm, 98, 'Valid until', p.valid, 9]].forEach(function (c) {
+    T(c[0] + 6, c[1] + 9, c[2], 'HR', 7, C.GREY);
+    if (c[3]) T(c[0] + 6, c[1] + (c[4] > 9 ? 21 : 19.5), c[3], 'HB', c[4]);
+  });
+  box(bx, 71, R, 122); line(bx, 98, R, 98); line(bm, 71, bm, 122);
+  function cell(x, y, label, rows) {
+    T(x, y + 9, label, 'HR', 7, C.GREY);
+    rows.forEach(function (s, i) { T(x, y + 20 + i * 11, s, i ? 'HR' : 'HB', propFitFont(s, i ? 'HR' : 'HB', 9, 258, 6)); });
+  }
+  var who = [p.customer, p.attn && p.attn !== p.customer ? 'Attn: ' + p.attn : '', p.phone, p.email].filter(Boolean);
+  var site = [p.job_name].concat(glassWrap(p.job_address, 'HR', 9, 258)).filter(Boolean), tall = 14 + 11 * Math.max(who.length, site.length, 1) + 4;
+  cell(L + 6, 134, 'CUSTOMER', who); cell(312, 134, 'JOB SITE', site);
+  box(L, 134, R, 134 + tall); line(306, 134, 306, 134 + tall);
+  top = 134 + tall + 10;
+  var from = 0, DESC = 186, WIDE = 218;
+  function head() {
+    fill(L, top, R, top + 17, C.NAVY);
+    [[42, 'Qty'], [78, 'Part'], [153.6, 'Thk'], [DESC, 'Description']].forEach(function (c) { T(c[0], top + 12, c[1], 'HB', 9, C.WHITE); });
+    [[458.4, 'List'], [512.4, 'Price'], [570, 'Total']].forEach(function (c) { TR(c[0], top + 12, c[1], 'HB', 9, C.WHITE); });
+    from = top; top += 17;
+  }
+  head();
+  p.items.forEach(function (it, n) {
+    var rows = [];
+    (it.words || []).forEach(function (w) { glassWrap(w.t, w.b ? 'HB' : 'HR', 9, WIDE).forEach(function (s) { rows.push([s, w.b ? 'HB' : 'HR']); }); });
+    var h = Math.max(rows.length, 1) * 11 + 6;
+    if (top + h > C.BOTTOM) { box(L, from, R, top); newPage(); head(); } else if (n) line(L, top, R, top, .25);
+    var y = top + 12;
+    if (it.qty) T(42, y, String(it.qty), 'HR', 9);
+    if (it.part) T(78, y, it.part, 'HR', propFitFont(it.part, 'HR', 9, 72, 5));
+    if (it.thk) T(153.6, y, it.thk, 'HR', propFitFont(it.thk, 'HR', 9, 30, 6));
+    rows.forEach(function (r, i) { T(DESC, y + i * 11, r[0], r[1], 9); });
+    if (it.total !== undefined) [[458.4, it.list], [512.4, it.price], [570, it.total]].forEach(function (c) { TR(c[0], y, glassMoney(c[1]), 'HR', 9); });
+    top += h;
+  });
+  box(L, from, R, top);
+  top += 12;
+  var MX = 387.6, said = [];
+  p.said.forEach(function (s) { said = said.concat(glassWrap(s, 'HB', 9, 334)); });
+  var terms = C.TERMS.map(function (s) { return glassWrap(s, 'HR', 7, 334); }), termN = terms.reduce(function (a, x) { return a + x.length; }, 0);
+  var card = p.card.reduce(function (a, s) { return a.concat(glassWrap(s, 'HR', 7, R - MX)); }, []);
+  var left = 14 + said.length * 11 + 4 + termN * 8.5 + 6, right = p.sums.length * 17 + (card.length ? 6 + card.length * 8.5 : 0), block = Math.max(left, right);
+  if (top + block + 78 > C.BOTTOM) newPage();
+  T(L + 6, top + 9, 'SPECIAL INSTRUCTIONS', 'HR', 7, C.GREY);
+  said.forEach(function (s, i) { T(L + 6, top + 20 + i * 11, s, 'HB', 9); });
+  var y = top + 14 + said.length * 11 + 10;
+  terms.forEach(function (t) { t.forEach(function (s) { T(L + 6, y, s, 'HR', 7); y += 8.5; }); });
+  box(L, top, 382, top + block);
+  p.sums.forEach(function (s, i) {
+    var at = top + i * 17, f = s.b ? 'HB' : 'HR';
+    if (s.total) { fill(MX, at, R, at + 17, C.PALE); pg.ink(C.NAVY); pg.line(MX, H - at, R, H - at, 1); }
+    T(MX + 6, at + 12, s.label, f, 9); TR(570, at + 12, glassMoney(s.amount), f, 9);
+  });
+  box(MX, top, R, top + p.sums.length * 17);
+  card.forEach(function (s, i) { T(MX, top + p.sums.length * 17 + 12 + i * 8.5, s, 'HR', 7); });
+  top += block + 18;
+  T(L + 6, top, C.ACCEPT, 'HR', propFitFont(C.ACCEPT, 'HR', 9, 528, 7));
+  top += 42;
+  T(L, top, 'Accepted by:', 'HR', 9); T(360, top, 'Date:', 'HR', 9);
+  pg.ink(C.BLACK); pg.line(92, H - top - 2, 330, H - top - 2, .5); pg.line(386, H - top - 2, 480, H - top - 2, .5);
+  if (acc) {
+    if (accSig) {
+      var sh = 32, sw = sh * accSig.w / accSig.h;
+      if (sw > 230) { sw = 230; sh = sw * accSig.h / accSig.w; }
+      pg.image(accSig, 96, H - top + 3, sw, sh);
+    }
+    if (acc.date) T(390, top - 1, acc.date, 'HR', 9);
+    T(92, top + 11, (acc.name || '') + (acc.when ? ', signed on ' + acc.when : ''), 'HR', 7);
+  }
+  return { doc: doc, pages: page, text: text };
+}
+if (typeof module !== 'undefined') module.exports = { GLASS_PROP: GLASS_PROP, buildGlassProposalPdf: buildGlassProposalPdf };
+
 function glassFromTabs(t) {
   function rows(tab) {
     var h = (tab || [])[0] || [];
@@ -1849,35 +1971,45 @@ function glassPieceText(p, r) {
   var work = (r.fab || []).map(function (x) { return x.words; });
   return '(' + r.qty + ') ' + (p.place ? p.place + ': ' : '') + glassWords(p, r.row) + (p.kind === 'stock' ? '' : ', ' + formatInches(r.width) + '” x ' + formatInches(r.height) + '”') + (work.length ? ', ' + work.join(', ') : '');
 }
-function glassScope(job, pieces) {
-  function count(f) { return pieces.reduce(function (s, r, i) { return s + (f(job.pieces[i]) ? r.qty : 0); }, 0); }
-  function some(n, one, many) { return n ? ['(' + n + ') ' + (n === 1 ? one : many)] : []; }
-  var glass = some(count(function (p) { return !glassHasFab(p); }), 'piece of replacement glass', 'pieces of replacement glass');
-  var tops = some(count(function (p) { return p.product === 'table'; }), 'glass top or shelf', 'glass tops or shelves').concat(some(count(function (p) { return p.product === 'mirror'; }), 'mirror', 'mirrors'));
-  if (job.install === false) return 'Furnish only, no installation: ' + glass.concat(tops).join(' and ') + ' as listed below.';
-  return (glass.length ? 'Remove & dispose of existing glass, furnish and install ' + glass[0] : '') + (tops.length ? (glass.length ? '. Furnish and install ' : 'Furnish and install ') + tops.join(' and ') : '') + ', as listed below.';
+function glassDay(iso, plus) {
+  var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/), two = function (n) { return (n < 10 ? '0' : '') + n; };
+  if (!m) return '';
+  var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + (plus || 0));
+  return two(d.getMonth() + 1) + '/' + two(d.getDate()) + '/' + d.getFullYear();
 }
-function glassProposalData(job, priced) {
-  var it = priced.items[0], c = job.customer || {}, dep = it.proposal.priceLine.deposit, install = job.install !== false, lead = String(job.lead || '').trim();
-  var glass = it.pieces.map(function (r, i) { return [i ? '' : 'Glass:', glassPieceText(job.pieces[i], r), i === it.pieces.length - 1 ? 13.4 : 4]; });
-  var also = it.lines.slice(it.pieces.length).filter(function (l) { return !/^SLT-/.test(l.code); }).map(function (l) { return '(' + l.qty + ') ' + l.description; });
+function glassProposalData(job, priced, parts) {
+  var it = priced.items[0], c = job.customer || {}, t = it.totals, dep = it.proposal.priceLine.deposit, install = job.install !== false, lead = String(job.lead || '').trim();
+  var up = function (s) { return String(s || '').toUpperCase(); }, pct = function (x) { return Math.round(x * 1000) / 10 + '%'; };
+  var items = [{ words: [{ t: install ? 'FURNISH AND INSTALL' : 'FURNISH ONLY, NO INSTALLATION' }] }];
+  it.lines.forEach(function (l, i) {
+    var p = job.pieces[i], r = it.pieces[i], words = r ? [] : [{ t: up(l.description) }];
+    if (r) {
+      if (p.place) words.push({ t: up(p.place), b: true });
+      words.push({ t: up(glassWords(p, r.row)) });
+      if (p.kind !== 'stock') words.push({ t: formatInches(r.width) + '" X ' + formatInches(r.height) + '"' });
+      if ((r.fab || []).length) words.push({ t: up(r.fab.map(function (x) { return x.words; }).join(', ')) });
+    }
+    items.push({ qty: l.qty, part: r ? r.row.flatglass || r.row.code : glassPartCode(l, parts), thk: r && p.kind !== 'stock' ? r.row.thickness || '' : '', words: words, list: l.list, price: l.price, total: l.amount });
+  });
+  if (t.labor) items.push({ qty: 1, part: 'LABOR', words: [{ t: 'LABOR CHARGE' }], list: t.labor, price: t.labor, total: t.labor });
+  var sums = [{ label: 'Materials', amount: t.materials }, { label: 'Labor', amount: t.labor }, { label: job.taxExempt ? 'Tax (exempt)' : 'Tax (' + pct(t.taxRate) + ' on materials)', amount: t.tax }, { label: 'Total', amount: t.sell, b: true, total: true }];
+  var card = [], fee = function (label, n) { var f = glassCents(n * dep.fee); return label + ' by card: ' + pgtMoneyText(n + f) + ' (fee ' + pgtMoneyText(f) + ')'; };
+  if (dep.amount) {
+    sums.push({ label: 'Deposit to proceed ' + pct(dep.pct), amount: dep.amount, b: true }, { label: 'Balance after deposit', amount: glassCents(t.sell - dep.amount) });
+    if (dep.fee) card = ['Paying by credit card? A ' + pct(dep.fee) + ' fee is added.', fee('Total', t.sell), fee('Deposit', dep.amount), fee('Balance', glassCents(t.sell - dep.amount))];
+  }
   return {
-    quote: String(job.quoteNumber || ''), date: pgtLongDate(job.date), job_name: job.jobName || '', job_address: job.address || '', attn: c.attn || c.name || '', phone: c.phone || '', email: c.email || '',
-    scope: String(job.scope || '').trim() || glassScope(job, it.pieces), scope_2: '',
-    rows: glass.concat(also.length ? [['Includes:', also.join(', ') + '.']] : []),
-    notes: [
-      job.taxExempt ? '-Tax exempt: no sales tax is included.' : '-Taxes are included.',
-      PGT_PROP.NOTES[1]
-    ].concat(dep.amount ? ['-Customers without an account are required to pay ' + Math.round(dep.pct * 100) + '% down, balance upon completion.'] : [], PGT_PROP.NOTES[PGT_PROP.NOTES.length - 1]),
-    lead: !lead ? '' : /^lead/i.test(lead) ? lead : 'Lead time: ' + lead, ordered: !!it.ordered, initial_note: '', choice: false,
-    prices: [{ key: '0:0', option: 0, all: false, label: install ? 'TOTAL, FURNISHED AND INSTALLED:' : 'TOTAL, FURNISH ONLY:', price: it.totals.sell,
-      deposit: dep.amount ? pgtDepositText(dep) : '' }]
+    quote: String(job.quoteNumber || ''), day: glassDay(job.date), valid: glassDay(job.date, GLASS_PROP.VALID_DAYS),
+    customer: c.name || c.attn || '', attn: c.attn || c.name || '', phone: c.phone || '', email: c.email || '', job_name: job.jobName || '', job_address: job.address || '',
+    items: items, sums: sums, card: card, said: [String(job.scope || '').trim(), !lead ? '' : /^lead/i.test(lead) ? lead : 'Lead time: ' + lead].filter(Boolean),
+    lead: lead, ordered: !!it.ordered, choice: false,
+    prices: [{ key: '0:0', option: 0, all: false, label: install ? 'TOTAL, FURNISHED AND INSTALLED:' : 'TOTAL, FURNISH ONLY:', price: t.sell, deposit: dep.amount ? pgtDepositText(dep) : '' }]
   };
 }
 function glassProposalChecks(p, built) {
   var errors = [], notes = [];
   if (!p.quote) errors.push('Enter the quote number');
-  [['attn', 'customer name'], ['job_address', 'job address']].forEach(function (f) { if (!String(p[f[0]] || '').trim()) notes.push('The ' + f[1] + ' is blank on the proposal'); });
+  [['customer', 'customer name'], ['job_address', 'job address']].forEach(function (f) { if (!String(p[f[0]] || '').trim()) notes.push('The ' + f[1] + ' is blank on the proposal'); });
   if (p.ordered && !p.lead) notes.push('Glass is ordered for this job and the lead time is blank');
   if (built && built.pages > 2) notes.push('The proposal runs to ' + built.pages + ' pages');
   return { errors: errors, notes: notes };
@@ -2155,7 +2287,6 @@ function render() {
   $('jobSum').textContent = [S.quoteNumber, S.customer.name].filter(Boolean).join(' · ');
   headerJob(S.quoteNumber, S.customer.name); headerFix(reds.length);
   $('ratesLine').textContent = 'Prices: ' + rateNote + '. Price list ' + rates.get('glass.price_list_date') + ', OBE price sheet ' + rates.get('glass.obe.price_date') + ', CGP price sheet ' + rates.get('glass.cgp.price_date') + '. Sell prices only.';
-  $('j_scope').placeholder = glassScope(job, it.pieces);
   $('saveBtn').disabled = $('draftBtn').disabled = !r.ok; proposalChanged();
 }
 const JOB = ['quoteNumber', 'date', 'jobName', 'address', 'discount', 'lead', 'scope'], WHO = ['name', 'attn', 'phone', 'email'], BOXES = ['account', 'taxExempt'];
@@ -2298,7 +2429,7 @@ const gas = window.google && google.script && google.script.run ? { callTool: (s
   .withSuccessHandler(p => ok({ payload: p })).withFailureHandler(e => bad({ code: 'tool_error', message: (e && e.message) || String(e) })).api(tool, input)) } : null;
 const PAGE = {
   key: 'agm-glass-signed', no: 'GLASS',
-  data: () => glassProposalData(jobIn(), priced), checks: glassProposalChecks, folderName: () => pgtFolderName(S),
+  data: () => glassProposalData(jobIn(), priced, extra.parts), pdf: buildGlassProposalPdf, mySign: false, checks: glassProposalChecks, folderName: () => pgtFolderName(S),
   shown: () => $('propBox').open, show: () => { $('propBox').open = true; renderProposal(); $('propBox').scrollIntoView({ block: 'start' }); },
   signExtra: () => ({}), open: j => { S = Object.assign(newJob(), j); save(); boot(); PAGE.show(); return true; }
 };
@@ -2319,9 +2450,9 @@ const signedFor = p => S.signed && S.signed.hash === JSON.stringify(p) ? S.signe
 function propNow() {
   if (!priced || !priced.ok) return null;
   const p = PAGE.data(), signed = signedFor(p);
-  const built = buildPgtProposalPdf(p, { logo: AGM_LOGO, signature: mySignature(), accepted: signed ? { signature: signed.sig, name: signed.name, initials: signed.initials, picks: signed.picks, date: signed.date, when: signed.when } : null });
+  const built = (PAGE.pdf || buildPgtProposalPdf)(p, { logo: AGM_LOGO, signature: mySignature(), accepted: signed ? { signature: signed.sig, name: signed.name, initials: signed.initials, picks: signed.picks, date: signed.date, when: signed.when } : null });
   const c = PAGE.checks(p, built);
-  if (!mySignature()) c.errors.push('Your signature is not on this tablet yet. Tap "Set up my signature".');
+  if (PAGE.mySign !== false && !mySignature()) c.errors.push('Your signature is not on this tablet yet. Tap "Set up my signature".');
   if (S.signed && !signed) c.notes.push('The proposal changed after the customer signed, so the signature is left off. Have them sign again.');
   return { p, built, signed, errors: c.errors, notes: c.notes };
 }
@@ -2332,15 +2463,15 @@ function renderProposal() {
   $('propAct').hidden = none; $('propPrev').hidden = none;
   $('propCheck').innerHTML = none ? '<div class="flag yellow">The proposal shows here once the red items on the price are fixed.</div>'
     : r.errors.map(e => `<div class="flag red">${esc(e)}</div>`).join('') + r.notes.map(e => `<div class="flag yellow">${esc(e)}</div>`).join('') +
-      (r.errors.length ? '' : `<div class="flag ok">Ready, ${r.built.pages} pages${r.signed ? ', signed by ' + esc(r.signed.name) : ''}</div>`);
+      (r.errors.length ? '' : `<div class="flag ok">Ready, ${r.built.pages} page${r.built.pages === 1 ? '' : 's'}${r.signed ? ', signed by ' + esc(r.signed.name) : ''}</div>`);
   $('ppSign').textContent = r && r.signed ? 'Signed ✓ (sign again)' : 'Customer signs';
   $('ppFinish').hidden = !S.signed;
-  $('mySigBtn').hidden = !!window.AGM_SIGNATURE; $('mySigBtn').textContent = mySignature() ? 'Redo my signature' : 'Set up my signature';
+  $('mySigBtn').hidden = PAGE.mySign === false || !!window.AGM_SIGNATURE; $('mySigBtn').textContent = mySignature() ? 'Redo my signature' : 'Set up my signature';
   if (r) paintPages($('propPrev'), r.built.doc);
   return r;
 }
 function proposalChanged() { if (PAGE.shown() && !propTimer) propTimer = setTimeout(renderProposal, 200); }
-const pics = new Map();
+const pics = new Map(), PAGE_FONT = { HR: '#px Helvetica, Arial, sans-serif', HB: 'bold #px Helvetica, Arial, sans-serif' };
 pdfAddFonts(AGM_FONTS);
 Object.keys(AGM_FONTS).forEach(k => { const f = new FontFace('agm' + k, pdfBase64ToBytes(AGM_FONTS[k].ttf)); document.fonts.add(f); f.load().then(proposalLoaded, () => {}); });
 function picture(img) {
@@ -2362,11 +2493,13 @@ function paintPages(box, doc) {
     x.setTransform(k, 0, 0, k, 0, 0); x.fillStyle = x.strokeStyle = '#000'; x.textBaseline = 'alphabetic';
     for (const d of pg._cmds) {
       if (d.k === 'text') {
-        x.font = d.size + 'px agm' + d.font + ', Calibri, sans-serif';
+        x.font = PAGE_FONT[d.font] ? PAGE_FONT[d.font].replace('#', d.size) : d.size + 'px agm' + d.font + ', Calibri, sans-serif';
         const want = pdfWidth(d.s, d.font, d.size) + (d.ws || 0) * (d.s.split(' ').length - 1), got = x.measureText(d.s).width;
         x.save(); x.translate(d.x, 792 - d.y); if (got > 0 && want > 0) x.scale(want / got, 1);
         x.fillText(d.s, 0, 0); x.restore();
       } else if (d.k === 'line') { x.lineWidth = d.width; x.beginPath(); x.moveTo(d.x1, 792 - d.y1); x.lineTo(d.x2, 792 - d.y2); x.stroke(); }
+      else if (d.k === 'ink') x.fillStyle = x.strokeStyle = 'rgb(' + d.c.map(v => Math.round(v * 255)).join(',') + ')';
+      else if (d.k === 'rect') { x.save(); x.fillStyle = 'rgb(' + d.opts.fill.map(v => Math.round(v * 255)).join(',') + ')'; x.fillRect(d.x, 792 - d.y - d.h, d.w, d.h); x.restore(); }
       else if (d.k === 'image') { const im = picture(d.img); if (im.complete && im.naturalWidth) x.drawImage(im, d.x, 792 - d.y - d.h, d.w, d.h); }
     }
   });
@@ -2601,7 +2734,7 @@ $('draftBtn').addEventListener('click', async () => {
   const x = PAGE.data().prices[0]; btn.disabled = true;
   try {
     await mcp.callTool('Gmail', 'create_draft', { to: S.customer.email ? [S.customer.email.trim()] : [], subject: 'Glass quote' + (S.jobName ? ' – ' + S.jobName : '') + (S.quoteNumber ? ' (#' + S.quoteNumber + ')' : ''),
-      body: 'Attached is ' + (f.signed ? 'the signed' : 'our') + ' proposal' + (S.jobName ? ' for ' + S.jobName : '') + '.\n\n' + x.label + ' ' + usd(x.price) + (x.deposit ? '\n   ' + x.deposit : '') + '\n\nThank you,\nAGM Glass (Active Glass & Mirror)',
+      body: 'Attached is ' + (f.signed ? 'the signed' : 'our') + ' quote' + (S.jobName ? ' for ' + S.jobName : '') + '.\n\n' + x.label + ' ' + usd(x.price) + (x.deposit ? '\n   ' + x.deposit : '') + '\n\nThank you,\nAGM Glass (Active Glass & Mirror)',
       attachments: [{ content: f.b64, filename: f.name, mimeType: 'application/pdf' }] });
     note('Gmail draft saved with the PDF. Open Gmail to check and send it.');
   } catch (e) { note('No draft: ' + esc((e && e.message) || e), true); }

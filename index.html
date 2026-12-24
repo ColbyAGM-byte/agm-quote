@@ -1650,6 +1650,7 @@ function pdfDoc(info) {
         return pdfWidth(s, font, size) + (wordSpace || 0) * (s.split(' ').length - 1);
       },
       textRight: function (xRight, y, s, font, size) { return pg.text(xRight - pdfWidth(s, font, size), y, s, font, size); },
+      ink: function (c) { cmds.push({ k: 'ink', c: c }); ops.push(c.map(pdfNum).join(' ') + ' rg ' + c.map(pdfNum).join(' ') + ' RG'); },
       line: function (x1, y1, x2, y2, width) {
         cmds.push({ k: 'line', x1: x1, y1: y1, x2: x2, y2: y2, width: width || 1 });
         ops.push(pdfNum(width || 1) + ' w ' + pdfNum(x1) + ' ' + pdfNum(y1) + ' m ' + pdfNum(x2) + ' ' + pdfNum(y2) + ' l S');
@@ -1700,7 +1701,7 @@ function pdfDoc(info) {
     function reserve() { return nextId++; }
     var catalog = reserve(), pagesId = reserve(), infoId = reserve();
     var fontIds = {};
-    var fonts = Object.keys(PDF_FONTS).filter(function (k) { return !PDF_EMBED[k] || pages.some(function (pg) { return pg._fonts[k]; }); });
+    var fonts = Object.keys(PDF_FONTS).filter(function (k) { return ['R', 'B', 'I', 'BI'].indexOf(k) >= 0 || pages.some(function (pg) { return pg._fonts[k]; }); });
     var fileIds = {};
     fonts.forEach(function (k) { fontIds[k] = reserve(); if (PDF_EMBED[k]) fileIds[k] = [reserve(), reserve()]; });
     var imgIds = images.map(function () { return reserve(); });
