@@ -3208,12 +3208,15 @@ if (typeof module !== 'undefined') module.exports = { proposalShower: proposalSh
 // lists: embedded in the phone page and loaded by Node tests.
 if (typeof require === 'function' && typeof parseInches === 'undefined') {
   var parseInches = require('../core/core').parseInches, formatInches = require('../core/core').formatInches;
-  var SLIDERS = require('./engine').SLIDERS, bascoSeries = require('./engine').bascoSeries;
+  var SLIDERS = require('./engine').SLIDERS, HANDLES = require('./engine').HANDLES, bascoSeries = require('./engine').bascoSeries;
 }
 
 // Basco's brushed gold is satin brass on the page (the engine turns it back)
 var MEASURE_FINISH = [['CH', /^(ch|chrome|polished chrome)$/], ['BN', /^(bn|brushed nickel)$/], ['MBL', /^(mbl|mb|matte black)$/], ['SB', /^(sb|satin brass|brushed gold)$/],
   ['BBRZ', /^(bbrz|brushed bronze)$/], ['ORB', /^(orb|oil rubbed bronze)$/], ['PN', /^(pn|polished nickel)$/], ['BS', /^(bs|brushed stainless)$/]];
+// The Handle column (Colby 12/24/26), or the FHC part number. A pull or bar with no size marked takes the usual one and says so.
+var MEASURE_HANDLE = [['PHR8X8', /^8"? (c-?)?pull$/], ['PHR6X6', /^6"? (c-?)?pull$/], ['LH12', /^(12"? )?ladder pull$/], ['LH24', /^24"? ladder pull$/], ['TBR24X24', /^24"? towel bars?$/], ['TBR18X18', /^18"? towel bars?$/],
+  ['TBR8X24', /^8"? pull ?[\/+] ?24"? towel bar$/], ['TBR8X18', /^8"? pull ?[\/+] ?18"? towel bar$/]];
 var MEASURE_DIM = '(\\d+(?:[- ]\\d+/\\d+|\\.\\d+)?|\\d+/\\d+)"?';
 
 /** One size as the page writes it ("57 13/16" -> "57-13/16"); '' when blank, null when it can't be read. */
@@ -3274,7 +3277,8 @@ function measurePieces(text) {
 
 /**
  * The rows for one quote, keyed by the Sheet's headers -> { showers: [page fields over a blank shower], job: { customerType, finish,
- * glass, thick, hinge, clamp } (only what the sheet says), says, check: [what to look at], file }, or null for no rows.
+ * glass, thick, hinge, clamp, handle } (only what the sheet says), differs: { finish, handle } (true when the showers don't match: the
+ * job gets the first one and each shower that differs its own), says, check: [what to look at], file }, or null for no rows.
  * Whatever can't be read is left blank and named in check, never guessed.
  */
 function showerFillFromMeasure(rows) {
@@ -3323,8 +3327,27 @@ function showerFillFromMeasure(rows) {
     return s;
   });
 
-  // hinges, glass, finish ... are picked once for the whole job, so rows that differ are named instead of picked
-  var job = {}, says = [];
+  // hinges, glass, thickness ... are picked once for the whole job, so rows that differ are named instead of picked;
+  // finish and handle can be each shower's own (Colby 12/24/26)
+  var job = {}, says = [], differs = {};
+  function own(col, key, read, words, skip) {
+    var seen = [];
+    sorted.forEach(function (r, i) {
+      var raw = val(r, col), v = raw && read(raw.toLowerCase());
+      if (skip && skip(showers[i])) return;
+      if (raw && !v) check.push(names[i] + ': ' + col.toLowerCase() + ' "' + raw + '" isn\'t in the app: pick it by hand');
+      seen.push({ i: i, raw: raw, v: v });
+    });
+    var got = seen.filter(function (x) { return x.v; });
+    if (!got.length) return;
+    job[key] = got[0].v;
+    differs[key] = got.some(function (x) { return x.v !== job[key]; });
+    if (differs[key]) seen.forEach(function (x) {
+      if (!x.raw) check.push(names[x.i] + ': ' + col.toLowerCase() + ' isn\'t on the sheet');
+      else if (x.v && x.v !== job[key]) showers[x.i][key] = x.v;
+    });
+    says.push(differs[key] ? got.map(function (x) { return names[x.i] + ' ' + words(x); }).filter(function (x, i, all) { return all.indexOf(x) === i; }).join(', ') : words(got[0]));
+  }
   function whole(col, key, read, words) {
     var seen = sorted.map(function (r, i) { var raw = val(r, col), v = read(raw.toLowerCase()); return { name: names[i], raw: raw, v: v, is: v || raw.toLowerCase() }; }).filter(function (x) { return x.raw; });
     var kinds = seen.filter(function (x, i) { return seen.findIndex(function (y) { return y.is === x.is; }) === i; });
@@ -3336,12 +3359,15 @@ function showerFillFromMeasure(rows) {
   }
   var from = function (list) { return function (v) { return (list.filter(function (x) { return x[1].test(v); })[0] || [])[0]; }; };
   whole('Customer type', 'customerType', from([['homeowner', /^homeowner$/], ['contractor', /^contractor$/], ['home-contractor', /^homeowner at contractor price$/]]));
-  whole('Finish', 'finish', from(MEASURE_FINISH), function (v) { return v; });
+  own('Finish', 'finish', from(MEASURE_FINISH), function (x) { return x.raw; });
   whole('Glass', 'glass', from([['clear', /^clear$/], ['rain', /^rain$/], ['pavia', /^(frosted|pavia)$/], ['starphire', /^(starphire|low iron)$/], ['grey', /^gr[ae]y$/]]), function (v) { return v.toLowerCase() + ' glass'; });
   whole('Thickness', 'thick', from([['3/8', /^3\/8"?$/], ['1/2', /^1\/2"?$/]]), function (v) { return v.replace(/"/g, '') + '"'; });
   whole('Hinges', 'hinge', from([['CLNF1', /^(standard|clnf1)$/], ['CLN02', /^(offset|cln02)$/], ['PASF1', /^(heavy duty|pasf1)$/], ['PAT01', /^(pivot|pat01)$/]]), function (v) { return v.toLowerCase() + ' hinges'; });
   whole('Clamps', 'clamp', from([['CBU4', /^(standard|cbu4)$/], ['CBU6', /^(offset( leg)?|cbu6)$/]]), function (v) { return v.toLowerCase() + ' clamps'; });
-  return { showers: showers, job: job, says: says.join(', '), check: check, file: val(sorted[0], 'Sheet file'),
+  own('Handle', 'handle', function (v) { return from(MEASURE_HANDLE)(v) || (HANDLES.filter(function (h) { return h.part.toLowerCase() === v; })[0] || {}).part; },
+    function (x) { return HANDLES.filter(function (h) { return h.part === x.v; })[0].name; }, function (s) { return s.slider === 'basco'; });
+  sorted.forEach(function (r, i) { if (showers[i].slider !== 'basco' && /^ladder pull$/i.test(val(r, 'Handle'))) check.push(names[i] + ': ladder pull size isn\'t marked, 12" picked'); });
+  return { showers: showers, job: job, differs: differs, says: says.join(', '), check: check, file: val(sorted[0], 'Sheet file'),
     notes: sorted.map(function (r, i) { return val(r, 'Notes') ? names[i] + ': ' + val(r, 'Notes') : ''; }).filter(function (x, i, all) { return x && all.indexOf(x) === i; }) };
 
   function hingedPart(s, pieces, curb, tell) {
@@ -3684,30 +3710,30 @@ $('j_finish').innerHTML = '<option value="">Pick a finish</option>' + FINISHES.m
 // Handle choices (engine HANDLES, from FHC): grouped; the first one is the standard 8" c-pull
 // What a handle adds to one door over the standard one, on this job's finish, glass, hinges and customer type (Colby 12/22/26):
 // a plain 28 x 80 door priced both ways, so it's the engine's own number. Null until the finish and customer type are picked.
-let handleMemo = { key: '', add: null };
-function handleAdds() {
-  if (!R || !S || !S.finish || !S.customerType) return null;
-  const key = JSON.stringify([S.finish, S.thick, S.glass, S.hinge, S.clamp, priceType()]);
-  if (handleMemo.key === key && handleMemo.R === R && handleMemo.PL === PL && handleMemo.VT === VT) return handleMemo.add;
+let handleMemo = { by: {} };
+function handleAdds(finish) {
+  if (!R || !S || !finish || !S.customerType) return null;
+  const key = JSON.stringify([finish, S.thick, S.glass, S.hinge, S.clamp, priceType()]);
+  if (handleMemo.R !== R || handleMemo.PL !== PL || handleMemo.VT !== VT) handleMemo = { by: {}, R, PL, VT };
+  if (key in handleMemo.by) return handleMemo.by[key];
   const one = part => {
-    const r = priceJob({ customer: {}, quoteNumber: '', customerType: priceType(), finish: S.finish, glass: { thickness: S.thick || '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp, handle: part,
+    const r = priceJob({ customer: {}, quoteNumber: '', customerType: priceType(), finish, glass: { thickness: S.thick || '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp, handle: part,
       showers: [{ label: 'x', opening: { width: 28, height: 80 }, layout: { leftLean: 0, rightLean: 0, pieces: [{ type: 'door', ret: 0, hingeSide: 'left' }] }, enduroshield: false }] }, R, PL, VT).showers[0];
     return { total: r.total, red: r.result.checks.filter(c => c.level === 'red').length };
   };
   let add = null;
   try { const std = one(HANDLES[0].part); add = {}; for (const h of HANDLES) { const x = one(h.part); add[h.part] = x.red > std.red ? null : x.total - std.total; } } catch (e) { add = null; }
-  handleMemo = { key, add, R, PL, VT };
-  return add;
+  return handleMemo.by[key] = add;
 }
 const addText = n => n === null ? 'no price in this finish' : n > 0 ? '+' + usd(n) : n < 0 ? '−' + usd(-n) : '';
 // the prices in the handle lists follow the finish, glass and customer type; the picked handle stays picked
 function showHandleAdds() {
-  const add = handleAdds();
-  for (const id of ['j_handle', 's_handle']) for (const o of ($(id) ? $(id).options : [])) {
+  const own = S && finishOf(S.showers[S.active]), jobAdd = handleAdds((S && S.finish) || own);
+  for (const [id, add] of [['j_handle', jobAdd], ['s_handle', handleAdds(own)]]) for (const o of ($(id) ? $(id).options : [])) {
     const h = HANDLES.find(x => x.part === o.value), t = h && add ? addText(add[h.part]) || (h === HANDLES[0] ? '' : 'same price') : '';
     if (h) { const name = h.name + (h.fhc ? ' (FHC order)' : '') + (t ? ': ' + t : ''); if (o.textContent !== name) o.textContent = name; }
   }
-  const el = $('handleNote'), n = add && add[S.handle || HANDLES[0].part];
+  const add = jobAdd, el = $('handleNote'), n = add && add[S.handle || HANDLES[0].part];
   if (el) el.textContent = !add ? 'Pick the finish and the customer type to see what each handle adds.' : n === null ? 'No price for this handle in this finish.' : n ? 'This handle ' + (n > 0 ? 'adds ' : 'takes off ') + usd(Math.abs(n)) + ' a door.' : 'Prices are what each handle adds, per door.';
 }
 const handleOpts = () => [...new Set(HANDLES.map(h => h.group))].map(g => `<optgroup label="${g}">` + HANDLES.filter(h => h.group === g).map(h => `<option value="${h.part}">${h.name.replace(/"/g, '&quot;')}${h.fhc ? ' (FHC order)' : ''}</option>`).join('') + '</optgroup>').join('');
@@ -3743,6 +3769,9 @@ let photos = [];
 // 'home-contractor' (Colby 12/22/26): a homeowner priced on the contractor markups, when they are getting several quotes
 const isHome = () => /^home/.test(S.customerType || '');
 const priceType = () => S.customerType === 'home-contractor' ? 'contractor' : S.customerType;
+// A shower's own finish, or the job's (Colby 12/24/26: showers on one job can differ). finishName: as written out.
+const finishOf = s => (s && s.finish) || S.finish || '';
+const finishName = s => (FINISHES.find(f => f[0] === finishOf(s)) || [, finishOf(s)])[1] || '';
 // The job name is for contractor jobs only (Colby 12/22/26): a homeowner's job is just the address
 const jobName = () => isHome() ? '' : String(S.job || '').trim();
 // What the visit is, off a schedule title ("98153 - Deana Oddo - MEASURE"), is never a job name
@@ -3799,7 +3828,7 @@ function bascoBlocks(t) {
   }).filter(b => b && b.w > 0 && b.h > 0);
 }
 function toEngine(s) {
-  const o = { label: s.label, option: s.option || undefined, handle: s.handle || undefined, opening: { width: dimN(s.width), height: dimN(s.height) },
+  const o = { label: s.label, option: s.option || undefined, finish: s.finish || undefined, handle: s.handle || undefined, opening: { width: dimN(s.width), height: dimN(s.height) },
     layout: {
       leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', loneBothWalls: !!s.loneBothWalls, leftOpen: s.leftLeanDir === 'open' || undefined, rightOpen: s.rightLeanDir === 'open' || undefined, supportBar: !!s.supportBar, header: !!s.header, slider: s.slider || undefined, sliderMount: s.sliderMount || 'clamps',
       transom: S.hinge === 'PAT01' && !s.slider && !panelOnly(s) && dimN(s.transomW) > 0 && dimN(s.transomH) > 0 ? { width: dimN(s.transomW), height: dimN(s.transomH), left: s.transomL || '', right: s.transomR || '', ceiling: !!s.transomCeil } : undefined,
@@ -4027,7 +4056,7 @@ function bascoCard(s) {
       ${hinged ? '' : 'The two bypass panels\' Enduroshield sizes come from the opening (half the width + overlap). '}Panels are never described as reversible.</p>`;
 }
 let step = 'measure';
-let firstStep = () => S.finish ? 'measure' : 'glass';   // a new job starts on its materials
+let firstStep = () => finishOf(S.showers[S.active]) ? 'measure' : 'glass';   // a new job starts on its materials
 function setStep(st) {
   if (st === 'price' && matchMedia('(min-width:960px)').matches) st = 'measure';
   step = st; document.body.dataset.step = st;
@@ -4045,8 +4074,9 @@ function renderShower() {
   if (openPiece >= s.pieces.length) openPiece = s.pieces.length - 1;
   // finish, glass, hinges, clamps and handle for the whole job are #matBox, above this (Colby 12/22/26)
   const glass = `
-    ${!isBasco(s) && !po && (S.showers.length > 1 || s.handle) ? `<div class="grid" style="margin-top:12px"><label class="f">Handle on this shower only<select id="s_handle" data-s="handle"><option value="">Same as the job</option>${handleOpts()}</select></label></div>` : ''}
-    <p class="note">These go on every shower on the job.${S.showers.every(isBasco) ? ' The handle for a Basco unit goes with its model (Sizes).' : ''}</p>
+    ${S.showers.length > 1 || s.finish || s.handle ? `<div class="grid" style="margin-top:12px"><label class="f">Finish on this shower only<select id="s_finish" data-s="finish"><option value="">Same as the job</option>${FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
+      ${!isBasco(s) && !po ? `<label class="f">Handle on this shower only<select id="s_handle" data-s="handle"><option value="">Same as the job</option>${handleOpts()}</select></label>` : ''}</div>` : ''}
+    <p class="note">${S.showers.length > 1 || s.finish || s.handle ? 'The rest goes' : 'These go'} on every shower on the job.${S.showers.every(isBasco) ? ' The handle for a Basco unit goes with its model (Sizes).' : ''}</p>
     <div class="row" style="margin-top:16px"><span></span><button class="btn primary" type="button" data-go="measure">Next: Sizes</button></div>`;
   const measure = `
     <div class="grid">${field('label', 'Name (as on paperwork)')}${field('option', 'Option (blank if none)', 'placeholder="option #1"')}</div>
@@ -4322,7 +4352,7 @@ function summary(forCustomer = customerView()) {
   const lines = [`${S.name || 'Customer'}${jobTitle() ? ' — ' + jobTitle() : ''}${S.quoteNumber ? ' (quote ' + S.quoteNumber + ')' : ''}`, ''];
   res.showers.forEach((sh, i) => {
     const r = sh.result, s = S.showers[i];
-    const fin = (FINISHES.find(f => f[0] === S.finish) || [, S.finish])[1];
+    const fin = finishName(s);
     lines.push(r.basco ? `${sh.label}${s.option ? ' (' + s.option + ')' : ''}: semi-frameless ${r.config}, ${r.glass.thickness}" ${S.glass} glass, ${fin}` + (forCustomer ? '' : `; ${r.basco.fromList ? 'Basco list' : 'myStro'} ${usd2(r.basco.packagePrice)}${r.basco.quoteRef ? ' (' + r.basco.quoteRef + ')' : ''}`)
       : forCustomer ? `${sh.label}${s.option ? ' (' + s.option + ')' : ''}: frameless ${r.config}, ${S.thick || '3/8'}" ${S.glass} glass, ${fin} hardware`
       : `${sh.label}: ${layoutText(s)}; ${r.pieces.map(p => p.name + ' ' + p.w + 'x' + p.h).join(', ')}`);
@@ -4369,7 +4399,7 @@ async function lookupQuote(auto) {
   } finally { if (looking === n) looking = ''; }
 }
 // ---------- the measure sheet: what was read off it (Drive Sheet AGM Shower Measure Sheets) fills the showers
-const JOB_BLANK = { customerType: '', finish: '', glass: 'clear', thick: '3/8', hinge: 'CLNF1', clamp: 'CBU4' };
+const JOB_BLANK = { customerType: '', finish: '', glass: 'clear', thick: '3/8', hinge: 'CLNF1', clamp: 'CBU4', handle: '' };
 const showersNow = () => JSON.stringify(S.showers);
 const untouched = () => S.measure ? S.measure.is === showersNow() : S.showers.length === 1 && needPick(S.showers[0]);
 let measureRead = null;   // what came back for the quote # shown: { n, fill } or { n, why }
@@ -4400,6 +4430,8 @@ function useMeasure() {
     const now = S[k] || JOB_BLANK[k];
     if (now === JOB_BLANK[k]) S[k] = set[k] = v; else if (now !== v) kept.push({ customerType: 'customer type', thick: 'glass thickness', hinge: 'hinges', clamp: 'clamps' }[k] || k);
   }
+  // the job's finish or handle was picked by hand and the sheet's showers differ: each keeps the one on the sheet
+  for (const k of ['finish', 'handle']) if (fill.differs[k] && S[k] !== fill.job[k]) for (const s of fill.showers) if (!s[k] && (k === 'finish' || s.slider !== 'basco')) s[k] = fill.job[k];
   setShowers(fill.showers);
   S.measure = { n, set, kept, says: fill.says, check: fill.check, notes: fill.notes, file: fill.file, count: fill.showers.length };
   measureRead = null;
@@ -4690,7 +4722,7 @@ function logRows() {
   const res = last, stamp = new Date().toLocaleString('en-US');
   return res.showers.map((sh, i) => {
     const r = sh.result, s = S.showers[i];
-    return [stamp, S.quoteNumber || '', S.name || '', jobTitle(), sh.label, s.option || '', r.config, priceType() || '', S.finish || '', S.glass || '',
+    return [stamp, S.quoteNumber || '', S.name || '', jobTitle(), sh.label, s.option || '', r.config, priceType() || '', finishOf(s), S.glass || '',
       okDim(s.width) ? parseInches(s.width) : s.width, okDim(s.height) ? parseInches(s.height) : s.height, r.pieces.map(p => p.name + ' ' + p.block).join('; '), r.cost.glassFab, r.cost.hardware, r.cost.fromActuals ? 'Trulite' : 'calculated',
       sh.total, sh.enduroshield || 0, r.checks.map(c => c.level + ': ' + c.msg).join('; '), SHOWER_ENGINE_VERSION,
       rateSource.kind === 'built-in' ? 'built-in ' + rateSource.asOf : 'Sheets ' + rateSource.asOf + (rateSource.diffs.length ? ' (' + rateSource.diffs.length + ' changes)' : ''),
@@ -4807,7 +4839,7 @@ async function saveInto(folder, b) {
 function estimateHtml(stamp) {
   const res = last, e = esc, td = (x, r) => `<td${r ? ' style="text-align:right"' : ''}>${x}</td>`;
   const row = (...c) => `<tr>${c.map((x, i) => td(x, i > 0 && /^[\d$×x.,\s-]+$/.test(String(x).replace(/<[^>]+>/g, '')))).join('')}</tr>`;
-  const fin = (FINISHES.find(f => f[0] === S.finish) || [, S.finish])[1];
+  const fin = [...new Set(S.showers.map(finishName))].length > 1 ? S.showers.map((s, i) => finishName(s) + ' (' + res.showers[i].label + ')').join(', ') : finishName(S.showers[0]);
   let h = `<h1>AGM Glass field estimate</h1><p><b>${e(S.name || '')}</b>${jobTitle() ? ' — ' + e(jobTitle()) : ''}<br>Quote # ${e(S.quoteNumber || '(not assigned)')} · ${e(S.customerType === 'home-contractor' ? 'homeowner at contractor price' : S.customerType || 'customer type not set')} · ${e(stamp)}${S.email ? '<br>' + e(S.email) : ''}</p>
   <p><b>Finish:</b> ${e(fin || '')} · <b>Glass:</b> ${e(S.thick || '3/8')}" ${e(S.glass)} ${allPanelOnly() ? '' : `· <b>Hinges:</b> ${e(S.hinge)} `}· <b>Clamps:</b> ${e(S.clamp)}<br>Engine ${e(SHOWER_ENGINE_VERSION)} · ${e(rateSource.kind === 'built-in' ? 'built-in rates ' + rateSource.asOf : 'Google Sheets rates ' + rateSource.asOf)}${rateSource.diffs.length ? ' (' + rateSource.diffs.length + ' changes since ' + e(baseLabel()) + ')' : ''}</p>`;
   res.showers.forEach((sh, i) => {
@@ -5477,7 +5509,7 @@ const live = { draw, renderShower, render, setStep, kpOpen, firstStep };
 $('steps').insertAdjacentHTML('afterbegin', '<button type="button" data-step="template"><span class="n"></span>Template</button>');
 $('steps').querySelectorAll('.n').forEach((n, i) => { n.textContent = i + 1; });
 firstStep = () => needPick(S.showers[S.active]) ? 'template' : live.firstStep();
-const afterPick = () => setStep(S.finish ? 'measure' : 'glass');
+const afterPick = () => setStep(finishOf(S.showers[S.active]) ? 'measure' : 'glass');
 const openTemplates = () => { flipPick = false; hingePick = 'left'; const id = S.showers[S.active].picked; tab = (TABS.find(t => t.lays.some(L => L.id === id)) || { id: tab }).id; };
 $('fig').insertAdjacentHTML('beforeend', '<div id="dims"></div>');
 $('kpLabel').insertAdjacentHTML('afterend', '<span id="kpPrice"></span>');
@@ -5695,7 +5727,7 @@ const openWhy = (s, side) => {
   return p && p.type === 'door' && (p.hingeSide === 'right' ? 'right' : 'left') === side ? 'the door hinges on this wall. Move its hinges first' : '';
 };
 const cornerDoor = (s, i) => { const nb = s.pieces[i + 1] && !+s.pieces[i + 1].ret ? s.pieces[i + 1] : s.pieces[i - 1]; return !!nb && nb.type === 'door'; };
-const HYDRO_NO = { MBL: 1, SB: 1, BBRZ: 1 }, hydroWhy = () => HYDRO_NO[S.finish] ? 'not made in ' + FINISHES.find(f => f[0] === S.finish)[1].toLowerCase() : '';
+const HYDRO_NO = { MBL: 1, SB: 1, BBRZ: 1 }, hydroWhy = () => HYDRO_NO[finishOf(S.showers[S.active])] ? 'not made in ' + finishName(S.showers[S.active]).toLowerCase() : '';
 function piecePanel(s, p, i, n) {
   const door = p.type === 'door', gap = p.type === 'gap', ret = +p.ret, at = p.type === 'step' ? SitsOn(p) + ' top' : 'Curb', id = k => 'p' + i + '_' + k, dp = k => `data-p="${i}.${k}"`;
   const low = [['level', 'Level'], ['left', 'Low on the left'], ['right', 'Low on the right']], n4 = ['0', '1', '2', '3', '4'].map(v => [v, v]);
