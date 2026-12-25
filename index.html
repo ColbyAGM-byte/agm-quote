@@ -2910,7 +2910,7 @@ var AGM_SHEETS = {
   common: '1U4hptAc2VXME3xpsPF8TlnORrfl0BFxddomlSoxI0dM',
   pgt: '1i0S-tCPwfXnnI71xoYPv3clWOd5DHXreiRz6baifFYI',
   glass: '1uVTCouyrkYMdy4OGa5FRucHQNkfRBkvXJzJr18BtUXM',
-  glassTabs: { rules: 'Rates!A1:H', prices: 'Prices!A1:M', fab: "'Edges and holes'!A1:G", parts: 'Parts!A1:E', obe: "'OBE tempered'!A1:D" },
+  glassTabs: { rules: 'Rates!A1:H', prices: 'Prices!A1:M', fab: "'Edges and holes'!A1:G", parts: 'Parts!A1:G', obe: "'OBE tempered'!A1:D" },
   log: '171cWskyujwA0Zf8v9k7MAulko5V2-LvZ7G5Rpsjm1eE',
   logRange: 'Quotes!A1',
   reads: {
@@ -3092,7 +3092,7 @@ function historyPgtState(rows, save, today, size) {
 function historyGlassState(rows, save, today) {
   historySame(rows, save);
   let state; try { state = JSON.parse(rows[0][16]); } catch (e) { state = null; }
-  if (!state || !Array.isArray(state.pieces) || !state.pieces.length) throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
+  if (!state || !Array.isArray(state.pieces) || !(state.pieces.length || Object.keys(state.parts || {}).length || (state.other || []).length)) throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
   ['id', 'signed', 'saved', 'filled', 'folder'].forEach(k => { delete state[k]; });
   state.pieces.forEach(p => { delete p.gridNote; });
   const id = historyFolderId(save);

@@ -105,7 +105,18 @@ details.more[open]>summary::before{content:"\2013"}
 .step button:disabled{opacity:.35;cursor:default}
 select.pick{min-height:48px;width:100%;max-width:420px;margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .oth{display:grid;grid-template-columns:minmax(0,1fr) 70px 96px 44px;gap:8px;align-items:end;margin-top:8px}
-.oth .btn{padding:0;font-size:20px}
+.oth .btn,.hw .btn{padding:0;font-size:20px}
+.hw{display:grid;grid-template-columns:minmax(0,1fr) 84px 44px;gap:8px;align-items:center;min-height:56px;padding:4px 0;border-bottom:1px solid var(--line)}
+.hw small{display:block;font-size:13px;color:var(--mute)}
+.hw input,#hwFind{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.hw input{text-align:center}
+#hwPick{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+#hwPick .chips{margin:10px 0}
+#hwList{max-height:340px;overflow:auto}
+#hwList button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 4px;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer}
+#hwList button:disabled{opacity:.5;cursor:default}
+#hwList b{flex:none;font-weight:500;font-variant-numeric:tabular-nums}
+#hwList small{display:block;font-size:13px;color:var(--mute)}
 .pc{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:14px;margin-bottom:10px}
 .ph{display:flex;gap:12px;align-items:center;justify-content:space-between;width:100%;min-height:52px;text-align:left;cursor:pointer;font-weight:600}
 .ph small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
@@ -415,13 +426,13 @@ if (typeof module !== 'undefined') {
   module.exports = { makeRates: makeRates, parseInches: parseInches, formatInches: formatInches, roundUpTo: roundUpTo,
     money: money, dollarsUp: dollarsUp, markupsFor: markupsFor, showerFees: showerFees, spellDollars: spellDollars };
 }
-var GLASS_ENGINE_VERSION = '0.4.0';
+var GLASS_ENGINE_VERSION = '0.5.0';
 var GLASS_NAMES = {
   CL: 'Clear', '270': 'Low-E 270 (light)', '366': 'Low-E 366 (dark)', HC: 'Low-E hard coat', BZ: 'Bronze', GY: 'Grey',
-  SAT: 'Satin (frosted)', RN: 'Rain', P62: 'Obscure pattern 62', SD: 'Seedy', WR: 'Wire', GL: 'Greylite', TB: 'Tape back'
+  SAT: 'Satin (frosted)', RN: 'Rain', P62: 'Obscure pattern 62', SD: 'Seedy', WR: 'Wire', GL: 'Greylite', TB: 'Tape back', PX: 'Plexiglass', LX: 'Lexan'
 };
-var GLASS_KINDS = { ig: 'Insulated', mono: 'Single pane', lami: 'Laminated', stock: 'Stock patio unit', mirror: 'Mirror' };
-var GLASS_PRODUCTS = { window: 'Window glass', patio: 'Patio door glass', hinge: 'Hinge door glass', table: 'Table top', mirror: 'Mirror' };
+var GLASS_KINDS = { ig: 'Insulated', mono: 'Single pane', lami: 'Laminated', stock: 'Stock patio unit', mirror: 'Mirror', plastic: 'Plastic' };
+var GLASS_PRODUCTS = { window: 'Window glass', patio: 'Patio door glass', hinge: 'Hinge door glass', table: 'Table top', mirror: 'Mirror', plastic: 'Plexiglass or Lexan' };
 var GLASS_OA = ['3/8', '7/16', '1/2', '5/8', '11/16', '3/4', '13/16', '7/8', '15/16', '1'];
 var GLASS_OA_IMPACT = ['5/8', '11/16', '3/4', '13/16', '7/8', '15/16', '1', '1-1/16', '1-1/8', '1-3/16'];
 var GLASS_LAMI = { '5/16': '5/16, the usual one', '7/16': '7/16, large or commercial' };
@@ -433,6 +444,12 @@ var GLASS_LIMITS = {
 var GLASS_OA_MAX = { '1/2': 16, '5/8': 20, '3/4': 30, '7/8': 40, '1': 50 };
 var GLASS_HEAVY = 100;
 var GLASS_LB = 13;
+var GLASS_LB_PLASTIC = 6.2;
+var GLASS_PART_GROUPS = {
+  roller: 'Patio door rollers', track: 'Patio tracks and gasket', door: 'Door hardware', screen: 'Screens', case: 'Showcase and cabinet', storm: 'Storm windows and stops',
+  tape: 'Tape, putty and caulk', mirrors: 'Mirror extras', shower: 'Shower seals', misc: 'Light covers and other'
+};
+var GLASS_PER = { foot: 'per foot', sqft: 'per sq ft' };
 function glassCents(x) { return Math.round(x * 100 + (x < 0 ? -1e-6 : 1e-6)) / 100; }
 function glassBlock(x) { return roundUpTo(x, 2); }
 function glassNum(v) { return v === '' || v === null || v === undefined ? null : Number(String(v).replace(/[$,]/g, '')); }
@@ -453,7 +470,7 @@ var GLASS_COUNTS = {
 function glassList(rows) {
   var t = {};
   (rows || []).forEach(function (r) {
-    if (r.code) t[r.code] = { code: r.code, description: r.description, family: r.family || '', group: r.group || '', unit: r.unit || 'each', price: glassNum(r.price), minPrice: glassNum(r.min_price), flatglass: r.flatglass || '' };
+    if (r.code) t[r.code] = { code: r.code, description: r.description, family: r.family || '', group: r.group || '', unit: r.unit || 'each', price: glassNum(r.price), minPrice: glassNum(r.min_price), flatglass: r.flatglass || '', status: r.status || '' };
   });
   return t;
 }
@@ -656,7 +673,7 @@ function glassPiece(p, table, rates, discount, fab, obe) {
   if ((p.product === 'patio' || p.product === 'hinge') && !row.tempered && p.kind !== 'lami' && row.kind !== 'implami') flag('yellow', 'safety', 'door glass has to be safety glass. Tempered is off.');
   var thk = stock ? 0 : parseInches(row.thickness);
   if (p.kind === 'ig') thk += row.lami ? parseInches(row.lami) : thk;
-  out.weight = thk ? Math.round(w * h / 144 * thk * GLASS_LB) : null;
+  out.weight = thk ? Math.round(w * h / 144 * thk * (p.kind === 'plastic' ? GLASS_LB_PLASTIC : GLASS_LB)) : null;
   if (out.weight >= GLASS_HEAVY) flag('yellow', 'heavy', 'about ' + out.weight + ' lb each. Enough men?');
   return out;
 }
@@ -664,6 +681,7 @@ function glassWords(p, row) {
   if (p.kind === 'stock') { var m = String(p.stock || '').match(/-(\d+)X(\d+)$/); return 'Stock patio door unit' + (m ? ' ' + m[1] + ' x ' + m[2] : '') + ', 5/8 overall, clear tempered'; }
   var name = String(GLASS_NAMES[p.glass] || p.glass || ''); if (!/^Low-E/.test(name)) name = name.toLowerCase();
   if (p.kind === 'mirror') return (p.thickness ? p.thickness + ' ' : '') + name + ' mirror';
+  if (p.kind === 'plastic') return (p.thickness ? p.thickness + ' ' : '') + 'clear ' + (p.glass === 'LX' ? 'Lexan' : name);
   var lami = p.lami || '5/16';
   if (glassIsImpact(p) && p.kind !== 'ig') return lami + ' clear laminated impact glass';
   return (p.thickness ? p.thickness + ' ' : '') + name + (glassIsImpact(p) ? (p.tempered ? ' tempered' : ' annealed') + ' over ' + lami + ' laminated, impact insulated glass' : p.kind === 'lami' ? ' laminated glass' : (p.tempered ? ' tempered' : ' annealed') + (p.kind === 'ig' ? ' insulated glass' : ' glass')) +
@@ -672,7 +690,6 @@ function glassWords(p, row) {
 function priceGlass(job, rates, table, extra) {
   var fab = (extra || {}).fab || {}, partList = (extra || {}).parts || {}, checks = [], disc = Number(job.discount) || 0, keep = 1 - disc / 100, pieces = job.pieces || [];
   var install = job.install !== false;
-  if (!pieces.length) checks.push({ level: 'red', check: 'pieces', msg: 'Add the first piece of glass.' });
   if (disc < 0 || disc > 100) checks.push({ level: 'red', check: 'discount', msg: 'The discount has to be 0 to 100.' });
   var priced = pieces.map(function (p) { return glassRadiusPiece(p, table, rates, disc, fab, (extra || {}).obe); });
   priced.forEach(function (r) { checks = checks.concat(r.checks); });
@@ -688,10 +705,14 @@ function priceGlass(job, rates, table, extra) {
     lines.push({ code: 'SLT-SEALANT', description: 'Sealant', location: '', qty: tubes, unit: 'ea', list: rates.get('glass.sealant'), price: tube, amount: glassCents(tube * tubes), tax: 'taxable', cost: null });
   }
   Object.keys(job.parts || {}).forEach(function (c) {
-    var n = Number(job.parts[c]) || 0, r = partList[c]; if (!n) return;
-    if (!r || r.price === null) { checks.push({ level: 'red', check: 'part', msg: (r ? r.description : c) + ' has no price on the price list.' }); return; }
+    var n = Number(job.parts[c]), r = partList[c], name = r ? r.description : c, per = r ? GLASS_PER[r.unit] || '' : '';
+    if (job.parts[c] === '' || !(n >= 0)) { checks.push({ level: 'red', check: 'part', msg: name + ': how ' + (r && r.unit === 'foot' ? 'many feet?' : r && r.unit === 'sqft' ? 'many sq ft?' : 'many?') }); return; }
+    if (!n) return;
+    if (!r || r.price === null) { checks.push({ level: 'red', check: 'part', msg: name + ' has no price on the price list.' }); return; }
+    if (r.unit === '?') checks.push({ level: 'yellow', check: 'unit', msg: name + ': the price list doesn\'t say what $' + r.price.toFixed(2) + ' is for (each, a foot ...). Check it before you quote.' });
+    else if (r.status === 'Provisional') checks.push({ level: 'yellow', check: 'part', msg: name + ': the price list says this price needs updating.' });
     var each = glassCents(r.price * keep);
-    lines.push({ code: c, description: r.group === 'plate' ? 'Mirror cover plate, ' + r.description : r.description, location: '', qty: n, unit: 'ea', list: r.price, price: each, amount: glassCents(each * n), tax: 'taxable', cost: null });
+    lines.push({ code: c, description: (r.group === 'plate' ? 'Mirror cover plate, ' : '') + r.description + (per ? ', ' + per : ''), location: '', qty: n, unit: r.unit === 'foot' ? 'ft' : r.unit === 'sqft' ? 'sq ft' : 'ea', list: r.price, price: each, amount: glassCents(each * n), tax: 'taxable', cost: null });
   });
   (job.other || []).forEach(function (o) {
     var n = Number(o.qty), price = glassNum(o.price), what = String(o.what || '').trim();
@@ -699,6 +720,7 @@ function priceGlass(job, rates, table, extra) {
     if (!what || price === null || isNaN(price) || !(n > 0)) { checks.push({ level: 'red', check: 'other', msg: (what || 'Something else') + ': needs a name, how many and a price.' }); return; }
     lines.push({ code: 'OTHER', description: what, location: '', qty: n, unit: 'ea', list: glassCents(price), price: glassCents(price), amount: glassCents(glassCents(price) * n), tax: 'taxable', cost: null });
   });
+  if (!pieces.length && !lines.length) checks.push({ level: 'red', check: 'pieces', msg: 'Add a piece of glass or a part.' });
   var mirrors = pieces.filter(function (p) { return p.kind === 'mirror'; });
   if (mirrors.length && install && !['SLT-MASTIC', 'SLT-MASTIC-PREM'].some(function (c) { return Number((job.parts || {})[c]) > 0; })) checks.push({ level: 'yellow', check: 'mastic', msg: 'Mirrors with no mastic on the job. Is that right?' });
   var cuts = mirrors.reduce(function (s, p) { return s + ['co1', 'co2', 'co3', 'co4', 'co5'].reduce(function (a, k) { return a + (Number((p.fab || {})[k]) || 0); }, 0) * (Number(p.qty) || 0); }, 0);
@@ -707,9 +729,12 @@ function priceGlass(job, rates, table, extra) {
   var materials = glassCents(lines.reduce(function (s, l) { return s + l.amount; }, 0));
   var taxRate = job.taxExempt ? 0 : rates.get('tax.sales'), tax = glassCents(materials * taxRate);
   var men = Number(job.men) || 0, hours = Number(job.hours) || 0, rate = rates.get('glass.labor.man_hour');
-  if (install && pieces.length && !(men > 0 && hours > 0)) checks.push({ level: 'red', check: 'labor', msg: 'Labor: enter the men and the hours.' });
+  if (install && lines.length && !(men > 0 && hours > 0)) checks.push({ level: 'red', check: 'labor', msg: 'Labor: enter the men and the hours.' });
   var least = rates.get('glass.labor.minimum'), labor = install && men * hours > 0 ? Math.max(least, glassCents(men * hours * rate)) : 0;
-  var before = glassCents(materials + tax + labor), rounding = labor ? glassCents(dollarsUp(before) - before) : 0, total = glassCents(before + rounding);
+  var shop = glassNum(job.shop);
+  if (!(shop >= 0)) { checks.push({ level: 'red', check: 'shop', msg: 'Shop labor has to be a price.' }); shop = 0; }
+  shop = glassCents(shop);
+  var before = glassCents(materials + tax + labor + shop), rounding = labor ? glassCents(dollarsUp(before) - before) : 0, total = glassCents(before + rounding);
   if (labor && (rates.status('glass.labor.man_hour') !== 'Confirmed' || rates.status('glass.labor.minimum') !== 'Confirmed')) checks.push({ level: 'yellow', check: 'rate', msg: 'Labor rate of $' + rate + ' per man-hour is not confirmed yet.' });
   var ordered = pieces.some(function (p) { return p.kind === 'ig' || glassIsImpact(p) || p.kind === 'stock' || (p.kind === 'mono' && p.tempered); });
   var min = rates.get('glass.deposit_min'), dep = { amount: 0, card: 0, why: '' };
@@ -722,9 +747,9 @@ function priceGlass(job, rates, table, extra) {
   } else dep.why = 'No deposit needed: under $' + min + ' and nothing ordered.';
   var item = {
     engine: 'glass', version: GLASS_ENGINE_VERSION, key: '1', label: 'Glass', lines: lines, pieces: priced,
-    labor: { manDays: null, rate: rate, cost: null, sell: glassCents(labor + rounding), men: men, hours: hours, lines: labor ? [{ label: men + (men === 1 ? ' man' : ' men') + ' x ' + hours + (hours === 1 ? ' hour' : ' hours'), amount: labor }, { label: 'Up to the whole dollar', amount: rounding }].filter(function (l) { return l.amount; }) : [] },
+    labor: { manDays: null, rate: rate, cost: null, sell: glassCents(labor + shop + rounding), shop: shop, men: men, hours: hours, lines: labor || shop ? [{ label: men + (men === 1 ? ' man' : ' men') + ' x ' + hours + (hours === 1 ? ' hour' : ' hours'), amount: labor }, { label: 'Up to the whole dollar', amount: rounding }, { label: 'Shop labor', amount: shop }].filter(function (l) { return l.amount; }) : [] },
     adds: [], ordered: ordered, checks: checks, proposal: { priceLine: { label: 'TOTAL', price: total, deposit: dep } },
-    totals: { cost: null, materials: materials, tax: tax, taxRate: taxRate, labor: glassCents(labor + rounding), rounding: rounding, sell: total, sellRounded: total, profit: null },
+    totals: { cost: null, materials: materials, tax: tax, taxRate: taxRate, labor: glassCents(labor + shop + rounding), rounding: rounding, sell: total, sellRounded: total, profit: null },
     ok: !checks.some(function (c) { return c.level === 'red'; })
   };
   return { engine: 'glass', version: GLASS_ENGINE_VERSION, quoteNumber: job.quoteNumber || '', items: [item], checks: checks, ok: item.ok };
@@ -742,8 +767,10 @@ function glassTicketText(job, result, parts) {
   });
   var part = function (l) { return glassPartCode(l, parts) + (l.code === 'OTHER' ? ' ' + l.description : ''); };
   it.lines.slice(it.pieces.length).forEach(function (l) { out.push(l.qty + '  ' + part(l) + '  ' + usd(l.price) + ' ea  ' + usd(l.amount)); });
-  if (it.labor.sell) out.push('1  LABOR  ' + usd(it.labor.sell) + '  (' + it.labor.men + 'M/' + it.labor.hours + 'H)');
-  out.push('Subtotal ' + usd(it.totals.materials) + '   Labor ' + usd(it.labor.sell) + '   Tax ' + usd(it.totals.tax) + '   Total ' + usd(it.totals.sell));
+  var shop = it.labor.shop, labor = glassCents(it.labor.sell - shop);
+  if (shop) out.push('1  SL  ' + usd(shop) + ' ea  ' + usd(shop));
+  if (labor) out.push('1  LABOR  ' + usd(labor) + '  (' + it.labor.men + 'M/' + it.labor.hours + 'H)');
+  out.push('Subtotal ' + usd(glassCents(it.totals.materials + shop)) + '   Labor ' + usd(labor) + '   Tax ' + usd(it.totals.tax) + '   Total ' + usd(it.totals.sell));
   return out.join('\n');
 }
 
@@ -2008,7 +2035,7 @@ function glassProposalData(job, priced, parts) {
     }
     items.push({ qty: l.qty, part: r ? r.row.flatglass || r.row.code : glassPartCode(l, parts), thk: r && p.kind !== 'stock' ? r.row.thickness || '' : '', words: words, list: l.list, price: l.price, total: l.amount });
   });
-  if (t.labor) items.push({ qty: 1, part: 'LABOR', words: [{ t: 'LABOR CHARGE' }], list: t.labor, price: t.labor, total: t.labor });
+  [['SL', 'SHOP LABOR', it.labor.shop], ['LABOR', 'LABOR CHARGE', glassCents(t.labor - it.labor.shop)]].forEach(function (x) { if (x[2]) items.push({ qty: 1, part: x[0], words: [{ t: x[1] }], list: x[2], price: x[2], total: x[2] }); });
   var sums = [{ label: 'Materials', amount: t.materials }, { label: 'Labor', amount: t.labor }, { label: job.taxExempt ? 'Tax (exempt)' : 'Tax (' + pct(t.taxRate) + ' on materials)', amount: t.tax }, { label: 'Total', amount: t.sell, b: true, total: true }];
   var card = [], fee = function (label, n) { var f = glassCents(n * dep.fee); return label + ' by card: ' + pgtMoneyText(n + f) + ' (fee ' + pgtMoneyText(f) + ')'; };
   if (dep.amount) {
@@ -2043,7 +2070,7 @@ function glassSavePayload(job, priced, opts) {
     pdf: opts.pdf ? { name: title + ' Glass proposal ' + stamp + '.pdf', base64Content: opts.pdf } : null,
     estimate: { name: title + ' Glass estimate ' + stamp + '.txt', text: glassTicketText(job, priced, opts.parts) },
     log: [stamp, String(job.quoteNumber), c.name || '', job.jobName || '', job.address || '', job.install === false ? 'Furnish only' : 'Installed',
-      it.pieces.map(function (r, i) { return glassPieceText(job.pieces[i], r); }).join('; '), it.labor.sell ? it.labor.men + 'M/' + it.labor.hours + 'H' : '',
+      it.pieces.map(function (r, i) { return glassPieceText(job.pieces[i], r); }).join('; ') || it.lines.map(function (l) { return '(' + l.qty + ') ' + l.description; }).join('; '), it.labor.sell > it.labor.shop ? it.labor.men + 'M/' + it.labor.hours + 'H' : '',
       t.materials, t.tax, t.labor, t.sell, it.proposal.priceLine.deposit.amount, it.checks.map(function (k) { return k.level + ': ' + k.msg; }).join('; '), priced.version, opts.rateNote || '', JSON.stringify(keep)]
   };
 }
@@ -2056,7 +2083,7 @@ var AGM_SHEETS = {
   common: '1U4hptAc2VXME3xpsPF8TlnORrfl0BFxddomlSoxI0dM',
   pgt: '1i0S-tCPwfXnnI71xoYPv3clWOd5DHXreiRz6baifFYI',
   glass: '1uVTCouyrkYMdy4OGa5FRucHQNkfRBkvXJzJr18BtUXM',
-  glassTabs: { rules: 'Rates!A1:H', prices: 'Prices!A1:M', fab: "'Edges and holes'!A1:G", parts: 'Parts!A1:E', obe: "'OBE tempered'!A1:D" },
+  glassTabs: { rules: 'Rates!A1:H', prices: 'Prices!A1:M', fab: "'Edges and holes'!A1:G", parts: 'Parts!A1:G', obe: "'OBE tempered'!A1:D" },
   log: '171cWskyujwA0Zf8v9k7MAulko5V2-LvZ7G5Rpsjm1eE',
   logRange: 'Quotes!A1',
   reads: {
@@ -2238,7 +2265,7 @@ function historyPgtState(rows, save, today, size) {
 function historyGlassState(rows, save, today) {
   historySame(rows, save);
   let state; try { state = JSON.parse(rows[0][16]); } catch (e) { state = null; }
-  if (!state || !Array.isArray(state.pieces) || !state.pieces.length) throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
+  if (!state || !Array.isArray(state.pieces) || !(state.pieces.length || Object.keys(state.parts || {}).length || (state.other || []).length)) throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
   ['id', 'signed', 'saved', 'filled', 'folder'].forEach(k => { delete state[k]; });
   state.pieces.forEach(p => { delete p.gridNote; });
   const id = historyFolderId(save);
@@ -2278,10 +2305,11 @@ async function loadLiveRates() {
   }
 }
 const newPiece = () => ({ place: '', product: 'window', kind: 'ig', glass: 'CL', tempered: false, thickness: '1/8', impact: false, lami: '5/16', oa: '', grids: false, gridH: '', gridV: '', gridColor: '', stock: '', qty: 1, width: '', height: '', price: '', shape: 'rect', edge: 'polish', sides: '4', fab: {}, fabPrice: '', obeShape: '' });
-const newJob = () => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), quoteNumber: '', date: today(), customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', lead: '', scope: '', discount: '', account: false, taxExempt: false, pieces: [newPiece()], open: 0, install: true, men: 2, hours: '', sealant: 1, sealSet: false, parts: {}, masticSet: false, other: [] });
+const newJob = () => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), quoteNumber: '', date: today(), customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', lead: '', scope: '', discount: '', account: false, taxExempt: false, pieces: [newPiece()], open: 0, install: true, men: 2, hours: '', shop: '', sealant: 1, sealSet: false, parts: {}, masticSet: false, other: [] });
 let S = null, hist = [], cur, histAt = 0;
+const hasParts = () => Object.keys(S.parts).length > 0 || S.other.length > 0;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
-S = Object.assign(newJob(), S || {}); if (!S.pieces.length) S.pieces = [newPiece()];
+S = Object.assign(newJob(), S || {}); if (!S.pieces.length && !hasParts()) S.pieces = [newPiece()];
 S.pieces = S.pieces.map(p => Object.assign(newPiece(), p));
 const KEPT = ['signed', 'saved', 'folder'];
 const SKIPS = { open: 0, signed: 0, saved: 0, folder: 0 };
@@ -2302,7 +2330,7 @@ function undo() {
 const uniq = a => [...new Set(a)];
 const inches = f => parseInches(f);
 const impact = glassIsImpact, fits = (p, r) => r.kind === (impact(p) ? 'impact' : p.kind) && (!impact(p) || r.lami === p.lami) && (p.kind === 'lami' || r.tempered === p.tempered) && r.grids === !!(p.kind === 'ig' && p.grids);
-const hasFab = glassHasFab, isShape = p => p.shape === 'round' || p.shape === 'pattern';
+const hasFab = glassHasFab, isPlastic = p => p.kind === 'plastic', isWindow = p => !hasFab(p) && !isPlastic(p), isShape = p => p.shape === 'round' || p.shape === 'pattern';
 const glassesFor = p => { const have = uniq(rows.filter(r => fits(p, r)).map(r => r.glass)); return Object.keys(GLASS_NAMES).sort((a, b) => a === 'CL' ? -1 : b === 'CL' ? 1 : 0).filter(g => have.includes(g)); };
 const thickFor = p => rows.filter(r => fits(p, r) && r.glass === p.glass).sort((a, b) => inches(a.thickness) - inches(b.thickness));
 function settle(p) {
@@ -2310,7 +2338,7 @@ function settle(p) {
   if (p.kind !== 'ig') p.grids = false;
   if (impact(p) && p.kind !== 'ig') return;
   const g = glassesFor(p); if (!g.includes(p.glass)) p.glass = g[0];
-  const t = thickFor(p), usual = hasFab(p) ? '1/4' : '1/8'; if (!t.some(r => r.thickness === p.thickness)) p.thickness = (t.find(r => r.thickness === usual) || t.find(r => r.price !== null) || t[0]).thickness;
+  const t = thickFor(p), usual = isWindow(p) ? '1/8' : '1/4'; if (!t.some(r => r.thickness === p.thickness)) p.thickness = (t.find(r => r.thickness === usual) || t.find(r => r.price !== null) || t[0]).thickness;
   if (p.oa && !glassOas(p).includes(p.oa)) p.oa = '';
 }
 function settleEdge(p) {
@@ -2318,7 +2346,7 @@ function settleEdge(p) {
   p.edge = isShape(p) || (Number(p.fab.rc) > 0 && !p.tempered) ? 'shape' : 'polish';
 }
 function settleParts() {
-  if (!S.sealSet) S.sealant = S.pieces.some(p => !hasFab(p)) ? 1 : 0;
+  if (!S.sealSet) S.sealant = S.pieces.some(isWindow) ? 1 : 0;
   if (!S.masticSet) { const n = S.pieces.reduce((s, p) => s + (p.kind === 'mirror' ? Number(p.qty) || 0 : 0), 0); if (n) S.parts['SLT-MASTIC'] = n; else delete S.parts['SLT-MASTIC']; }
 }
 const forEngine = p => Object.assign({}, p, { gridNote: p.grids && (p.gridH || p.gridV) && p.gridColor ? `${p.gridH || 0}H ${p.gridV || 0}V, ${p.gridColor}` : '' });
@@ -2328,9 +2356,10 @@ const PIC = {
   patio: '<svg viewBox="0 0 90 72" aria-hidden="true"><g fill="var(--glass)" stroke="currentColor" stroke-width="2"><rect x="8" y="5" width="38" height="62" rx="1"/><rect x="44" y="5" width="38" height="62" rx="1"/><path d="M50 30v12" stroke-width="3"/></g></svg>',
   hinge: '<svg viewBox="0 0 90 72" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="25" y="5" width="40" height="62" rx="1"/><rect x="32" y="12" width="26" height="44" rx="1" fill="var(--glass)"/><path d="M25 14v8M25 50v8" stroke-width="5"/><path d="M61.5 34v9" stroke-width="3"/></g></svg>',
   table: '<svg viewBox="0 0 90 72" aria-hidden="true"><g fill="var(--glass)" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M16 34v28M74 34v28M27 28v18M63 28v18" fill="none"/><path d="M22 16h46l16 16v4H6v-4z"/><path d="M6 32h78" fill="none"/></g></svg>',
-  mirror: '<svg viewBox="0 0 90 72" aria-hidden="true"><g fill="var(--glass)" stroke="currentColor" stroke-width="2"><rect x="20" y="5" width="50" height="62" rx="1"/><path d="M32 46l22-26M42 50l16-19" fill="none" stroke-width="1.5" stroke-linecap="round"/></g></svg>'
+  mirror: '<svg viewBox="0 0 90 72" aria-hidden="true"><g fill="var(--glass)" stroke="currentColor" stroke-width="2"><rect x="20" y="5" width="50" height="62" rx="1"/><path d="M32 46l22-26M42 50l16-19" fill="none" stroke-width="1.5" stroke-linecap="round"/></g></svg>',
+  plastic: '<svg viewBox="0 0 90 72" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M34 8h42v44H34z" fill="none" stroke-dasharray="4 4" opacity=".6"/><path d="M14 20h42v44H14z" fill="var(--glass)" fill-opacity=".8"/><path d="M22 56l12-14" fill="none" stroke-width="1.5" stroke-linecap="round"/></g></svg>'
 };
-const PRODUCTS = { window: 'Window', patio: 'Patio door', hinge: 'Hinge door', table: 'Table top or shelf', mirror: 'Mirror' };
+const PRODUCTS = { window: 'Window', patio: 'Patio door', hinge: 'Hinge door', table: 'Table top or shelf', mirror: 'Mirror', plastic: 'Plexiglass or Lexan' };
 function outline(p, x, y, w, h) {
   const a = 'fill="var(--glass)" stroke="currentColor" stroke-width="2"', f = p.fab || {}, plain = !hasFab(p), c = Math.min(w, h) * .14;
   if (!plain && isShape(p)) return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="currentColor" stroke-dasharray="4 4" opacity=".5"/><ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" ${a}/>`;
@@ -2347,10 +2376,10 @@ const GRID_COLORS = { 'white': ['White (standard)', '#f4f1e8'], 'bright white': 
 const gridPick = p => { const c = String(p.gridColor || '').trim().toLowerCase(); return GRID_COLORS[c] ? c : c || p.gridOther ? 'other' : ''; };
 function figure(p, r) {
   if (!r.width || !r.height) return '';
-  const k = Math.min(200 / r.width, 170 / r.height), w = Math.max(r.width * k, 14), h = Math.max(r.height * k, 14), x = 60, y = 8, n = v => Math.min(Math.max(parseInt(v, 10) || 0, 0), 12);
+  const k = Math.min(200 / r.width, 170 / r.height), w = Math.max(r.width * k, 14), h = Math.max(r.height * k, 14), x = 74, y = 8, n = v => Math.min(Math.max(parseInt(v, 10) || 0, 0), 12);
   let bars = '';
   if (p.kind === 'ig' && p.grids) { for (let i = 1, c = n(p.gridH); i <= c; i++) bars += `M${x} ${y + h * i / (c + 1)}h${w}`; for (let i = 1, c = n(p.gridV); i <= c; i++) bars += `M${x + w * i / (c + 1)} ${y}v${h}`; }
-  return `<svg width="${w + 120}" height="${h + 40}" viewBox="0 0 ${w + 120} ${h + 40}" role="img" aria-label="${formatInches(r.width)} wide by ${formatInches(r.height)} tall">${outline(p, x, y, w, h)}<path d="${bars}" stroke="currentColor" stroke-width="6" fill="none" opacity=".45"/><path d="${bars}" stroke="${(GRID_COLORS[gridPick(p)] || [])[1] || 'var(--bg)'}" stroke-width="4.5" fill="none"/><text x="${x + w / 2}" y="${y + h + 22}" text-anchor="middle" font-size="15" fill="currentColor">${formatInches(r.width)}"</text><text x="${x - 8}" y="${y + h / 2 + 5}" text-anchor="end" font-size="15" fill="currentColor">${formatInches(r.height)}"</text></svg>`;
+  return `<svg width="${w + 148}" height="${h + 40}" viewBox="0 0 ${w + 148} ${h + 40}" role="img" aria-label="${formatInches(r.width)} wide by ${formatInches(r.height)} tall">${outline(p, x, y, w, h)}<path d="${bars}" stroke="currentColor" stroke-width="6" fill="none" opacity=".45"/><path d="${bars}" stroke="${(GRID_COLORS[gridPick(p)] || [])[1] || 'var(--bg)'}" stroke-width="4.5" fill="none"/><text x="${x + w / 2}" y="${y + h + 22}" text-anchor="middle" font-size="15" fill="currentColor">${formatInches(r.width)}"</text><text x="${x - 8}" y="${y + h / 2 + 5}" text-anchor="end" font-size="15" fill="currentColor">${formatInches(r.height)}"</text></svg>`;
 }
 let priced = null, savedKey = null;
 const chip = (k, v, on, text, small) => `<button type="button" data-set="${k}" data-v="${esc(v)}" aria-pressed="${!!on}">${text}${small ? `<small>${small}</small>` : ''}</button>`;
@@ -2368,25 +2397,35 @@ function fabEditor(p) {
   if (mirror) h += `<h3>Outlet and switch cut-outs in this mirror</h3>${steps(['co1', 'co2', 'co3', 'co4', 'co5'])}<div style="margin-top:8px"><label class="k"><input type="checkbox" data-p="safebk" ${f.safebk ? 'checked' : ''}> Safety backing</label></div>`;
   return h + `<details class="more" data-more="corners" ${on || more.corners ? 'open' : ''}><summary>${isShape(p) ? 'Notches and holes' : 'Corners, notches and holes'}</summary>${steps(corners)}</details>`;
 }
+const pick = { open: false, group: 'roller', find: '' };
+const isHardware = r => !!GLASS_PART_GROUPS[r.group], perOf = r => r.unit === '?' ? ' (check what this is for)' : r.unit === 'each' || !r.unit ? ' each' : ' ' + (GLASS_PER[r.unit] || 'a ' + r.unit);
+function hwList() {
+  const words = pick.find.toLowerCase().split(/\s+/).filter(Boolean), text = r => (r.description + ' ' + r.code + ' ' + r.flatglass + ' ' + GLASS_PART_GROUPS[r.group]).toLowerCase();
+  const list = partRows.filter(r => isHardware(r) && (words.length ? words.every(w => text(r).includes(w)) : r.group === pick.group));
+  $('hwList').innerHTML = list.map(r => `<button type="button" data-hw="${esc(r.code)}" ${r.code in S.parts ? 'disabled' : ''}><span>${esc(r.description)}<small>${esc(r.flatglass)}${r.code in S.parts ? ', added' : ''}</small></span><b>${r.price === null ? 'no price' : usd(r.price) + (r.unit === '?' ? '' : perOf(r))}</b></button>`).join('') || '<p class="note">Nothing on the list has that in its name. Try fewer words, or add it below as something not on the list.</p>';
+}
 function drawParts() {
   const mirror = S.pieces.some(p => p.kind === 'mirror'), n = c => Number(S.parts[c]) || 0, line = r => step('part.' + r.code, n(r.code), r.description, usd(r.price));
-  const plates = partRows.filter(r => r.group === 'plate');
-  $('parts').innerHTML = `<h2>${mirror ? 'Mirror parts and other items' : 'Other items'}</h2>` +
-    (mirror || partRows.some(r => n(r.code)) ? `<div class="steps">${partRows.filter(r => r.group !== 'plate').concat(plates.filter(r => n(r.code))).map(line).join('')}</div><select class="pick" id="addPlate" aria-label="Add a cover plate"><option value="">Add a mirror cover plate</option>${plates.filter(r => !n(r.code)).map(r => `<option value="${r.code}">${esc(r.description)}, ${usd(r.price)}</option>`).join('')}</select>` : '') +
+  const plates = partRows.filter(r => r.group === 'plate'), mirrorRows = partRows.filter(r => r.group === 'part'), hw = Object.keys(S.parts).map(c => extra.parts[c]).filter(r => r && isHardware(r));
+  $('parts').innerHTML = `<h2>Parts and hardware</h2>` +
+    (mirror || mirrorRows.concat(plates).some(r => n(r.code)) ? `<div class="steps">${mirrorRows.concat(plates.filter(r => n(r.code))).map(line).join('')}</div><select class="pick" id="addPlate" aria-label="Add a cover plate"><option value="">Add a mirror cover plate</option>${plates.filter(r => !n(r.code)).map(r => `<option value="${r.code}">${esc(r.description)}, ${usd(r.price)}</option>`).join('')}</select>` : '') +
+    hw.map(r => `<div class="hw"><span>${esc(r.description)}<small>${r.price === null ? 'no price' : usd(r.price) + perOf(r)}</small></span><input data-hq="${esc(r.code)}" value="${esc(S.parts[r.code])}" inputmode="decimal" autocomplete="off" aria-label="${r.unit === 'foot' ? 'How many feet' : r.unit === 'sqft' ? 'How many sq ft' : 'How many'}, ${esc(r.description)}" placeholder="${r.unit === 'foot' ? 'feet' : r.unit === 'sqft' ? 'sq ft' : 'qty'}"><button class="btn" type="button" data-hx="${esc(r.code)}" aria-label="Remove ${esc(r.description)}">&times;</button></div>`).join('') +
     S.other.map((o, i) => `<div class="oth" data-o="${i}"><label class="f">Item<input data-ok="what" value="${esc(o.what)}" placeholder="Shelf bracket" autocomplete="off"></label><label class="f">Qty<input data-ok="qty" value="${esc(o.qty)}" inputmode="numeric" autocomplete="off"></label><label class="f">Price each<input data-ok="price" value="${esc(o.price)}" inputmode="decimal" autocomplete="off"></label><button class="btn" type="button" data-drop aria-label="Remove this item">&times;</button></div>`).join('') +
-    `<div class="acts"><button class="btn sm" type="button" id="addOther">+ Something not on the list</button></div>`;
+    (pick.open ? `<div id="hwPick"><input id="hwFind" type="search" value="${esc(pick.find)}" placeholder="Find a part: 9-405, gasket, closer" aria-label="Find a part" autocomplete="off"><div class="chips">${Object.keys(GLASS_PART_GROUPS).map(g => `<button type="button" data-hg="${g}" aria-pressed="${!pick.find && pick.group === g}">${GLASS_PART_GROUPS[g]}</button>`).join('')}</div><div id="hwList"></div></div>` : '') +
+    `<div class="acts">${partRows.some(isHardware) ? `<button class="btn sm" type="button" id="hwOpen">${pick.open ? 'Close the list' : '+ Add hardware'}</button>` : ''}<button class="btn sm" type="button" id="addOther">+ Something not on the list</button><button class="btn sm" type="button" id="noGlass" hidden>No glass on this job</button></div>`;
+  if (pick.open) hwList();
 }
 function editor(p) {
-  const stockRows = rows.filter(r => r.kind === 'stock'), kinds = ['ig', 'mono', 'lami'];
-  let h = `<h3>What is it for?</h3><div class="pics">${Object.keys(PRODUCTS).map(v => `<button type="button" data-set="product" data-v="${v}" aria-pressed="${p.product === v}">${PIC[v]}${PRODUCTS[v]}</button>`).join('')}</div>`;
-  if (!hasFab(p)) h += `<h3>Hurricane impact glass?</h3><div class="chips">${chip('impact', '', !p.impact, 'No')}${chip('impact', '1', p.impact, 'Hurricane impact')}</div>`;
+  const stockRows = rows.filter(r => r.kind === 'stock'), kinds = ['ig', 'mono', 'lami'], offered = Object.keys(PRODUCTS).filter(v => v !== 'plastic' || rows.some(isPlastic));
+  let h = `<h3>What is it for?</h3><div class="pics">${offered.map(v => `<button type="button" data-set="product" data-v="${v}" aria-pressed="${p.product === v}">${PIC[v]}${PRODUCTS[v]}</button>`).join('')}</div>`;
+  if (isWindow(p)) h += `<h3>Hurricane impact glass?</h3><div class="chips">${chip('impact', '', !p.impact, 'No')}${chip('impact', '1', p.impact, 'Hurricane impact')}</div>`;
   if (p.product === 'patio' && !p.impact) h += `<h3>Stock size (clear tempered, 5/8 overall)</h3><div class="chips">${stockRows.map(r => chip('stock', r.code, p.kind === 'stock' && p.stock === r.code, r.code.match(/\d+X\d+$/)[0].replace('X', ' x '), usd(r.price))).join('')}${chip('stock', '', p.kind !== 'stock', 'Made to size')}</div>`;
   if (p.kind !== 'stock') {
     const imp = impact(p), alone = imp && p.kind !== 'ig';
-    if (!hasFab(p)) h += `<h3>Glass</h3><div class="chips">${kinds.filter(k => !(imp && k === 'lami')).map(k => chip('kind', k, p.kind === k, GLASS_KINDS[k], imp ? (k === 'ig' ? 'laminated on the inside' : 'laminated') : '')).join('')}</div>`;
+    if (isWindow(p)) h += `<h3>Glass</h3><div class="chips">${kinds.filter(k => !(imp && k === 'lami')).map(k => chip('kind', k, p.kind === k, GLASS_KINDS[k], imp ? (k === 'ig' ? 'laminated on the inside' : 'laminated') : '')).join('')}</div>`;
     if (imp) h += `<h3>Laminated glass</h3><div class="chips">${Object.keys(GLASS_LAMI).map(k => chip('lami', k, p.lami === k, k, GLASS_LAMI[k].slice(k.length + 2))).join('')}</div>`;
-    if (!alone && p.kind !== 'lami' && p.kind !== 'mirror') h += `<h3>${p.product === 'table' ? 'Tempered? Pick it when the glass is the whole top, with nothing under it' : (imp ? 'Outside glass. ' : '') + 'Tempered? Needed in doors, beside doors, by tubs and stairs, and low to the floor'}</h3><div class="chips">${chip('tempered', '', !p.tempered, 'Annealed')}${chip('tempered', '1', p.tempered, 'Tempered')}</div>`;
-    if (!alone) h += `<h3>Type</h3><div class="chips">${glassesFor(p).map(g => chip('glass', g, p.glass === g, GLASS_NAMES[g])).join('')}</div>`;
+    if (!alone && p.kind !== 'lami' && p.kind !== 'mirror' && !isPlastic(p)) h += `<h3>${p.product === 'table' ? 'Tempered? Pick it when the glass is the whole top, with nothing under it' : (imp ? 'Outside glass. ' : '') + 'Tempered? Needed in doors, beside doors, by tubs and stairs, and low to the floor'}</h3><div class="chips">${chip('tempered', '', !p.tempered, 'Annealed')}${chip('tempered', '1', p.tempered, 'Tempered')}</div>`;
+    if (!alone) h += `<h3>${isPlastic(p) ? 'Material' : 'Type'}</h3><div class="chips">${glassesFor(p).map(g => chip('glass', g, p.glass === g, GLASS_NAMES[g])).join('')}</div>`;
     if (!alone) h += `<h3>${imp ? 'Outside glass thickness' : p.kind === 'ig' ? 'Glass thickness, each pane' : 'Thickness'}</h3><div class="chips">${thickFor(p).map(r => chip('thickness', r.thickness, p.thickness === r.thickness, r.thickness, r.price === null ? 'no price' : '')).join('')}</div>`;
     if (p.kind === 'ig') {
       h += `<h3>Overall thickness</h3><div class="chips">${glassOas(p).map(o => chip('oa', o, p.oa === o, o, formatInches(glassAir(p, o)) + ' air')).join('')}</div>`;
@@ -2399,19 +2438,21 @@ function editor(p) {
   h += `<h3>${hasFab(p) && p.shape === 'pattern' ? 'Size in inches, at the widest and longest points' : 'Size in inches'}</h3><div class="size">${p.kind === 'stock' ? '' : hasFab(p) && p.shape === 'round' ? box('width', p.width, 'Across', 'data-dim inputmode="text"') : box('width', p.width, p.product === 'table' ? 'Length' : 'Width', 'data-dim inputmode="text"') + box('height', p.height, p.product === 'table' ? 'Width' : 'Height', 'data-dim inputmode="text"')}${box('qty', p.qty, 'How many', 'inputmode="numeric"')}</div><div class="fig" id="fig"></div><p class="note" id="pNote"></p>`;
   if (hasFab(p)) h += fabEditor(p);
   h += `<div class="grid" style="margin-top:12px;align-items:end">${box('place', p.place, 'Where it goes', 'placeholder="Kitchen, above the sink"')}<div class="cost">${box('price', p.price, p.kind === 'stock' ? 'Your own price each' : 'Your own price per sq ft', 'inputmode="decimal" placeholder="From the price list"')}</div>${hasFab(p) ? `<div class="cost">${box('fabPrice', p.fabPrice, 'Your own price for edges and holes, each', 'inputmode="decimal" placeholder="From the price list"')}</div>` : ''}</div>`;
-  return h + `<div class="acts"><button class="btn sm" type="button" data-act="copy">Copy this piece</button>${S.pieces.length > 1 ? '<button class="btn sm" type="button" data-act="remove">Remove</button>' : ''}</div>`;
+  return h + `<div class="acts"><button class="btn sm" type="button" data-act="copy">Copy this piece</button><button class="btn sm" type="button" data-act="remove">${S.pieces.length > 1 ? 'Remove' : 'No glass on this job'}</button></div>`;
 }
 function drawPieces() {
-  $('pieces').innerHTML = S.pieces.map((p, i) => `<div class="pc" data-i="${i}"><div class="ph" role="button" tabindex="0" aria-expanded="${i === S.open}"><span><span data-t></span><small data-s></small></span><b data-a></b></div>${i === S.open ? editor(p) : ''}</div>`).join('');
+  $('pieces').innerHTML = S.pieces.map((p, i) => `<div class="pc" data-i="${i}"><div class="ph" role="button" tabindex="0" aria-expanded="${i === S.open}"><span><span data-t></span><small data-s></small></span><b data-a></b></div>${i === S.open ? editor(p) : ''}</div>`).join('') || '<p class="note" style="margin:0 0 12px">No glass on this job, only parts and hardware.</p>';
+  $('addPiece').textContent = S.pieces.length ? '+ Another piece' : '+ Add glass';
   keypadBoxes();
   drawParts();
 }
 function drawLabor() {
-  const H = [1, 1.5, 2, 3, 4, 5], has = v => S.pieces.some(p => (hasFab(p) ? p.product : 'window') === v);
-  const recent = [has('window') ? 'A small window unit took 1 man 1 hour. With 2 men, 1 unit took 1 to 2 hours, 2 units 1.5 to 2, 4 units 3 to 4, 8 units 5.' : '', has('table') ? 'A small vanity top took 1 man 1 hour, a 72 x 43 table top 2 men 1 hour.' : '', has('mirror') ? 'A vanity mirror took 2 men 1.5 hours, four mirrors 2 men 4 hours.' : ''].filter(Boolean).join(' ');
+  const H = [1, 1.5, 2, 3, 4, 5], has = v => S.pieces.some(p => (isWindow(p) ? 'window' : p.product) === v), part = g => Object.keys(S.parts).some(c => (extra.parts[c] || {}).group === g);
+  const recent = [has('window') ? 'A small window unit took 1 man 1 hour. With 2 men, 1 unit took 1 to 2 hours, 2 units 1.5 to 2, 4 units 3 to 4, 8 units 5.' : '', has('table') ? 'A small vanity top took 1 man 1 hour, a 72 x 43 table top 2 men 1 hour.' : '', has('mirror') ? 'A vanity mirror took 2 men 1.5 hours, four mirrors 2 men 4 hours.' : '', part('roller') ? 'Two patio door rollers took 2 men 1 hour, with or without new gasket.' : '', part('case') ? 'Two showcase sliding doors took 2 men 1.5 hours.' : ''].filter(Boolean).join(' ');
   $('labor').innerHTML = `<h2>Labor and sealant</h2><div class="chips">${chip('install', '1', S.install, 'Furnish and install')}${chip('install', '', !S.install, 'Furnish only')}</div>` +
-    (S.install ? `<h3>Men</h3><div class="chips">${[1, 2, 3, 4].map(n => chip('men', n, S.men === n, n)).join('')}</div><h3>Hours on the job</h3><div class="chips">${H.map(n => chip('hours', n, S.hours === n, n)).join('')}<label class="f" style="width:110px"><input id="hoursOther" aria-label="Other hours" placeholder="Other" inputmode="decimal" autocomplete="off" value="${S.hours && !H.includes(S.hours) ? esc(S.hours) : ''}"></label></div><p class="note cost">Recent tickets: ${recent}</p>` : '') +
-    `<h3>Tubes of sealant</h3><div class="chips">${[0, 1, 2, 3, 4].map(n => chip('sealant', n, S.sealant === n, n)).join('')}</div>`;
+    (S.install ? `<h3>Men</h3><div class="chips">${[1, 2, 3, 4].map(n => chip('men', n, S.men === n, n)).join('')}</div><h3>Hours on the job</h3><div class="chips">${H.map(n => chip('hours', n, S.hours === n, n)).join('')}<label class="f" style="width:110px"><input id="hoursOther" aria-label="Other hours" placeholder="Other" inputmode="decimal" autocomplete="off" value="${S.hours && !H.includes(S.hours) ? esc(S.hours) : ''}"></label></div>${recent ? `<p class="note cost">Recent tickets: ${recent}</p>` : ''}` : '') +
+    `<h3>Tubes of sealant</h3><div class="chips">${[0, 1, 2, 3, 4].map(n => chip('sealant', n, S.sealant === n, n)).join('')}</div>` +
+    `<div class="grid cost" style="margin-top:14px;align-items:end"><label class="f">Shop labor, $<input id="shopBox" value="${esc(S.shop)}" inputmode="decimal" autocomplete="off"></label><p class="note">Work done in the shop. Its own line, no tax, like SL on your tickets.</p></div>`;
 }
 function render() {
   const job = jobIn(), r = priced = priceGlass(job, rates, table, extra), it = r.items[0], d = it.proposal.priceLine.deposit, reds = r.checks.filter(c => c.level === 'red'), yel = r.checks.filter(c => c.level === 'yellow');
@@ -2430,9 +2471,10 @@ function render() {
     (S.past ? `<p class="note cost" style="margin:0 0 8px">Saved ${esc(pastDay(S.past.at))} at ${S.past.prices.map(p => pastPrice({ price: p })).join(' / ')}. Priced now with today's prices.</p>` : '') +
     (reds.length || !d.why ? '' : `<p class="note" style="margin:0 0 8px">${esc(d.why)}${d.amount ? ' <b>' + usd(d.amount) + '</b>, or ' + usd(d.card) + ' by credit card.' : ''}</p>`) +
     `<div class="flags cost">${reds.concat(yel).map(c => `<div class="flag ${c.level}">${esc(c.msg)}</div>`).join('')}</div>` +
-    `<div class="tot">${names}<div><span>Materials</span><b>${usd(it.totals.materials)}</b></div><div><span>Sales tax on materials</span><b>${usd(it.totals.tax)}</b></div>${S.install ? `<div><span>Labor<small class="cost">${esc(it.labor.lines.map(l => l.label + ' ' + usd(l.amount)).join(', '))}</small></span><b>${usd(it.labor.sell)}</b></div>` : ''}${reds.length ? '' : `<div class="sum"><span>Total</span><b>${usd(it.totals.sell)}</b></div>`}</div>` +
+    `<div class="tot">${names}<div><span>Materials</span><b>${usd(it.totals.materials)}</b></div><div><span>Sales tax on materials</span><b>${usd(it.totals.tax)}</b></div>${S.install || it.totals.labor ? `<div><span>Labor<small class="cost">${esc(it.labor.lines.map(l => l.label + ' ' + usd(l.amount)).join(', '))}</small></span><b>${usd(it.labor.sell)}</b></div>` : ''}${reds.length ? '' : `<div class="sum"><span>Total</span><b>${usd(it.totals.sell)}</b></div>`}</div>` +
     `<div class="cost"><div class="acts"><button class="btn primary" type="button" id="copyTicket" ${reds.length ? 'disabled' : ''}>Copy for FlatGlass</button></div><p class="note" id="copyMsg" role="status">The lines with FlatGlass's own codes, to type into a ticket.</p><textarea id="ticket" readonly hidden aria-label="Lines for FlatGlass"></textarea></div>`;
-  $('barN').textContent = reds.length ? reds.length + ' to fix' : S.pieces.length + (S.pieces.length === 1 ? ' piece' : ' pieces');
+  if ($('noGlass')) $('noGlass').hidden = !(hasParts() && S.pieces.length === 1 && !['width', 'height', 'stock', 'place'].some(k => S.pieces[0][k]));
+  $('barN').textContent = reds.length ? reds.length + ' to fix' : !S.pieces.length ? 'Parts only' : S.pieces.length + (S.pieces.length === 1 ? ' piece' : ' pieces');
   $('barTotal').textContent = reds.length ? '–' : usd(it.totals.sell);
   $('jobSum').textContent = [S.quoteNumber, S.customer.name].filter(Boolean).join(' · ');
   headerJob(S.quoteNumber, S.customer.name); headerFix(reds.length);
@@ -2446,13 +2488,14 @@ JOB.forEach(k => $('j_' + k).addEventListener('input', e => { S[k] = e.target.va
 WHO.forEach(k => $('c_' + k).addEventListener('input', e => { S.customer[k] = e.target.value; save(); render(); }));
 BOXES.forEach(k => $('j_' + k).addEventListener('change', e => { S[k] = e.target.checked; save(); render(); }));
 const openPiece = i => { S.open = i; save(); drawPieces(); render(); $('pieces').children[i].scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+const dropPiece = i => { S.pieces.splice(i, 1); S.open = Math.max(0, i - 1); settleParts(); save(); drawPieces(); drawLabor(); render(); };
 $('pieces').addEventListener('click', e => {
   const card = e.target.closest('.pc'); if (!card) return;
   const i = +card.dataset.i, p = S.pieces[i], set = e.target.closest('[data-set]'), act = e.target.closest('[data-act]');
   if (e.target.closest('.ph')) { if (i === S.open) { S.open = -1; save(); drawPieces(); render(); } else openPiece(i); return; }
   if (act) {
     if (act.dataset.act === 'copy') { S.pieces.splice(i + 1, 0, JSON.parse(JSON.stringify(p))); settleParts(); openPiece(i + 1); drawLabor(); }
-    else { S.pieces.splice(i, 1); S.open = Math.max(0, i - 1); settleParts(); save(); drawPieces(); drawLabor(); render(); }
+    else dropPiece(i);
     return;
   }
   const st = e.target.closest('[data-step]');
@@ -2461,9 +2504,10 @@ $('pieces').addEventListener('click', e => {
   const k = set.dataset.set, v = set.dataset.v;
   if (k === 'product') {
     if (p.product === v) return;
-    const fromFab = hasFab(p); p.product = v; p.price = '';
+    const reset = !isWindow(p); p.product = v; p.price = '';
     if (hasFab(p)) Object.assign(p, { kind: v === 'mirror' ? 'mirror' : 'mono', glass: 'CL', tempered: false, thickness: '1/4', stock: '', shape: 'rect', edge: 'polish', sides: '4', fab: {}, fabPrice: '' });
-    else if (fromFab || p.kind === 'stock') Object.assign(p, { kind: 'ig', stock: '' }, fromFab ? { glass: 'CL', tempered: false, thickness: '1/8', shape: 'rect', fab: {}, fabPrice: '' } : {});
+    else if (v === 'plastic') Object.assign(p, { kind: 'plastic', glass: 'PX', tempered: false, thickness: '1/4', stock: '', grids: false, impact: false, oa: '', shape: 'rect', fab: {}, fabPrice: '' });
+    else if (reset || p.kind === 'stock') Object.assign(p, { kind: 'ig', stock: '' }, reset ? { glass: 'CL', tempered: false, thickness: '1/8', shape: 'rect', fab: {}, fabPrice: '' } : {});
     if (hasFab(p)) p.impact = false;
     if (v === 'patio') { p.tempered = true; p.oa = p.oa || (p.impact ? '' : '5/8'); }
     if (v === 'hinge') p.tempered = true;
@@ -2500,7 +2544,7 @@ $('pieces').addEventListener('input', e => {
   save(); render();
 });
 $('addPiece').addEventListener('click', () => {
-  const from = S.pieces[S.pieces.length - 1];
+  const from = S.pieces[S.pieces.length - 1] || newPiece();
   S.pieces.push(Object.assign({}, from, { place: '', width: '', height: '', qty: 1, fab: {}, fabPrice: '' })); settleEdge(S.pieces[S.pieces.length - 1]); settleParts(); more.corners = false; openPiece(S.pieces.length - 1); drawLabor();
 });
 $('parts').addEventListener('click', e => {
@@ -2508,17 +2552,29 @@ $('parts').addEventListener('click', e => {
   if (st) { const c = st.dataset.step.slice(5); S.parts[c] = Math.max(0, (Number(S.parts[c]) || 0) + Number(st.dataset.by)); if (!S.parts[c]) delete S.parts[c]; if (c === 'SLT-MASTIC') S.masticSet = true; }
   else if (drop) S.other.splice(+drop.closest('[data-o]').dataset.o, 1);
   else if (e.target.id === 'addOther') S.other.push({ what: '', qty: 1, price: '' });
+  else if (e.target.id === 'noGlass') { dropPiece(0); return; }
+  else if (e.target.id === 'hwOpen') { pick.open = !pick.open; pick.find = ''; drawParts(); return; }
+  else if (e.target.closest('[data-hg]')) { pick.group = e.target.closest('[data-hg]').dataset.hg; pick.find = ''; drawParts(); return; }
+  else if (e.target.closest('[data-hw]')) {
+    const c = e.target.closest('[data-hw]').dataset.hw, at = $('hwList').scrollTop, by = GLASS_PER[extra.parts[c].unit]; S.parts[c] = by ? '' : 1; if (by) pick.open = false;
+    save(); drawParts(); drawLabor(); render(); if (by) $('parts').querySelector(`[data-hq="${CSS.escape(c)}"]`).focus(); else $('hwList').scrollTop = at; return;
+  }
+  else if (e.target.dataset.hx) { delete S.parts[e.target.dataset.hx]; drawLabor(); }
   else return;
   save(); drawParts(); render();
   const to = st ? $('parts').querySelector(`[data-step="${st.dataset.step}"][data-by="${st.dataset.by}"]`) : e.target.id === 'addOther' ? [...$('parts').querySelectorAll('[data-ok=what]')].pop() : null; if (to) to.focus({ preventScroll: true });
 });
 $('parts').addEventListener('change', e => { if (e.target.id !== 'addPlate' || !e.target.value) return; S.parts[e.target.value] = 1; save(); drawParts(); render(); });
-$('parts').addEventListener('input', e => { const k = e.target.dataset.ok; if (!k) return; S.other[+e.target.closest('[data-o]').dataset.o][k] = e.target.value; save(); render(); });
+$('parts').addEventListener('input', e => {
+  if (e.target.id === 'hwFind') { pick.find = e.target.value; for (const b of $('parts').querySelectorAll('[data-hg]')) b.setAttribute('aria-pressed', String(!pick.find.trim() && b.dataset.hg === pick.group)); hwList(); return; }
+  if (e.target.dataset.hq) { S.parts[e.target.dataset.hq] = e.target.value.trim(); save(); render(); return; }
+  const k = e.target.dataset.ok; if (!k) return; S.other[+e.target.closest('[data-o]').dataset.o][k] = e.target.value; save(); render();
+});
 $('labor').addEventListener('click', e => {
   const b = e.target.closest('[data-set]'); if (!b) return;
   S[b.dataset.set] = b.dataset.set === 'install' ? !!b.dataset.v : Number(b.dataset.v); if (b.dataset.set === 'sealant') S.sealSet = true; save(); drawLabor(); render();
 });
-$('labor').addEventListener('input', e => { if (e.target.id !== 'hoursOther') return; S.hours = Number(e.target.value) || ''; save(); for (const b of $('labor').querySelectorAll('[data-set=hours]')) b.setAttribute('aria-pressed', 'false'); render(); });
+$('labor').addEventListener('input', e => { if (e.target.id === 'shopBox') { S.shop = e.target.value; save(); render(); return; } if (e.target.id !== 'hoursOther') return; S.hours = Number(e.target.value) || ''; save(); for (const b of $('labor').querySelectorAll('[data-set=hours]')) b.setAttribute('aria-pressed', 'false'); render(); });
 $('resCard').addEventListener('click', async e => {
   if (e.target.id !== 'copyTicket') return;
   const text = glassTicketText(jobIn(), priced, extra.parts);
@@ -3060,7 +3116,7 @@ function headerArrive() {
 $('undoBtn').addEventListener('click', undo);
 function goFix() { ($('resCard').querySelector('.flag.red') || $('resCard')).scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 const carryOut = () => ({ quote: S.quoteNumber, name: S.customer.name, job: S.jobName, address: S.address, email: S.customer.email, phone: S.customer.phone });
-const carryHere = () => ({ quote: String(S.quoteNumber || '').trim(), blank: !S.quoteNumber && !S.customer.name && !S.pieces.some(p => p.width || p.height || p.stock), loses: '' });
+const carryHere = () => ({ quote: String(S.quoteNumber || '').trim(), blank: !S.quoteNumber && !S.customer.name && !S.pieces.some(p => p.width || p.height || p.stock) && !hasParts() && !S.shop, loses: '' });
 function carryIn(c, fresh) {
   histAt = 0; if (fresh) { keepSigned(); S = newJob(); }
   const started = !S.quoteNumber, put = (to, k, v) => { if (!to[k] && v) to[k] = v; };
