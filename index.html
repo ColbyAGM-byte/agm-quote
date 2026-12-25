@@ -640,11 +640,21 @@ var BASCO_MODELS = {
   '1433': { kind: 'bifold', name: 'Infinity 1433', kit: 'KDINF33', hinge: 'KDINF01', minW: 28.0625, maxW: 36, maxH: 76.125, finishes: ['SV', 'BN'] },
   '100': { kind: 'hinged', name: 'Deluxe 100', kit: 'KDDLX00', hinge: 'KDDLX01S', layout: 'D', t: '3/16', deluxe: true, maxW: 36, noFinish: ['BB', 'BG'] },
   '135': { kind: 'hinged', name: 'Deluxe 135', kit: 'KDDLX35', hinge: 'KDDLX01', layout: 'DP', t: '3/16', deluxe: true, maxW: 60, noFinish: ['BB', 'BG'] },
-  '18CS': { kind: 'hinged', name: 'Steam door 18CS', kit: 'KD18CS', layout: 'D', exact: true, t: '3/16', deluxe: true, maxW: 36, finishes: ['SV'] }
+  '18CS': { kind: 'hinged', name: 'Steam door 18CS', kit: 'KD18CS', layout: 'D', exact: true, t: '3/16', deluxe: true, maxW: 36, finishes: ['SV'] },
+  'ROLH-935': { kind: 'rolaire', name: 'Rolaire ROLH-935', kit: 'KDROL935', t: '3/8', panels: 1, minW: 45, maxW: 96, maxH: 80 },
+  'ROLH-925': { kind: 'rolaire', name: 'Rolaire ROLH-925', kit: 'KDROL925', t: '3/8', panels: 2, minW: 45, maxW: 96, maxH: 80 },
+  'ROLH-950': { kind: 'rolaire', name: 'Rolaire ROLH-950', kit: 'KDROL950', t: '3/8', panels: 2, ret: true, alwaysCustom: true, minW: 45, maxW: 72, maxRet: 60, maxH: 80 },
+  'CELN-900': { kind: 'roda', name: 'Celesta CELN-900', layout: 'D', t: '3/8', panels: 0, maxW: 36, maxH: 84 },
+  'CELN-935': { kind: 'roda', name: 'Celesta CELN-935', layout: 'DP', t: '3/8', panels: 1, maxW: 70, maxH: 84 },
+  'CELN-950': { kind: 'roda', name: 'Celesta CELN-950', layout: 'DPR', t: '3/8', panels: 2, ret: true, maxW: 70, maxRet: 36, maxH: 84 },
+  'CELN-960': { kind: 'roda', name: 'Celesta CELN-960', layout: 'ADA', t: '3/8', panels: 2, ret: true, maxW: 36, maxRet: 36, maxH: 84, noFinish: ['BB', 'BG'] }
 };
 function bascoModelKey(m) {
   var s = String(m || '').trim().toUpperCase().replace(/-(48|52|56|60|OO)$/, '');
   if (BASCO_MODELS[s]) return s;
+  var rl = /^(?:ROLAIRE\s*)?(?:X?KD)?ROL(?:H-?)?(925|935|950)$/.exec(s), cel = /^CELESTA\s*(CELN-9\d\d)$/.exec(s);
+  if (rl) return 'ROLH-' + rl[1];
+  if (cel) return cel[1];
   var t = s.replace(/^ROTOLO\s*(LUX\s*)?(ZERO\s*THRESHOLD\s*)?(SLIM\s*)?/, '').replace(/^X?KD/, '').replace(/-905$/, '').trim();
   var K = BASCO_MODELS[t];
   return K && (/^(rotolo|celesta|framed_bypass|bypass_inline|bifold)$/.test(K.kind) || K.deluxe) ? t : s;
@@ -742,19 +752,25 @@ function bascoEstimate(job, rates) {
   var notched = Math.max(0, Math.round(+B.notched || 0));
   var buttW = parseInches(B.buttressWidth);
   if (notched > 1 || (notched && M.layout !== 'DP' && M.layout !== 'DPR')) out.reasons.push('only one notched inline panel, on a door + panel unit, is priced from the list');
+  else if (notched && M.kind === 'roda') out.reasons.push('a notched panel on a ' + model + ' isn\'t priced from the list yet');
   else if (notched && !(buttW > 0)) out.reasons.push('enter the buttress width for the notched panel');
   var inline = { PDP: 2, DP: 1, DPR: 1, D: 0 }[M.layout] || 0;
   if (M.kind === 'hinged' && (+B.panels || 0) !== inline + (M.ret ? 1 : 0)) out.reasons.push('the panel count doesn\'t match a ' + model);
   if (M.kind === 'bypass' && (+B.panels || 0) !== (M.ret ? 1 : 0)) out.reasons.push('the return panel count doesn\'t match a ' + model);
   if ((M.kind === 'framed_bypass' || M.kind === 'bifold') && (+B.panels || 0)) out.reasons.push('a ' + model + ' has no fixed panel');
   if (M.kind === 'bypass_inline' && (+B.panels || 0) !== 1) out.reasons.push('a ' + model + ' has one inline fixed panel');
-  var fin = bascoFinish(job.finish);
-  if (!fin) out.reasons.push(job.finish ? 'Basco has no ' + job.finish + ' finish' : 'no finish picked');
+  if ((M.kind === 'rolaire' || M.kind === 'roda') && (+B.panels || 0) !== M.panels) out.reasons.push('the panel count doesn\'t match a ' + model);
+  var fin = M.kind === 'rolaire' ? { BS: 'BS', CH: 'PM', MBL: 'WI' }[job.finish] : M.kind === 'roda' && job.finish === 'PN' ? 'PN' : bascoFinish(job.finish);
+  if (!fin && job.finish && M.kind === 'rolaire') out.reasons.push('a ' + model + ' comes in brushed stainless, polished chrome or matte black only');
+  else if (!fin) out.reasons.push(job.finish ? 'Basco has no ' + job.finish + ' finish' : 'no finish picked');
   else if ((M.noFinish || []).indexOf(fin) >= 0) out.reasons.push('a ' + model + ' doesn\'t come in ' + job.finish);
   else if (M.finishes && M.finishes.indexOf(fin) < 0) out.reasons.push('a ' + model + ' comes in ' + M.finishes.map(function (f) { return { SV: 'chrome', BN: 'brushed nickel' }[f] || f; }).join(' or ') + ' only');
   var gType = (job.glass && job.glass.type) || 'clear';
   var g38 = { '3/8': '38', '3/16': '316' }[M.t] || '';
-  if (!rates.has('basco.glass' + g38 + '.' + gType)) out.reasons.push('no Basco price for ' + (g38 ? M.t + '" ' : '') + gType + ' glass');
+  var off = M.kind === 'roda' && (M.layout === 'ADA' || (M.layout !== 'D' && B.hingeOn === 'panel'));
+  if (g38 === '38' && gType !== 'clear' && M.kind !== 'roda') out.reasons.push('no Basco price for ' + M.t + '" ' + gType + ' glass');
+  else if (off && !rates.has('basco.glass12.' + gType)) out.reasons.push('no Basco price for 1/2" ' + gType + ' glass (the panel the door hangs off)');
+  else if (!rates.has('basco.glass' + g38 + '.' + gType)) out.reasons.push('no Basco price for ' + (g38 ? M.t + '" ' : '') + gType + ' glass');
   if ((B.glass || M.t || '1/4') !== (M.t || '1/4')) out.reasons.push('a ' + model + ' is ' + (M.t || '1/4') + '" glass');
   if (M.kind === 'rotolo' || M.kind === 'celesta') {
     var fam = M.kind === 'rotolo' ? 'Rotolo' : 'Celesta';
@@ -769,9 +785,19 @@ function bascoEstimate(job, rates) {
   else if (M.minW && W < M.minW) out.reasons.push('a ' + model + ' fits openings from ' + M.minW + '"');
   else if (M.maxH && H > M.maxH + 0.01) out.reasons.push('a ' + model + ' over ' + formatInches(M.maxH) + '" isn\'t priced from the list yet');
   var retW = parseInches(B.returnWidth);
-  if (M.ret && !(retW > 0)) out.reasons.push('enter the return width');
+  if (M.ret && !(retW > 0)) out.reasons.push(M.layout === 'ADA' ? 'enter the side panel width (return width)' : 'enter the return width');
+  else if (M.maxRet && retW > M.maxRet) out.reasons.push('a ' + model + ' with a ' + (M.layout === 'ADA' ? 'side panel' : 'return') + ' over ' + M.maxRet + '" isn\'t priced from the list yet');
   else if (M.ret && M.kind === 'hinged' && retW > M.maxW) out.reasons.push('a ' + model + ' fits returns up to ' + M.maxW + '"');
   if (M.kind === 'bypass_inline' && retW > 0 && W > 0 && !(retW < W)) out.reasons.push('the fixed panel must be narrower than the opening');
+  var rodaDoor = 0, rodaPanel = 0;
+  if (M.kind === 'roda' && (M.layout === 'DP' || M.layout === 'DPR') && W > 0) {
+    rodaDoor = parseInches(B.doorWidth);
+    if (!(rodaDoor > 0)) { rodaDoor = R('basco.roda.door_width_default'); out.notes.push('No door width entered: used ' + rodaDoor + '"'); }
+    rodaPanel = W - rodaDoor;
+    if (rodaDoor > R('basco.roda.door_max')) out.reasons.push('a ' + model + ' door over ' + R('basco.roda.door_max') + '" isn\'t priced from the list yet');
+    if (!(rodaPanel > 1)) out.reasons.push('the door must be narrower than the opening');
+    else if (rodaPanel > R('basco.roda.panel_max')) out.reasons.push('a fixed panel over ' + R('basco.roda.panel_max') + '" isn\'t priced from the list yet');
+  }
   if (out.reasons.length) return out;
   var up = function (x) { return Math.ceil(x * 100 - 1e-6) / 100; };
   var even = function (x) { return roundUpTo(x, R('size.round_to')); };
@@ -808,9 +834,63 @@ function bascoEstimate(job, rates) {
     out.glass.push({ name: name, w: bw, h: bh, sqft: money(sq) });
     line(name + ' ' + bw + ' x ' + bh + ' ' + gType, amt);
   }
+  function piece(name, w, h, o) {
+    var g = o.t || '38', bw = even(w), bh = even(h), sq = bw * bh / 144;
+    var amt = near(sq * R('basco.glass' + g + '.' + gType)) + up((2 * (bw + bh) - (o.mitre ? bh : 0)) * R('basco.polish' + g)) +
+      (o.mitre ? up(bh * R('basco.mitre' + g)) : 0) + (o.holes ? o.holes * R('basco.hole' + g) : 0) + (o.xl ? o.xl * R('basco.hole' + g + '.xl') : 0) +
+      (o.hinges ? o.hinges * R('basco.notch' + g + '.hinge') : 0) + (o.clamps ? o.clamps * R('basco.notch' + g + '.clamp') : 0);
+    out.glass.push({ name: name, w: bw, h: bh, sqft: money(sq) });
+    line(name + ' ' + bw + ' x ' + bh + (g === '12' ? ' 1/2"' : '') + ' ' + gType, amt);
+  }
   var full = function (w, h) { return 2 * (w + h); };
   var none = function () { return 0; };
-  if (M.kind === 'rotolo') {
+  if (M.kind === 'rolaire') {
+    var RL = 'basco.rolaire.', offSize = M.alwaysCustom || Math.abs(H - tiers(M.kit)[0].h) > 0.01 || W > R(RL + 'stock_w') + 0.01;
+    var kitList = tiers(M.kit)[0].list + (fin === 'BS' ? 0 : R('basco.finish.' + M.kit + '.' + fin)) + (offSize ? R('basco.custom_add') : 0);
+    line(M.kit + ' ' + fin + (offSize ? ' custom (+$' + R('basco.custom_add') + ' list)' : ''), up(kitList * R('basco.factor.kit')));
+    var sm = RL + model.slice(-3) + '.', rdw, rph = H - R(RL + 'panel_h_less');
+    if (model === 'ROLH-925') rdw = W / 3 + R(sm + 'door_add');
+    else rdw = Math.min(R(RL + 'door_max'), W / 2 + R(sm + 'door_add'));
+    piece('Rolling door', rdw, H - R(RL + 'door_h_less'), { holes: R(RL + 'holes'), xl: R(RL + 'holes_roller') });
+    if (model === 'ROLH-925') {
+      piece('Panel', W / 3 + R(sm + 'panel_add'), rph, {});
+      piece('Panel', W / 3 + R(sm + 'panel_add'), rph, {});
+    } else piece('Panel', W + R(sm + 'sum_add') - rdw, rph, { mitre: !!M.ret });
+    if (M.ret) piece('Return panel', retW - R(sm + 'return_less'), rph, { mitre: true });
+    if (offSize) out.notes.push('Not the stock ' + R(RL + 'stock_w') + '" x ' + tiers(M.kit)[0].h + '" Rolaire kit: $' + R('basco.custom_add') + ' custom charge on the list price');
+    out.notes.push('Rolaire: the rollers sit 3" above the unit height. In myStro leave the default handle (picking another one crashes it)');
+    out.hardware = 'track & rollers, pull handle';
+  } else if (M.kind === 'roda') {
+    var RO = 'basco.roda.', dh = H - R(RO + 'door_h_less'), pnh = H - R(RO + 'panel_h_less'), pt = off ? '12' : '38';
+    var gapH = R(RO + (off ? 'gap_hinge_glass' : 'gap_hinge_wall')), gapS = R(RO + 'gap_strike'), gapW = R(RO + 'gap_wall'), mAdd = R(RO + 'mitre_add');
+    var std = 0, corner = 0, wallCuts = off ? { holes: 4 } : { clamps: 2 };
+    var cuts = function (a, b) { return { holes: (a.holes || 0) + (b.holes || 0), clamps: (a.clamps || 0) + (b.clamps || 0), hinges: a.hinges || 0, mitre: a.mitre, t: a.t }; };
+    piece('Door', M.layout === 'D' ? W - gapH - gapS : M.layout === 'ADA' ? W - gapH - gapS : rodaDoor, dh, { holes: 2, hinges: 2 });
+    if (M.layout === 'DP') {
+      piece('Panel', rodaPanel - gapH - gapS - gapW, pnh, cuts({ clamps: 1, hinges: off ? 2 : 0, t: pt }, wallCuts));
+      std = off ? 1 : 3;
+    } else if (M.layout === 'DPR') {
+      corner = off ? 2 : 1;
+      piece('Panel', rodaPanel - gapH - gapS + mAdd, pnh, { holes: corner, clamps: 1, hinges: off ? 2 : 0, mitre: true, t: pt });
+      piece('Return panel', retW + mAdd - gapW, pnh, cuts({ holes: corner, clamps: 1, mitre: true, t: pt }, wallCuts));
+      std = off ? 2 : 4;
+      out.notes.push('Corner between the panel and the return priced as mitred');
+    } else if (M.layout === 'ADA') {
+      piece('Panel (hinge side)', retW + mAdd - gapW, pnh, cuts({ clamps: 1, hinges: 2, mitre: true, t: pt }, wallCuts));
+      piece('Panel', retW + mAdd - gapW, pnh, { clamps: 3, mitre: true });
+      std = 4;
+      out.notes.push('Neo angle: both side panels priced at ' + formatInches(retW) + '" and both corners at 135°, both panels on clamps');
+    }
+    hw(M.layout === 'ADA' ? 'CELHH-135' : off ? 'CELHH-180' : 'CELHH-001', 2);
+    hw('CELPD-008', 1);
+    if (off) { hw('CELGH-010', 2); hw('RODAU-951', 1); }
+    if (std) hw('CELGS-000', std);
+    if (corner) hw('CELGS-090', corner);
+    hw('LV09200037XCL00', 1);
+    if (off) out.notes.push('Door hung off a panel: priced with ' + (M.layout === 'DPR' ? '1/2" panel and return' : 'a 1/2" panel') + ', heavy-duty offset wall clamps and a support bar. myStro starts at 3/8" with standard clamps: change both there');
+    out.mixed = off;
+    out.hardware = '(2) hinges, ' + (M.layout === 'D' ? '' : off ? 'heavy-duty wall clamps, clamps, support bar, ' : 'clamps, ') + '8” pull handle';
+  } else if (M.kind === 'rotolo') {
     kit(M.kit, true);
     var rw = W / 2 + R('basco.rotolo.panel_w_add'), rh = H - R('basco.rotolo.panel_h_less');
     glass('Rotolo panel (knob)', rw, rh, full, R('basco.rotolo.holes_knob'), R('basco.rotolo.holes_large'));
@@ -915,11 +995,13 @@ function priceBasco(job, rates) {
   var RM = BASCO_MODELS[bascoModelKey(model)];
   var rotolo = !!(RM && RM.kind === 'rotolo');
   var celesta = !!(RM && RM.kind === 'celesta');
-  var t = B.glass || (RM && RM.t) || '1/4';
+  var SR = model ? bascoSeries(model) : null, rolaire = !!SR && /^RO[LG][HA]-/.test(SR.model);
+  var frameless = !!SR && (rolaire || !!SR.roda);
+  var t = B.glass || (RM && RM.t) || (frameless ? '3/8' : '1/4');
   if (!job.finish) red('No finish picked');
   if (job.customerType !== 'contractor' && job.customerType !== 'homeowner') red('Homeowner or contractor not chosen');
   if (!model) yellow('No Basco series/model entered (it goes on the proposal)');
-  var SR = model ? bascoSeries(model) : null, HH = parseInches(job.opening && job.opening.height);
+  var HH = parseInches(job.opening && job.opening.height);
   if (SR && SR.max && HH > SR.max + 0.01) yellow('Basco makes the ' + SR.name + ' up to ' + SR.max + '" tall: check the height in myStro');
   if (SR && SR.noCustom && HH > 0 && (SR.h || []).every(function (h) { return Math.abs(h - HH) > 0.01; })) yellow('The ' + SR.name + ' comes in stock heights only (' + SR.h.map(formatInches).join(', ') + '")');
   var gt = (job.glass && job.glass.type) || 'clear';
@@ -948,6 +1030,8 @@ function priceBasco(job, rates) {
       labor.push(t === '3/8' ? { label: 'Basco Rotolo 3/8"', amount: R('basco.labor.rotolo_38') } : { label: 'Basco Rotolo 1/4"', amount: R('basco.labor.rotolo') });
     } else if (celesta) {
       labor.push({ label: 'Basco Celesta 3/8" bypass', amount: R('basco.labor.celesta') });
+    } else if (rolaire) {
+      labor.push({ label: 'Basco Rolaire rolling door + panel', amount: R('basco.labor.rolaire') });
     } else if (kind === 'bypass') {
       labor.push(panels ? { label: 'Basco bypass + return panel', amount: R('basco.labor.bypass_return') } : { label: 'Basco bypass', amount: R('basco.labor.bypass') });
     } else {
@@ -955,7 +1039,7 @@ function priceBasco(job, rates) {
     }
     if (panels > 1) {
       labor.push({ label: 'Added panel' + (panels > 2 ? ' x' + (panels - 1) : ''), amount: (panels - 1) * R('basco.labor.added_panel') });
-      if (kind === 'bypass') yellow('Bypass with more than one return panel: no Basco job like this yet, labor is a guess ($90 a panel)');
+      if (kind === 'bypass' && !rolaire) yellow('Bypass with more than one return panel: no Basco job like this yet, labor is a guess ($90 a panel)');
     }
     if (notched) labor.push({ label: 'Notched panel' + (notched > 1 ? ' x' + notched : ''), amount: notched * R('basco.labor.notched_panel') });
   }
@@ -976,14 +1060,14 @@ function priceBasco(job, rates) {
     var bw = even(w), bh = even(h);
     pieces.push({ name: name, kind: 'panel', w: bw, h: bh, block: bw + ' x ' + bh, sqft: money(bw * bh / 144), raw: { w: money(rawW), h: money(rawH) }, clamps: 0, t: t, corners: {} });
   }
-  if (kind === 'bypass' && W > 0 && H > 0) {
+  if (kind === 'bypass' && !rolaire && W > 0 && H > 0) {
     var half = W / 2 + R('basco.bypass_overlap');
     var lean = function (v) { return Math.max(0, parseInches(v || 0)); };
     piece('Bypass panel (left)', half + lean(L.leftLean), H, half + lean(L.leftLean), H);
     piece('Bypass panel (right)', half + lean(L.rightLean), H, half + lean(L.rightLean), H);
   }
   var given = (B.blocks || []).filter(function (b) { return parseInches(b.w) > 0 && parseInches(b.h) > 0; });
-  var blocks = given.length ? given : (est && est.ok ? est.glass.filter(function (g) { return kind === 'hinged' || /Return/.test(g.name); }) : []);
+  var blocks = given.length ? given : (est && est.ok ? est.glass.filter(function (g) { return kind === 'hinged' || rolaire || /Return/.test(g.name); }) : []);
   blocks.forEach(function (b, i) {
     var w = parseInches(b.w), h = parseInches(b.h);
     piece(b.name || 'Glass ' + (i + 1), w, h, w, h);
@@ -992,7 +1076,7 @@ function priceBasco(job, rates) {
   var endu = null;
   if (job.enduroshield !== false) {
     if (!pieces.length || (kind === 'hinged' && !blocks.length) || (kind === 'bypass' && panels && !blocks.length)) {
-      yellow('Enduroshield: enter the glass sizes from Basco\'s Price Details' + (kind === 'bypass' && panels ? ' for the return panel' : '') + ' to price it');
+      yellow('Enduroshield: enter the glass sizes from Basco\'s Price Details' + (kind === 'bypass' && panels && !rolaire ? ' for the return panel' : '') + ' to price it');
     }
     if (pieces.length && !rates.has('fab.' + t + '.enduroshield')) {
       yellow('Enduroshield: Trulite has no ' + t + '" price (Basco ' + t + '" glass): add it by hand if the customer wants it');
@@ -1003,17 +1087,17 @@ function priceBasco(job, rates) {
       endu = { sqft: eSq, raw: money(raw), base: money(base), sell: dollarsUp(base * R('markup.' + type + '.enduroshield')), from: 'Trulite' };
     }
   }
-  var cfg = rotolo ? 'Basco ' + RM.name + ' rolling bypass' : celesta ? 'Basco ' + RM.name + ' sliding bypass' : RM && RM.kind === 'bypass_inline' ? 'Basco ' + RM.name + ' bypass + inline panel' : 'Basco ' + (model || '') + ' ' + (kind === 'bypass' ? 'bypass' + (panels ? ' + ' + (panels > 1 ? panels + ' return panels' : 'return panel') : '') :
+  var cfg = rotolo ? 'Basco ' + RM.name + ' rolling bypass' : celesta ? 'Basco ' + RM.name + ' sliding bypass' : rolaire ? 'Basco ' + SR.name + ' rolling door + ' + (panels > 1 ? panels + ' panels' : 'panel') : RM && RM.kind === 'bypass_inline' ? 'Basco ' + RM.name + ' bypass + inline panel' : 'Basco ' + (model || '') + ' ' + (kind === 'bypass' ? 'bypass' + (panels ? ' + ' + (panels > 1 ? panels + ' return panels' : 'return panel') : '') :
     'hinge door' + (panels ? ' + ' + panels + ' panel' + (panels > 1 ? 's' : '') : '') + (notched ? ' (' + notched + ' notched)' : ''));
   return {
     version: SHOWER_ENGINE_VERSION,
     system: 'basco',
     config: cfg.replace(/\s+/g, ' ').trim(),
     basco: { model: model, kind: kind, panels: panels, notched: notched, hingeSide: B.hingeSide === 'right' ? 'right' : 'left', on: B.on || '',
-      quoteRef: B.quoteRef || '', packagePrice: pkg, cost: cost, surcharge: R('basco.metal_surcharge'), metal: metal, markup: mk, hardware: B.hardware || (est && est.hardware) || (W > 0 && kind === 'bypass' ? (rotolo ? 'single-sided knob & (1) ' : '(2) ') + +bascoBarSize(W, rates) + '\u201d towel bar' + (rotolo ? '' : 's') : ''),
-      fromList: !!(est && est.ok), estimate: est && est.ok ? { lines: est.lines, total: est.total, glass: est.glass } : null },
+      quoteRef: B.quoteRef || '', packagePrice: pkg, cost: cost, surcharge: R('basco.metal_surcharge'), metal: metal, markup: mk, hardware: B.hardware || (est && est.hardware) || (rolaire ? 'track & rollers, pull handle' : W > 0 && kind === 'bypass' ? (rotolo ? 'single-sided knob & (1) ' : '(2) ') + +bascoBarSize(W, rates) + '\u201d towel bar' + (rotolo ? '' : 's') : ''),
+      frameless: frameless, fromList: !!(est && est.ok), estimate: est && est.ok ? { lines: est.lines, total: est.total, glass: est.glass } : null },
     pieces: pieces,
-    glass: { thickness: t, type: (job.glass && job.glass.type) || 'clear', sqft: money(sqft), rate: 0, amount: 0, mixed: false },
+    glass: { thickness: t, type: (job.glass && job.glass.type) || 'clear', sqft: money(sqft), rate: 0, amount: 0, mixed: !!(est && est.ok && est.mixed) },
     fab: [], fabTotal: 0, glassFabCalc: 0, supplierCheck: 0,
     hardware: { bom: [], list: 0, variance: { pct: 0, group: '' }, calc: metal, source: 'Basco myStro' },
     cost: { glassFab: 0, hardware: metal, fromActuals: true },
@@ -2254,11 +2338,13 @@ function showerHardware(g, r, next) {
 function slidePiece(w, h, lift, parts) { return { type: 'slide', ret: 0, w: w, h: h, lift: lift, parts: parts, size: '', hw: [] }; }
 var BASCO_LAYOUTS = { '1400': 'D', '100': 'D', '18CS': 'D', '1433': 'D', '1422': 'F', '1022': 'F', '1413': 'DP', '1413NP': 'DP', '1435': 'DP', '135': 'DP', '1412': 'PDP', '125': 'PDP',
   '1414': 'DR', '145': 'DR', '1415': 'DPR', '1415NP': 'DPR', '1450': 'DPR', '150': 'DPR', '1416': 'ADA', '160': 'ADA', '4501': 'SR', '4503': 'SP',
-  '900': 'D', '922': 'F', '935': 'DP', '925': 'PDP', '945': 'DR', '950': 'DPR', '960': 'ADA' };
+  '900': 'D', '922': 'F', '935': 'DP', '925': 'PDP', '945': 'DR', '950': 'DPR', '960': 'ADA', 'ROLH-950': 'SR' };
+var ROLAIRE_PARTS = { 'ROLH-935': ['Rolling door', 'Fixed panel'], 'ROGA-935': ['Rolling door', 'Fixed panel'], 'ROLH-925': ['Fixed panel', 'Rolling door', 'Fixed panel'], 'ROLH-950': ['Rolling door', 'Fixed panel'] };
 function bascoLayout(B) {
   var n = Math.max(0, Math.round(+B.panels || 0)), S = String(B.model || '').trim() ? bascoSeries(B.model) : null, hinged = B.kind === 'hinged';
   if (!S) return n ? '' : hinged ? 'D' : 'S';
   if (S.kind !== (hinged ? 'hinged' : 'bypass')) return '';
+  if (ROLAIRE_PARTS[S.model]) return n === S.p ? BASCO_LAYOUTS[S.model] || 'S' : '';
   var L = BASCO_LAYOUTS[S.roda ? S.model.slice(-3) : S.model] || (!hinged && !S.p ? 'S' : '');
   return L.replace(/[DFS]/g, '').length === n ? L : '';
 }
@@ -2276,15 +2362,19 @@ function bascoDrawing(input) {
     if (!roda) g.hw.push({ t: 'channel', edge: hinge });
     return g;
   };
-  var hinge = B.hingeSide === 'right' ? 'right' : 'left', pieces = [];
+  var hinge = B.hingeSide === 'right' ? 'right' : 'left', pieces = [], offPanel = B.hingeOn === 'panel';
+  var neo = L === 'ADA' && S && S.model === 'CELN-960';
   L.split('').forEach(function (c, i) {
-    if (c === 'S') pieces.push(slidePiece(main, H, tub, ['Sliding door', 'Sliding door']));
-    else if (c === 'D') pieces.push(doorPiece(L === 'ADA' ? door || 28 : main, hinge, inl || L === 'ADA' ? txt(door) : ''));
+    if (c === 'S') {
+      var parts = (S && ROLAIRE_PARTS[S.model] || ['Sliding door', 'Sliding door']).slice();
+      pieces.push(slidePiece(main, H, tub, B.side === 'left' ? parts.reverse() : parts));
+    }
+    else if (c === 'D') pieces.push(doorPiece(L === 'ADA' ? (neo ? W : door || 28) : main, hinge, neo ? txt(W) : inl || L === 'ADA' ? txt(door) : ''));
     else if (c === 'F') { pieces.push(doorPiece(run / 2, 'left', ''), doorPiece(run / 2, 'right', '')); }
     else if (c === 'P') pieces.push(piece('panel', (run - main) / inl, { size: known ? txt((run - main) / inl) : '' }));
-    else pieces.push(piece('panel', ret && c === 'R' ? ret : 26, { ret: c === 'A' ? 135 : 90, size: c === 'R' ? txt(ret) : '' }));
+    else pieces.push(piece('panel', ret && (c === 'R' || neo) ? ret : 26, { ret: c === 'A' ? 135 : 90, size: c === 'R' || neo ? txt(ret) : '' }));
   });
-  if (L.length > 1 && L !== 'PDP' && L !== 'ADA' && (L[0] === 'S' ? B.side === 'left' : hinge === 'right')) pieces.reverse();
+  if (L.length > 1 && L !== 'PDP' && L !== 'ADA' && (L[0] === 'S' ? B.side === 'left' : (hinge === 'right') !== offPanel)) pieces.reverse();
   pieces.forEach(function (g, i) {
     if (g.type === 'panel' && !g.ret && +B.notched === 1 && inl === 1) Object.assign(g, { type: 'notch', nd: butt || 6, nh: Math.min(36, H / 2), notchText: 'Notch', notchLeft: i === 0 || (pieces[i - 1] && pieces[i - 1].ret > 0) });
     if (g.type !== 'slide') g.outline = showerOutline(g, {});
@@ -2496,22 +2586,28 @@ function proposalShower(input, line, job, single) {
     var n = Math.max(0, Math.round(+B.panels || 0)), nn = Math.max(0, Math.min(n, Math.round(+B.notched || 0)));
     var series = typeof bascoSeries === 'function' && model ? bascoSeries(model) : null;
     var rotolo = B.kind !== 'hinged' && series && /^Rotolo/.test(series.name);
-    var unit = 'semi-frameless Basco ' + (rotolo ? series.name + ' rolling ' : model ? model + ' series ' : '');
+    var RB = (line.result && line.result.basco) || {}, RG = (line.result && line.result.glass) || {}, frameless = !!RB.frameless;
+    var rolaire = B.kind !== 'hinged' && series && /^Rolaire/.test(series.name), neo = series && series.roda && /960$/.test(series.model);
+    var unit = (frameless ? 'frameless' : 'semi-frameless') + ' Basco ' + (rotolo ? series.name + ' rolling ' : model ? model + ' series ' : '');
     var on = B.on === 'tub' ? ' on the tub' : '';
     var Hs = H ? propIn(parseInches(H)) : '___';
     out.type = 'semi-frameless';
-    out.glass = (B.glass || '1/4') + '” ' + gtype + ' tempered';
+    out.glass = (RG.mixed ? '3/8” & 1/2' : B.glass || RG.thickness || '1/4') + '” ' + gtype + ' tempered';
     if (B.kind === 'hinged') {
       var ps = [];
       for (var k = 0; k < nn; k++) ps.push('notched panel');
-      for (k = nn; k < n; k++) ps.push(n > 1 && k === n - 1 ? 'return panel' : 'panel');
+      if (neo && n === 2 && !nn) ps.push('(2) 135-degree side panels');
+      else for (k = nn; k < n; k++) ps.push(n > 1 && k === n - 1 ? 'return panel' : 'panel');
       out.scope = 'Furnish & install (1) ' + unit + 'shower door' + (ps.length ? (ps.length === 1 ? ' & ' : ', ') + propList(ps) : '') +
-        ' per the attached brochure. Shower door to be hinged on the ' + (B.hingeSide === 'right' ? 'right' : 'left') + ' side looking from outside the shower, height to be ' + Hs + '.';
+        ' per the attached brochure. Shower door to be hinged on the ' + (B.hingeSide === 'right' ? 'right' : 'left') + ' side' + (B.hingeOn === 'panel' || neo ? ', off the glass panel,' : '') + ' looking from outside the shower, height to be ' + Hs + '.';
+    } else if (rolaire) {
+      out.scope = 'Furnish & install (1) frameless Basco ' + series.name + ' rolling shower door & ' + (series.p > 1 && /950$/.test(series.model) ? 'fixed panel with 90-degree return panel' : series.p > 1 ? '(2) fixed panels' : 'fixed panel') + on +
+        ' per the attached brochure. ' + (/925$/.test(series.model) ? '' : 'Fixed panel to be on the ' + (B.side === 'left' ? 'left' : 'right') + ' side looking from outside the shower. ') + 'Height to be ' + Hs + '.';
     } else {
       out.scope = 'Furnish & install (1) ' + unit + 'bypass (sliding) shower door' + (n ? ' with ' + (n > 1 ? '(' + n + ') return panels' : 'return panel') : '') + on +
         ' per the attached brochure. Height to be ' + Hs + '.';
     }
-    var priced = B.kind !== 'hinged' && line.result && line.result.basco && line.result.basco.hardware;
+    var priced = (B.kind !== 'hinged' || frameless) && line.result && line.result.basco && line.result.basco.hardware;
     var hwB = String(B.hardware || '').trim() || String(priced || '').trim() || (B.kind === 'hinged' ? 'hinges, handle' : '(2) 24” towel bars');
     hwB = hwB.replace(/thru-glass knob/ig, 'single-sided knob');
     out.hardware = /sweeps/i.test(hwB) ? hwB : hwB.replace(/[,.\s]+$/, '') + ', all sweeps & seals included';
@@ -2784,6 +2880,7 @@ function showerFillFromMeasure(rows) {
     if (!model) tell('type the Basco model'); else if (!x) tell('"' + model + '" isn\'t on Basco\'s KD list');
     if (s.bascoKind === 'hinged') {
       if (door && door.hingeSide) s.bascoHinge = door.hingeSide; else tell('which side the door hinges on');
+      if (door && door.hingeSide && x && x.roda) s.bascoHingeOn = pieces[pieces.indexOf(door) + (door.hingeSide === 'right' ? 1 : -1)] ? 'panel' : '';
       if (door && door.width) s.bascoDoor = door.width;
       if (notch[0] && notch[0].notchD) s.bascoButtress = notch[0].notchD;
     }
@@ -3157,6 +3254,7 @@ const lvl = (v, low) => low === 'level' ? 0 : dimN(v);
 function okDim(v) { return readDim(v) !== null; }
 const blankish = v => v === '' || v === undefined || v === null;
 const isBasco = s => s.slider === 'basco';
+const bascoPickHang = s => { const x = s.bascoKind === 'hinged' && bascoSeries(s.bascoModel); return !!(x && x.roda && x.p && !/960$/.test(x.model)); };
 function bascoBlocks(t) {
   return String(t || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean).map(x => {
     const m = x.split(/\s*[x×X*]\s*/); if (m.length !== 2 || !okDim(m[0]) || !okDim(m[1])) return null;
@@ -3182,7 +3280,7 @@ function toEngine(s) {
     o.layout = { leftLean: o.layout.leftLean, rightLean: o.layout.rightLean };
     delete o.actuals;
     o.basco = { kind: s.bascoKind === 'hinged' ? 'hinged' : 'bypass', model: String(s.bascoModel || '').trim(), panels: +s.bascoPanels || 0, notched: +s.bascoNotched || 0,
-      hingeSide: s.bascoHinge === 'right' ? 'right' : 'left', on: s.bascoOn || 'shower', side: s.bascoSide === 'left' ? 'left' : 'right', glass: s.bascoGlass || undefined, packagePrice: +String(s.bascoPkg || '').replace(/[$,\s]/g, '') || 0,
+      hingeSide: s.bascoHinge === 'right' ? 'right' : 'left', hingeOn: bascoPickHang(s) && s.bascoHingeOn === 'panel' ? 'panel' : undefined, on: s.bascoOn || 'shower', side: s.bascoSide === 'left' ? 'left' : 'right', glass: s.bascoGlass || undefined, packagePrice: +String(s.bascoPkg || '').replace(/[$,\s]/g, '') || 0,
       quoteRef: String(s.bascoRef || '').trim(), hardware: String(s.bascoHw || '').trim(), blocks: bascoBlocks(s.bascoBlocks),
       doorWidth: blankish(s.bascoDoor) ? undefined : dimN(s.bascoDoor), returnWidth: blankish(s.bascoReturn) ? undefined : dimN(s.bascoReturn),
       buttressWidth: blankish(s.bascoButtress) ? undefined : dimN(s.bascoButtress), oosCuts: +s.bascoOos || 0 };
@@ -3348,7 +3446,7 @@ function bascoStdH(s) {
 }
 function bascoCard(s) {
   const sel = (k, label, opts) => `<label class="f">${label}<select id="s_${k}" data-s="${k}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
-  const hinged = s.bascoKind === 'hinged', n = +s.bascoPanels || 0;
+  const hinged = s.bascoKind === 'hinged', n = +s.bascoPanels || 0, key = bascoModelKey(s.bascoModel), neo = key === 'CELN-960', rolaire = /^RO[LG][HA]-/.test(key);
   const nums = m => Array.from({ length: m + 1 }, (_, i) => [String(i), String(i)]);
   return `<h3>Basco semi-frameless</h3>
     <div class="grid">
@@ -3356,10 +3454,10 @@ function bascoCard(s) {
       ${field('bascoModel', 'Series / model (type a number or name)', 'list="bascoList" placeholder="' + (hinged ? '1415NP' : '4500, 5550, Rotolo') + '"')}
       ${bascoStdH(s)}
       ${sel('bascoPanels', hinged ? 'Fixed panels (incl. returns)' : 'Return / step panels', nums(4))}
-      ${hinged ? sel('bascoNotched', 'Notched panels', nums(n)) + sel('bascoHinge', 'Door hinged on', [['left', 'left'], ['right', 'right']]) : sel('bascoOn', 'Over the', [['shower', 'shower'], ['tub', 'tub']])}
-      ${sel('bascoGlass', 'Glass', [['', 'by model (Rotolo 905, Celesta: 3/8"; Classic, Deluxe, Steam: 3/16"; else 1/4")'], ['3/16', '3/16"'], ['1/4', '1/4"'], ['3/8', '3/8"']])}
-      ${hinged ? field('bascoDoor', 'Door width (1413, 1412, 1415, 135)', 'placeholder="24"') : n ? field('bascoReturn', 'Return width (4501) / fixed panel width (4503)', 'placeholder="30"') + sel('bascoSide', 'Fixed panel or return on the', [['right', 'right'], ['left', 'left']]) : ''}
-      ${hinged && n >= 2 ? field('bascoReturn', 'Return width (1415, 1415NP)', 'placeholder="36"') : ''}
+      ${hinged ? sel('bascoNotched', 'Notched panels', nums(n)) + sel('bascoHinge', 'Door hinged on', [['left', 'left'], ['right', 'right']]) + (bascoPickHang(s) ? sel('bascoHingeOn', 'Door hangs on', [['', 'the wall'], ['panel', 'the glass panel (1/2", heavy-duty clamps, support bar)']]) : '') : sel('bascoOn', 'Over the', [['shower', 'shower'], ['tub', 'tub']])}
+      ${sel('bascoGlass', 'Glass', [['', 'by model (Rotolo 905, Celesta, Rolaire, frameless: 3/8"; Classic, Deluxe, Steam: 3/16"; else 1/4")'], ['3/16', '3/16"'], ['1/4', '1/4"'], ['3/8', '3/8"']])}
+      ${hinged ? (neo ? '' : field('bascoDoor', 'Door width (units with a panel)', 'placeholder="' + (bascoPickHang(s) ? 28 : 24) + '"')) : n ? (rolaire && !/950$/.test(key) ? '' : field('bascoReturn', rolaire ? 'Return width' : 'Return width (4501) / fixed panel width (4503)', 'placeholder="' + (rolaire ? 36 : 30) + '"')) + (/925$/.test(key) ? '' : sel('bascoSide', 'Fixed panel or return on the', [['right', 'right'], ['left', 'left']])) : ''}
+      ${hinged && n >= 2 ? field('bascoReturn', neo ? 'Side panel width, each (width at the curb = the door side)' : 'Return width', 'placeholder="' + (neo ? 20 : 36) + '"') : ''}
       ${hinged && +s.bascoNotched > 0 ? field('bascoButtress', 'Buttress width (opening = threshold at the floor)', 'placeholder="6"') : ''}
       ${sel('bascoOos', 'Out-of-square cuts', nums(4))}
       ${field('bascoPkg', 'myStro "Build Your Door" total $ (blank = Basco price list)', 'inputmode="decimal" placeholder="556.16"')}
@@ -3371,10 +3469,10 @@ function bascoCard(s) {
       return `<details class="bsg"><summary>${esc(g)} (${xs.length})</summary>` + xs.map(x => `<button type="button" class="btn sm bs" data-bs="${esc(x.model)}"><b>${esc(x.name)}</b><span>${esc(x.desc)}${BASCO_MODELS[bascoModelKey(x.model)] ? ' · priced from the list' : ' · myStro total'}</span></button>`).join('') + '</details>'; }).join('')}</details>
     <div class="grid">
       <label class="f" style="grid-column:1/-1">Hardware for the proposal<input id="s_bascoHw" data-s="bascoHw" autocomplete="off" placeholder="${hinged ? '6” c-pull handle' : 'single-sided knob & (1) 24” towel bar'}"></label>
-      <label class="f" style="grid-column:1/-1">${hinged ? 'Glass sizes' : n ? 'Return panel size' + (n > 1 ? 's' : '') : 'Extra glass sizes'} for Enduroshield (Basco Price Details)<input id="s_bascoBlocks" data-s="bascoBlocks" autocomplete="off" placeholder="${hinged ? '30x68, 18x72, 38x40' : '28-15/16 x 61-5/16'}"></label>
+      <label class="f" style="grid-column:1/-1">${hinged || rolaire ? 'Glass sizes' : n ? 'Return panel size' + (n > 1 ? 's' : '') : 'Extra glass sizes'} for Enduroshield (Basco Price Details)<input id="s_bascoBlocks" data-s="bascoBlocks" autocomplete="off" placeholder="${hinged ? '30x68, 18x72, 38x40' : '28-15/16 x 61-5/16'}"></label>
     </div>
     <p class="note">Price: the myStro total rounded up × metal surcharge × Basco markup, + tax, Seal &amp; Bits, Basco labor and the site charges (Extras). No service fee.
-      With no myStro total, a 4500, 4501, 1400, 1413, 1413NP, 1412, 1415, 1415NP, Rotolo or Celesta CELH-905 (knob + one towel bar) in clear glass (rain on 1/4" models) is priced from Basco's price list (opening, door, return and buttress widths, finish); build it in myStro before ordering.
+      With no myStro total, a 4500, 4501, 1400, 1413, 1413NP, 1412, 1415, 1415NP, Rotolo, Celesta CELH-905 (knob + one towel bar), Rolaire 935, 925, 950 or frameless Celesta CELN-900, 935, 950, 960 in clear glass (rain on 1/4" models and CELN doors) is priced from Basco's price list (opening, door, return and buttress widths, finish); build it in myStro before ordering.
       ${hinged ? '' : 'The two bypass panels\' Enduroshield sizes come from the opening (half the width + overlap). '}Panels are never described as reversible.</p>`;
 }
 let step = 'measure';
@@ -3659,7 +3757,7 @@ function summary(forCustomer = customerView()) {
   res.showers.forEach((sh, i) => {
     const r = sh.result, s = S.showers[i];
     const fin = finishName(s);
-    lines.push(r.basco ? `${sh.label}${s.option ? ' (' + s.option + ')' : ''}: semi-frameless ${r.config}, ${r.glass.thickness}" ${S.glass} glass, ${fin}` + (forCustomer ? '' : `; ${r.basco.fromList ? 'Basco list' : 'myStro'} ${usd2(r.basco.packagePrice)}${r.basco.quoteRef ? ' (' + r.basco.quoteRef + ')' : ''}`)
+    lines.push(r.basco ? `${sh.label}${s.option ? ' (' + s.option + ')' : ''}: ${r.basco.frameless ? 'frameless' : 'semi-frameless'} ${r.config}, ${r.glass.thickness}" ${S.glass} glass, ${fin}` + (forCustomer ? '' : `; ${r.basco.fromList ? 'Basco list' : 'myStro'} ${usd2(r.basco.packagePrice)}${r.basco.quoteRef ? ' (' + r.basco.quoteRef + ')' : ''}`)
       : forCustomer ? `${sh.label}${s.option ? ' (' + s.option + ')' : ''}: frameless ${r.config}, ${S.thick || '3/8'}" ${S.glass} glass, ${fin} hardware`
       : `${sh.label}: ${layoutText(s)}; ${r.pieces.map(p => p.name + ' ' + p.w + 'x' + p.h).join(', ')}`);
     lines.push(`  Shower ${usd(sh.total)}` + (r.enduroshield ? `   ADD FOR ENDURO SHIELD ${usd(sh.enduroshield)}` : ''));
