@@ -446,8 +446,8 @@ var GLASS_HEAVY = 100;
 var GLASS_LB = 13;
 var GLASS_LB_PLASTIC = 6.2;
 var GLASS_PART_GROUPS = {
-  roller: 'Patio door rollers', track: 'Patio tracks and gasket', door: 'Door hardware', screen: 'Screens', case: 'Showcase and cabinet', storm: 'Storm windows and stops',
-  tape: 'Tape, putty and caulk', mirrors: 'Mirror extras', shower: 'Shower seals', misc: 'Light covers and other'
+  roller: 'Patio door rollers', track: 'Patio tracks and gasket', door: 'Door hardware', screen: 'Screens', case: 'Showcase and cabinet', storm: 'Storm window parts',
+  tape: 'Tape and caulk', mirrors: 'Mirror extras', shower: 'Shower seals', misc: 'Light covers and other'
 };
 var GLASS_PER = { foot: 'per foot', sqft: 'per sq ft' };
 function glassCents(x) { return Math.round(x * 100 + (x < 0 ? -1e-6 : 1e-6)) / 100; }
@@ -710,7 +710,7 @@ function priceGlass(job, rates, table, extra) {
     if (!n) return;
     if (!r || r.price === null) { checks.push({ level: 'red', check: 'part', msg: name + ' has no price on the price list.' }); return; }
     if (r.unit === '?') checks.push({ level: 'yellow', check: 'unit', msg: name + ': the price list doesn\'t say what $' + r.price.toFixed(2) + ' is for (each, a foot ...). Check it before you quote.' });
-    else if (r.status === 'Provisional') checks.push({ level: 'yellow', check: 'part', msg: name + ': the price list says this price needs updating.' });
+    else if (r.status === 'Provisional') checks.push({ level: 'yellow', check: 'part', msg: name + ': this price isn\'t confirmed yet. Check it before you quote.' });
     var each = glassCents(r.price * keep);
     lines.push({ code: c, description: (r.group === 'plate' ? 'Mirror cover plate, ' : '') + r.description + (per ? ', ' + per : ''), location: '', qty: n, unit: r.unit === 'foot' ? 'ft' : r.unit === 'sqft' ? 'sq ft' : 'ea', list: r.price, price: each, amount: glassCents(each * n), tax: 'taxable', cost: null });
   });
