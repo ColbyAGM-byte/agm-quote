@@ -3044,7 +3044,7 @@ function historyPgtState(rows, save, today, size) {
   if (!job || !Array.isArray(job.openings) || !job.openings.length || !Array.isArray(job.options) || !job.options.length)
     throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
   const text = v => v === null || v === undefined ? '' : String(v), dim = v => typeof v === 'number' && size ? size(v) : text(v);
-  const glass = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'frame'], unitId = (i, n) => 'uh' + i + 'n' + n;
+  const glass = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'privacy', 'argon', 'grid', 'gridText', 'sgp', 'frame', 'handle', 'boxScreen', 'screenAdd', 'mesh', 'sill4', 'keyLock', 'thumbLock'], unitId = (i, n) => 'uh' + i + 'n' + n;
   const c = job.customer || {}, lead = job.leadTime || {}, P = Object.assign({}, job.proposal);
   const openings = job.openings.map((o, i) => {
     const typed = o.measured || {}, opening = typed.width !== undefined || typed.height !== undefined; let n = 0;

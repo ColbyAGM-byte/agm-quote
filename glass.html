@@ -1489,11 +1489,12 @@ function pgtPriceList(item) {
   var p = item.proposal, each = p.priceLines || [];
   return each.length > 1 || (each[0] && each[0].qty > 1) ? each.concat([p.priceLine]) : [p.priceLine];
 }
-function pgtHasChoice(items) { return items.length > 1 || !!(items[0] && pgtPriceList(items[0]).length > 1); }
+function pgtAddList(item) { return item.proposal.addLines || []; }
+function pgtHasChoice(items) { return items.length > 1 || !!(items[0] && pgtPriceList(items[0]).length + pgtAddList(items[0]).length > 1); }
 function pgtPriceTexts(items) {
   var choice = pgtHasChoice(items), out = [];
   items.forEach(function (it) {
-    pgtPriceList(it).forEach(function (l) {
+    pgtPriceList(it).concat(pgtAddList(it)).forEach(function (l) {
       if (out.length) out.push(' ');
       out.push(pgtPriceLineText((choice ? '_____ ' : '') + l.label, l.price));
       if (l.deposit) out.push((choice ? '            ' : '      ') + pgtDepositText(l.deposit));
@@ -1608,14 +1609,17 @@ function pgtFillFromMeasure(rows, rates) {
       qty: Number(val(r, 'Qty')) || 1, manDays: val(r, 'Man-days each'),
       sheet: { widths: val(r, 'Widths (top/middle/bottom)'), heights: val(r, 'Heights (left/middle/right)'), notes: val(r, 'Notes') } };
     var grids = val(r, 'Grids');
-    if (grids && !no(grids)) check.push(name + ': grids (' + grids + ') are not in the table price, use the ClearQuote cost');
+    if (grids && !no(grids)) check.push(name + ': grids (' + grids + '): priced as flat grids where the table has them, check the pattern');
     if (val(r, 'To check')) check.push(name + ': ' + val(r, 'To check'));
     return o;
   });
   function picks(r) {
     var t = { glass: mono(val(r, 'Insulated')) ? 't14' : 'standard', lowe: !no(val(r, 'Low-E')), boxScreen: !!val(r, 'Screen') && !no(val(r, 'Screen')) };
     var g = val(r, 'Glass').toLowerCase().replace('grey', 'gray'), f = val(r, 'Frame finish').toLowerCase();
-    var tint = Object.keys(PGT_TINTS).filter(function (k) { return g.indexOf(k) >= 0; });
+    if (/obscure/.test(g)) { t.privacy = 'obscure'; g = g.replace('obscure', '').replace(/^[\s,&/]+|[\s,&/]+$/g, ''); } else if (/^rain$/.test(g)) { t.privacy = 'rain'; g = ''; }
+    if (/solarcool/.test(g)) g = 'solarcool';
+    var tint = Object.keys(PGT_TINTS).filter(function (k) { return g.indexOf(k) >= 0; }), grids = val(r, 'Grids');
+    if (grids && !no(grids)) { t.grid = 'flat'; t.gridText = grids; }
     if (g && !(tint.length === 1 && tint[0] === 'clear')) { if (tint.length === 1) t.tint = tint[0]; else { t.tint = 'other'; t.tintText = val(r, 'Glass'); } }
     if (t.glass === 't14' && val(r, 'Low-E') && t.lowe && !no(val(r, 'Impact'))) t.coat = 'max';
     var frame = /anod/.test(f) ? 'clear anodized' : PGT_FRAMES.vinyl.concat(PGT_FRAMES.aluminum).filter(function (k) { return k === f; })[0];
@@ -1639,7 +1643,7 @@ function pgtFillFromMeasure(rows, rates) {
 }
 if (typeof module !== 'undefined') {
   module.exports = { PGT_SHEET: PGT_SHEET, pgtSheetTemplate: pgtSheetTemplate, pgtSheetInputs: pgtSheetInputs, pgtSheetRows: pgtSheetRows, pgtSheetTabName: pgtSheetTabName,
-    pgtPriceLineText: pgtPriceLineText, pgtLongDate: pgtLongDate, pgtProposalFields: pgtProposalFields,
+    pgtPriceLineText: pgtPriceLineText, pgtPriceList: pgtPriceList, pgtAddList: pgtAddList, pgtLongDate: pgtLongDate, pgtProposalFields: pgtProposalFields,
     pgtFolderName: pgtFolderName, pgtLogRows: pgtLogRows, pgtSavePayload: pgtSavePayload,
     pgtJobName: pgtJobName, pgtFillFromSchedule: pgtFillFromSchedule, pgtFillFromMeasure: pgtFillFromMeasure };
 }
@@ -1680,6 +1684,15 @@ function pgtProposalData(job, priced, edits) {
     list.forEach(function (l, i) {
       prices.push({ key: n + ':' + i, option: n, all: list.length > 1 && i === list.length - 1, label: l.label, price: l.price, deposit: pgtDepositText(l.deposit) });
     });
+    pgtAddList(it).forEach(function (l, i) {
+      var on = {}, total = 0;
+      it.openings.forEach(function (op, k) {
+        if (l.openings.indexOf(op.opening) < 0) return;
+        on[n + ':' + k] = 1; total += op.qty;
+      });
+      if (list.length > 1) on[n + ':' + (list.length - 1)] = total;
+      prices.push({ key: n + ':add' + i, option: n, all: false, on: on, label: l.label, price: l.price, deposit: pgtDepositText(l.deposit) });
+    });
   });
   return Object.assign({ choice: pgtHasChoice(items), prices: prices }, pgtProposalFields(job, priced, edits).fields);
 }
@@ -1701,8 +1714,12 @@ function pgtPick(prices, picks, key) {
   if (picks.indexOf(key) >= 0) return picks.filter(function (k) { return k !== key; });
   return picks.filter(function (k) {
     var o = prices.find(function (x) { return x.key === k; });
-    return o && !(o.option === one.option && (o.all || one.all));
+    return o && (o.on || one.on || !(o.option === one.option && (o.all || one.all)));
   }).concat([key]);
+}
+function pgtLooseAdd(prices, picks) {
+  var x = prices.filter(function (p) { return p.on && picks.indexOf(p.key) >= 0 && !picks.some(function (k) { return p.on[k]; }); })[0];
+  return x ? x.label.replace(/:$/, '') : '';
 }
 function buildPgtProposalPdf(p, assets) {
   var first = pgtProposalPages(p, assets || {}, 2);
@@ -1756,9 +1773,11 @@ function pgtProposalPages(p, assets, pageCount) {
   room(40);
   small('PLEASE NOTE:', 'CBI'); C.NOTES.forEach(function (s) { small(s, 'CI'); });
   top += 4; pg.line(L, H - top, R, H - top, 0.8);
-  var groups = p.prices, TERMS_H = 206, GROUP = 34.2, GAP = 17.1;
-  var pricesH = (p.initial_note ? GROUP : 0) + groups.reduce(function (a, g, i) { return a + (g.deposit ? GROUP : GAP) + (i ? GAP : 0); }, 0);
+  var groups = p.prices, TERMS_H = 206, GROUP = 34.2, GAP = 17.1, LINE = 17.1;
+  function tall() { return (p.initial_note ? GROUP : 0) + groups.reduce(function (a, g, i) { return a + (g.deposit ? GROUP : LINE) + (i ? GAP : 0); }, 0); }
   newPage();
+  if (top + TERMS_H + 12 + tall() + (p.lead ? 36 : 0) > C.BOTTOM) GAP = 9;
+  var pricesH = tall();
   if (174 + TERMS_H + pricesH + (p.lead ? 50 : 0) <= C.BOTTOM) top = 174;
   var o = top - 174;
   function fine(t, runs) { propDrawWrap(pg, propWrap(runs, 7, 8.05, WIDE), L, t + o, text); }
@@ -1788,7 +1807,7 @@ function pgtProposalPages(p, assets, pageCount) {
   if (p.initial_note) { T(L, propB(top, 14), p.initial_note, 'CI', 14); top += GROUP; }
   groups.forEach(function (g, i) {
     if (i) top += GAP;
-    room(g.deposit ? GROUP : GAP);
+    room(g.deposit ? GROUP : LINE);
     var x = L, base = propB(top, 14), money = pgtMoneyText(g.price), size = propFitFont(g.label, 'CB', 14, 380, 9);
     if (p.choice) {
       T(x, base, '_____', 'CR', 14);
@@ -1799,19 +1818,22 @@ function pgtProposalPages(p, assets, pageCount) {
     var from = x + pdfWidth(g.label + ' ', 'CB', size), to = R - pdfWidth(' ' + money, 'CB', 14);
     pg.text(from, base, new Array(Math.max(3, Math.floor((to - from) / pdfWidth('-', 'CB', 14))) + 1).join('-'), 'CB', 14);
     text.push(money); pg.textRight(R, base, money, 'CB', 14);
-    if (g.deposit) T(x, propB(top + GAP, 14), g.deposit, 'CI', 14);
-    top += g.deposit ? GROUP : GAP;
+    if (g.deposit) T(x, propB(top + LINE, 14), g.deposit, 'CI', 14);
+    top += g.deposit ? GROUP : LINE;
   });
   if (p.lead) { top += 20; room(16); T(L, propB(top, 14), p.lead, 'CB', propFitFont(p.lead, 'CB', 14, WIDE)); }
   return { doc: doc, pages: page, text: text };
 }
 if (typeof module !== 'undefined') {
-  module.exports = { PGT_PROP: PGT_PROP, pgtProposalData: pgtProposalData, pgtProposalChecks: pgtProposalChecks, pgtPick: pgtPick, buildPgtProposalPdf: buildPgtProposalPdf };
+  module.exports = { PGT_PROP: PGT_PROP, pgtProposalData: pgtProposalData, pgtProposalChecks: pgtProposalChecks, pgtPick: pgtPick, pgtLooseAdd: pgtLooseAdd, buildPgtProposalPdf: buildPgtProposalPdf };
 }
 
 function pgtAccepted(p, picks, rates) {
   var lines = p.prices.filter(function (x) { return !p.choice || picks.indexOf(x.key) >= 0; })
-    .map(function (x) { return { label: x.label.replace(/:$/, ''), price: x.price }; });
+    .map(function (x) {
+      var n = x.on ? picks.reduce(function (a, k) { return a + (x.on[k] || 0); }, 0) : 1;
+      return { label: x.label.replace(/:$/, '') + (n > 1 ? ' (' + n + ')' : ''), price: x.price * n };
+    }).filter(function (x) { return x.price > 0; });
   var has = rates.has('terms.deposit') && rates.has('fee.credit_card');
   return { quote: p.quote, job: p.job_name, address: p.job_address, customer: p.attn, lines: lines,
     total: money(lines.reduce(function (a, x) { return a + x.price; }, 0)),
@@ -2217,7 +2239,7 @@ function historyPgtState(rows, save, today, size) {
   if (!job || !Array.isArray(job.openings) || !job.openings.length || !Array.isArray(job.options) || !job.options.length)
     throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
   const text = v => v === null || v === undefined ? '' : String(v), dim = v => typeof v === 'number' && size ? size(v) : text(v);
-  const glass = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'frame'], unitId = (i, n) => 'uh' + i + 'n' + n;
+  const glass = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'privacy', 'argon', 'grid', 'gridText', 'sgp', 'frame', 'handle', 'boxScreen', 'screenAdd', 'mesh', 'sill4', 'keyLock', 'thumbLock'], unitId = (i, n) => 'uh' + i + 'n' + n;
   const c = job.customer || {}, lead = job.leadTime || {}, P = Object.assign({}, job.proposal);
   const openings = job.openings.map((o, i) => {
     const typed = o.measured || {}, opening = typed.width !== undefined || typed.height !== undefined; let n = 0;
@@ -2757,6 +2779,8 @@ $('sigClear').addEventListener('click', sigReset);
 $('sigOk').addEventListener('click', () => {
   const say = t => { $('sheetMsg').textContent = t; }, me = sheetMode === 'me', name = $('sigName').value.trim(), r = me ? null : propNow();
   if (!me && r.p.choice && !picks.length) { say('Tap the price or prices you are accepting.'); return; }
+  const loose = me ? '' : pgtLooseAdd(r.p.prices, picks);
+  if (loose) { say('Tap the door price that "' + loose + '" goes with, too.'); return; }
   const img = sigInk ? sigImage() : null;
   if (!img) { say('Sign in the white box first.'); return; }
   if (me) {
