@@ -2890,12 +2890,15 @@ function showerFillFromMeasure(rows) {
     if ((s.leftLean || s.rightLean || s.curbOol) && !s.bascoOos) tell('count the out-of-square cuts (Sizes)');
   }
 }
-function showerFillFromSchedule(S, r) {
-  var was = S.filled || {}, out = { filled: [], kept: [] };
+function showerFillFromSchedule(S, r, n) {
+  var was = S.filled || {}, out = { filled: [], kept: [] }, other = !!(n && S.jobFor && S.jobFor !== n);
+  if (other) out.from = S.jobFor;
+  if (other && r.found) { S.folder = null; if (S.custAddress) S.custAddress = ''; }
+  if (n && r.found) S.jobFor = n;
   S.filled = {};
   [['name', 'customer', r.customer], ['job', 'job name', r.job], ['address', 'address', r.address], ['phone', 'phone', r.phone], ['email', 'email', r.email]].forEach(function (f) {
     var k = f[0], now = String(S[k] || '').trim(), v = r.found ? String(f[2] || '').trim() : '';
-    if (now && now !== was[k]) { if (v && v !== now) out.kept.push(f[1]); return; }
+    if (now && now !== was[k] && !(other && r.found)) { if (v && v !== now) out.kept.push(f[1]); return; }
     S[k] = v;
     if (v) { S.filled[k] = v; out.filled.push(f[1]); }
   });
@@ -3016,7 +3019,7 @@ function historyFind(jobs, text) {
 }
 function historyJobInputs(S) {
   const j = Object.assign({}, S, { thick: S.thick || '3/8' });
-  for (const k of ['showers', 'folder', 'active', 'example', 'filled', 'measure']) delete j[k];
+  for (const k of ['showers', 'folder', 'active', 'example', 'filled', 'jobFor', 'measure']) delete j[k];
   return j;
 }
 function historyShowerInputs(s) { const c = Object.assign({}, s); delete c.past; return c; }
@@ -3093,7 +3096,7 @@ function historyGlassState(rows, save, today) {
   historySame(rows, save);
   let state; try { state = JSON.parse(rows[0][16]); } catch (e) { state = null; }
   if (!state || !Array.isArray(state.pieces) || !(state.pieces.length || Object.keys(state.parts || {}).length || (state.other || []).length)) throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
-  ['id', 'signed', 'saved', 'filled', 'folder'].forEach(k => { delete state[k]; });
+  ['id', 'signed', 'saved', 'filled', 'jobFor', 'folder'].forEach(k => { delete state[k]; });
   state.pieces.forEach(p => { delete p.gridNote; });
   const id = historyFolderId(save);
   if (id) state.folder = { id, key: [state.quoteNumber, state.jobName].map(x => String(x || '').trim()).join('|') };
@@ -3220,7 +3223,8 @@ const blankJob = () => ({ name: '', job: '', address: '', email: '', folder: nul
 if (!S || !S.showers || !S.showers.length || S.example) S = blankJob();
 S.showers.forEach(migrate);
 S.job = noTask(S.job);
-const hist = []; const keyOf = x => JSON.stringify(Object.assign({}, x, { active: 0 }));
+if (!S.jobFor && S.name) S.jobFor = String(S.quoteNumber || '').replace(/\D/g, '');
+const hist = []; const keyOf = x => JSON.stringify(Object.assign({}, x, { active: 0, jobFor: 0 }));
 let curState = JSON.stringify(S), curKey = keyOf(S), histAt = 0;
 const updUndo = () => headerUndo(hist.length);
 const save = () => {
@@ -3743,13 +3747,13 @@ function clearJob() {
   S = blankJob(); custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) {   }
   openPiece = 0; setStep(firstStep()); photos = []; $('photos').value = ''; showPhotos(); setJob(); renderTabs(); renderShower(); $('folderPick').innerHTML = ''; msg('');
 }
-const carryOut = () => ({ quote: S.quoteNumber, name: S.name, job: jobName(), address: S.address, email: S.email, phone: S.phone });
+const carryOut = () => ({ quote: S.quoteNumber, name: S.name, job: jobName(), address: S.address, email: S.email, phone: S.phone, jobFor: S.jobFor });
 const carryHere = () => ({ quote: NICE(S.quoteNumber), blank: !unsaved() && !NICE(S.quoteNumber) && !NICE(S.name) && untouched(), loses: [photos.length ? 'photos' : '', custSigned ? 'signature' : ''].filter(Boolean).join(' and ') });
 function carryIn(c, fresh) {
   histAt = 0; if (fresh) { pickSel('all'); clearJob(); }
   const started = !NICE(S.quoteNumber);
   for (const [k, v] of Object.entries({ quoteNumber: c.quote, name: c.name, job: noTask(c.job), address: c.address, email: c.email, phone: c.phone })) if (!NICE(S[k]) && NICE(v)) S[k] = v;
-  save(); setJob(); render(); renderShower(); if (started) lookupQuote(true);
+  S.jobFor = S.jobFor || c.jobFor || quoteDigits(); save(); setJob(); render(); renderShower(); if (started) lookupQuote(true);
 }
 function summary(forCustomer = customerView()) {
   const res = last; if (!res || res.error) return '';
@@ -3783,13 +3787,14 @@ async function lookupQuote(auto) {
     const r = (await mcp.callTool('AGM', 'job_lookup', { n })).payload || {}, read = await sheet;
     if (stale()) return;
     histAt = 0;
-    const got = showerFillFromSchedule(S, Object.assign({}, r, { job: noTask(r.job) }));
+    const got = showerFillFromSchedule(S, Object.assign({}, r, { job: noTask(r.job) }), n);
     S.example = false; measureFound(n, read);
     save(); setJob(); render();
-    if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.noFolder ? ' and has no job folder' : '') + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.'; return; }
+    if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.noFolder ? ' and has no job folder' : '') + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.' + (got.from ? ' The customer boxes may still be ' + got.from + '\'s: check them.' : ''); return; }
     const folder = r.from === 'folder';
     msg.textContent = (got.filled.length ? 'Filled ' + got.filled.join(', ') + ' from ' + (folder ? 'the job folder' : 'the schedule') : (folder ? 'Job folder found' : 'On the schedule') + '; nothing blank to fill') + ' (' + r.title + (r.date ? ', ' + r.date : '') + ').' +
       (folder ? ' ' + n + ' itself isn\'t on the schedule' + (r.contact ? '; phone and email are from ' + r.contact : '') + '.' + (r.folders > 1 ? ' ' + r.folders + ' folders have this number: check the job name and address.' : '') : '') +
+      (got.from ? ' ' + got.from + '\'s customer details were taken off. Sizes and other picks may still be from ' + got.from + ': check them, or use New job to start clean.' : '') +
       (got.kept.length ? ' Kept what you typed for ' + got.kept.join(', ') + '.' : '') +
       (!String(S.email || '').trim() ? ' No email found for this job: type it in.' : '') + (S.customerType ? '' : ' Pick the customer type.');
   } catch (e) {
@@ -3943,7 +3948,7 @@ const PAST = {
       got.noThick && !state.showers.every(isBasco) ? '<div class="flag yellow">Check: this save doesn\'t say the glass thickness, so it opens as 3/8". Pick 1/2" on Materials if it was.</div>' : ''] };
   },
   open(state) {
-    S = state; S.active = 0;
+    S = state; S.active = 0; S.jobFor = quoteDigits();
     if (S.folder) S.folder.title = folderName() || S.folder.title;
     custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) {   }
     photos = []; $('photos').value = ''; showPhotos(); $('folderPick').innerHTML = ''; $('copyBox').style.display = 'none'; msg('');
@@ -4204,7 +4209,7 @@ async function saveInto(folder, b) {
     msg('Adding to the quotes log…');
     await mcp.callTool(SHEETS, 'append_values', { spreadsheetId: AGM_SHEETS.log, range: AGM_SHEETS.logRange, values: logRows() });
     done.push('log row');
-    savedKey = keyOf(S);
+    S.jobFor = quoteDigits(); save(); savedKey = keyOf(S);
     msg(`Saved ${done.join(', ')} to ${folder.title}. `);
     const a = link(folder.url, 'Open folder'); if (a) $('actMsg').append(a);
     const d = link(doc.payload && doc.payload.viewUrl, ' · Open estimate'); if (d) $('actMsg').append(d);
