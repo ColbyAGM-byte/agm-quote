@@ -168,6 +168,26 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
 .pjd td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}.pjd td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pjd th{font-size:13px;font-weight:500;color:var(--mute);text-align:right;padding:4px}.pjd th:first-child{text-align:left}
 .pjd .acts2{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pjd .acts2 a{line-height:28px}
+.kp{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 20px rgba(0,0,0,.15)}
+.kp[hidden],.fx[hidden]{display:none}
+.kp .shown{display:flex;justify-content:space-between;align-items:center;max-width:520px;margin:0 auto;padding:0 6px 6px;font-size:15px}
+.kp .shown b{font-family:"Inter Tight",Inter,sans-serif;font-size:24px;line-height:1.2}
+.kp .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:520px;margin:0 auto}
+.kp .fr{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:520px;margin:0 auto 6px}
+.kp .ctx{display:flex;gap:6px;max-width:520px;margin:0 auto 6px}
+.kp .ctx:empty{display:none}
+.kp button,.fx button{border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer;padding:0}
+.kp button{min-height:46px;font-size:18px}
+.kp .fr button{font-size:14px;min-height:42px}
+.kp .fr .e,.fx .e{font-weight:700;border-color:var(--mute)}
+.kp .ctx button{flex:1;font-size:15px}
+.kp button.on,.kp button.go,.fx button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.kp button.go{font-weight:600;font-size:16px}
+.fx{position:absolute;z-index:14;display:grid;grid-template-columns:repeat(8,46px);gap:4px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.fx button{height:34px;font-size:14px}
+.fx button:hover:not(.on){border-color:var(--blue)}
+body.kpopen{padding-bottom:380px}
+body.kpopen .bar{display:none}
 .pick small{display:block;font-size:13px;color:var(--mute)}
 #signedList{max-height:320px;overflow:auto}
 .sub{margin:10px 0 6px;font-size:14px;color:var(--mute)}
@@ -335,6 +355,18 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
     <div id="pastList"></div>
   </div>
 </div>
+<div class="kp" id="kp" hidden aria-label="Size keypad">
+  <div class="shown"><span id="kpLabel"></span><b id="kpVal"></b></div>
+  <div class="ctx" id="kpCtx"></div>
+  <div class="fr" id="kpFr"></div>
+  <div class="keys">
+    <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="bs" aria-label="Delete">⌫</button>
+    <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="clr">Clear</button>
+    <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="abc">abc</button>
+    <button type="button" data-k="." aria-label="Decimal point">.</button><button type="button" data-k="0">0</button><button type="button" data-k="next" class="go">Next</button><button type="button" data-k="done" class="go">Done</button>
+  </div>
+</div>
+<div class="fx" id="fx" role="group" aria-label="Fractions" hidden></div>
 <div class="bar" id="bar"><span id="barLabel">Price</span><b id="barPrice">–</b></div>
 
 <script>
@@ -2829,7 +2861,7 @@ document.addEventListener('click', e => { const b = e.target.closest('#useMeasur
 $('j_quoteNumber').addEventListener('change', () => lookupQuote(true));
 $('qLookup').addEventListener('click', () => lookupQuote(false));
 const okDim = v => { try { return v !== '' && parseInches(v) > 0; } catch (e) { return false; } };
-const sizeInput = (attr, v, label) => `<label class="f">${label}<input ${attr} value="${esc(v == null ? '' : v)}" class="${v && !okDim(v) ? 'bad' : ''}" data-dim inputmode="text" autocomplete="off"></label>`;
+const sizeInput = (attr, v, label) => `<label class="f">${label}<input ${attr} value="${esc(v == null ? '' : v)}" class="${v && !okDim(v) ? 'bad' : ''}" data-dim autocomplete="off"></label>`;
 function multiHtml(o, i) {
   if (!o.multi) return `<div class="row" style="justify-content:flex-start;margin-top:10px"><span class="note" style="margin:0">Multipart:</span>
     <button class="btn sm" type="button" data-split="${i}.even">Split into even frames</button><button class="btn sm" type="button" data-split="${i}.side">Custom sizes</button><button class="btn sm" type="button" data-split="${i}.transom">Transom over door</button></div>`;
@@ -2867,7 +2899,7 @@ function renderOpenings() {
       <label class="f">Qty<input data-o="${i}.qty" value="${esc(o.qty)}" inputmode="numeric" autocomplete="off"></label>
       <label class="f cost">Man-days each<input data-o="${i}.manDays" value="${esc(o.manDays)}" inputmode="decimal" autocomplete="off"></label>
     </div><p class="note fc" data-fc="${i}"></p>${o.sheet ? `<details class="note"><summary>From the measure sheet</summary>Widths ${esc(o.sheet.widths)}. Heights ${esc(o.sheet.heights)}. ${esc(o.sheet.notes)}</details>` : ''}${o.multi ? '' : `<div class="draw" data-draw="${i}"></div>`}${multiHtml(o, i)}</div>`).join('');
-  renderFits();
+  keypadBoxes(); renderFits();
 }
 
 const seriesOf = (o, i) => (o.sers || {})[i] || o.series;
@@ -3536,6 +3568,7 @@ document.addEventListener('change', e => {
   else if (t.dataset.m && t.tagName === 'SELECT') { const [i, k] = t.dataset.m.split('.'); S.openings[+i].multi[k] = t.value; if (k === 'mull') barPicked(S.openings[+i].multi); reshaped(); }
   else if (t.dataset.o || t.dataset.u || t.dataset.m || t.dataset.us) setTimeout(() => { renderProduct(); renderOption(); render(false); }, 0);
 });
+document.addEventListener('focusout', e => { const t = e.target; if (t.dataset.dim !== undefined) setTimeout(() => { renderProduct(); renderOption(); render(false); }, 0); });
 function reshaped() { save(); renderProduct(); renderOpenings(); renderOption(); render(); }
 function sure(b) {
   if (b.dataset.sure) return true;
@@ -3848,6 +3881,90 @@ const PAST = {
   },
   open(state) { keepSigned(); S = state; S.jobFor = digits(S.quoteNumber); lastPdf = null; matPick = null; clearPhotos(); $('jobBox').open = false; save(); boot(); savedKey = keyOf(S); }
 };
+const FRACTIONS = Array.from({ length: 15 }, (x, i) => { let n = i + 1, d = 16; while (n % 2 === 0) { n /= 2; d /= 2; } return n + '/' + d; });
+function decimalToFraction(text) {
+  const t = String(text == null ? '' : text);
+  if (t.includes('/') || !/^\s*\d*\.\d*(?![\d.])/.test(t) || !/^\s*\.?\d/.test(t)) return t;
+  return t.replace(/\d*\.\d*/, x => { const n = Math.round(Number(x) * 16), w = Math.floor(n / 16), r = n % 16; return r ? (w ? w + '-' : '') + FRACTIONS[r - 1] : String(w); });
+}
+function sizeParts(v) {
+  const t = String(v || '').trim(), only = t.match(/^\d+\/\d+/);
+  if (only) return { whole: '', dec: '', frac: only[0] };
+  const m = t.match(/^(\d*)(\.\d*)?(?:[-\s]*(\d+\/\d+))?/);
+  return { whole: m[1], dec: m[2] || '', frac: m[3] || '' };
+}
+function sizeKey(v, k) {
+  const p = sizeParts(v), join = (w, f) => w && f ? w + '-' + f : (w || f);
+  if (k === 'clr') return '';
+  if (k === '.') return p.dec ? p.whole + p.dec : p.whole + '.';
+  if (k === 'bs') return p.frac ? p.whole : p.dec ? p.whole + p.dec.slice(0, -1) : p.whole.slice(0, -1);
+  if (k.startsWith('f:')) return join(p.whole, p.frac === k.slice(2) ? '' : k.slice(2));
+  return p.dec ? p.whole + p.dec + k : join(p.whole + k, p.frac);
+}
+let kpEl = null, kpAbc = null, kpWas = '', kpTouch = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+let kpCtx = () => '', kpTap = () => false, kpScroll = el => {
+  const top = getComputedStyle($('top')).position === 'sticky' ? $('top').offsetHeight : 0, r = el.getBoundingClientRect();
+  window.scrollBy({ top: r.top + r.height / 2 - (top + innerHeight - $('kp').offsetHeight) / 2, behavior: 'smooth' });
+};
+const useKeypad = () => kpTouch, isDim = el => !!(el && el.matches && el.matches('input[data-dim]'));
+function keypadBoxes() { for (const el of document.querySelectorAll('input[data-dim]')) el.setAttribute('inputmode', kpTouch && el !== kpAbc ? 'none' : 'text'); }
+const kpButtons = v => { const on = sizeParts(v).frac; return FRACTIONS.map(f => `<button type="button" tabindex="-1" data-k="f:${f}" class="${(/16$/.test(f) ? '' : 'e') + (f === on ? ' on' : '')}">${f}</button>`).join(''); };
+function kpDraw() {
+  if (!kpEl) return;
+  if (!$('fx').hidden) { $('fx').innerHTML = kpButtons(kpEl.value); return; }
+  $('kpVal').textContent = kpEl.value || '0'; $('kpFr').innerHTML = kpButtons(kpEl.value); $('kpCtx').innerHTML = kpCtx(kpEl);
+}
+function kpSet(v) { kpEl.value = v; kpEl.dispatchEvent(new Event('input', { bubbles: true })); }
+function fxPlace() {
+  if ($('fx').hidden || !kpEl) return;
+  if (!kpEl.isConnected) { kpHide(); return; }
+  const r = kpEl.getBoundingClientRect(), w = $('fx').offsetWidth, h = $('fx').offsetHeight, up = r.bottom + h + 12 > innerHeight && r.top - h > 60;
+  $('fx').style.left = scrollX + Math.max(8, Math.min(r.left, document.documentElement.clientWidth - w - 8)) + 'px';
+  $('fx').style.top = scrollY + (up ? r.top - h - 6 : r.bottom + 6) + 'px';
+}
+function kpOpen(el) {
+  if (el !== kpEl) { kpEl = el; kpWas = el.value; }
+  keypadBoxes();
+  const pad = kpTouch && el !== kpAbc;
+  $('kp').hidden = !pad; $('fx').hidden = pad; document.body.classList.toggle('kpopen', pad);
+  if (pad) { const lab = el.closest('label'); $('kpLabel').textContent = lab ? lab.firstChild.textContent.trim() : ''; }
+  kpDraw();
+  if (pad) setTimeout(() => { if (kpEl === el) kpScroll(el); }, 50); else { fxPlace(); setTimeout(fxPlace, 60); }
+}
+function kpHide() { $('kp').hidden = $('fx').hidden = true; document.body.classList.remove('kpopen'); kpEl = null; }
+function kpClose() { const el = kpEl; if (el) el.blur(); kpHide(); }
+function toFraction(el) {
+  if (el !== kpEl || el.value === kpWas) return;
+  const v = decimalToFraction(el.value); kpWas = v;
+  if (v !== el.value) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', e => {
+    kpTouch = e.pointerType !== 'mouse';
+    if (isDim(e.target)) { keypadBoxes(); if (e.target === kpEl && $(kpTouch && kpEl !== kpAbc ? 'kp' : 'fx').hidden) kpOpen(kpEl); }
+    else if (!$('kp').hidden && !e.target.closest('#kp')) kpClose();
+  }, true);
+  document.addEventListener('focusin', e => { if (isDim(e.target)) kpOpen(e.target); }, true);
+  document.addEventListener('change', e => { if (isDim(e.target)) toFraction(e.target); }, true);
+  document.addEventListener('focusout', e => { if (!isDim(e.target)) return; toFraction(e.target); if (kpAbc === e.target) kpAbc = null; if (kpEl === e.target && document.hasFocus()) kpHide(); }, true);
+  document.addEventListener('input', e => { if (e.target === kpEl) kpDraw(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && kpEl && !$('fx').hidden) $('fx').hidden = true; });
+  addEventListener('resize', fxPlace);
+  for (const id of ['kp', 'fx']) {
+    $(id).addEventListener('pointerdown', e => e.preventDefault());
+    $(id).addEventListener('mousedown', e => e.preventDefault());
+    $(id).addEventListener('click', e => {
+      const b = e.target.closest('[data-k]'); if (!b || !kpEl) return;
+      const k = b.dataset.k;
+      if (/^(\d|\.|bs|clr|f:.*)$/.test(k)) kpSet(sizeKey(kpEl.value, k));
+      else if (k === 'abc') { const el = kpEl; kpClose(); kpAbc = el; keypadBoxes(); el.focus(); }
+      else if (k === 'done') kpClose();
+      else if (k === 'next') { const all = [...document.querySelectorAll('input[data-dim]')].filter(x => x.offsetParent), j = all.indexOf(kpEl); if (j >= 0 && all[j + 1]) all[j + 1].focus(); else kpClose(); }
+      else if (kpTap(k, kpEl)) kpDraw();
+    });
+  }
+}
+if (typeof module !== 'undefined') module.exports = { FRACTIONS, decimalToFraction, sizeParts, sizeKey };
 function boot() {
   bindJobValues(); setStep(S.step || 'product'); reshaped(); note('');
   propNote(''); showSignedJobs(); $('qMsg').textContent = Q_HINT; $('mMsg').textContent = '';
