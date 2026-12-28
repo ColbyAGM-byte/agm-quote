@@ -1585,6 +1585,10 @@ function pgtFillFromMeasure(rows, rates) {
     if (val(r, 'To check')) check.push(name + ': ' + val(r, 'To check'));
     return o;
   });
+  function lowE(v) {
+    if (!v || no(v) || /^yes\b/i.test(v) && !/shield|solar/i.test(v)) return '';
+    return /solar/i.test(v) ? 'solar' : /gr[ae]y/i.test(v) ? 'gray' : /max/i.test(v) ? 'max' : /energy *shield/i.test(v) ? 'shield' : 'ask';
+  }
   function picks(r) {
     var t = { glass: mono(val(r, 'Insulated')) ? 't14' : 'standard', lowe: !no(val(r, 'Low-E')), boxScreen: !!val(r, 'Screen') && !no(val(r, 'Screen')) };
     var g = val(r, 'Glass').toLowerCase().replace('grey', 'gray'), f = val(r, 'Frame finish').toLowerCase();
@@ -1593,7 +1597,13 @@ function pgtFillFromMeasure(rows, rates) {
     var tint = Object.keys(PGT_TINTS).filter(function (k) { return g.indexOf(k) >= 0; }), grids = val(r, 'Grids');
     if (grids && !no(grids)) { t.grid = 'flat'; t.gridText = grids; }
     if (g && !(tint.length === 1 && tint[0] === 'clear')) { if (tint.length === 1) t.tint = tint[0]; else { t.tint = 'other'; t.tintText = val(r, 'Glass'); } }
-    if (t.glass === 't14' && val(r, 'Low-E') && t.lowe && !no(val(r, 'Impact'))) t.coat = 'max';
+    var named = lowE(val(r, 'Low-E')), only = '';
+    if (named && named !== 'ask') t.coat = named;
+    if (t.glass === 't14' && val(r, 'Low-E') && t.lowe) {
+      only = no(val(r, 'Impact')) ? '' : 'max';
+      if (named && named !== only) check.push((val(r, 'Room') || 'Opening') + ': the sheet says ' + val(r, 'Low-E') + ', but ' + (only ? 'mono impact glass only comes with Energy Shield Max' : 'non-impact mono glass has no low-E'));
+      if (only) t.coat = only; else delete t.coat;
+    } else if (named === 'ask') check.push((val(r, 'Room') || 'Opening') + ': pick the low-E (the sheet says ' + val(r, 'Low-E') + ')');
     var frame = /anod/.test(f) ? 'clear anodized' : PGT_FRAMES.vinyl.concat(PGT_FRAMES.aluminum).filter(function (k) { return k === f; })[0];
     if (frame) t.frame = frame; else if (f) check.push((val(r, 'Room') || 'Opening') + ': pick the frame color (the sheet says ' + f + ')');
     return t;
@@ -1606,7 +1616,7 @@ function pgtFillFromMeasure(rows, rates) {
   say('Frame finish', function (v) { return v.toLowerCase() + ' frame'; });
   say('Glass', function (v) { return v.toLowerCase() + ' glass'; });
   say('Insulated', function (v) { return mono(v) ? 'mono glass' : 'insulated'; });
-  say('Low-E', function (v) { return no(v) ? 'no low-E' : 'low-E' + (v.indexOf(',') > 0 ? ' (' + v.split(',')[1].trim().toLowerCase() + ')' : ''); });
+  say('Low-E', function (v) { return PGT_COATS[lowE(v)] ? PGT_COATS[lowE(v)] + ' low-E' : no(v) ? 'no low-E' : 'low-E' + (v.indexOf(',') > 0 ? ' (' + v.split(',')[1].trim().toLowerCase() + ')' : ''); });
   say('Screen', function (v) { return no(v) ? 'no screen' : 'box screen'; });
   say('Grids', function (v) { return no(v) ? 'no grids' : 'grids ' + v; });
   return { openings: openings, check: check, says: says.join(', '), file: all('Sheet file')[0] || '',
@@ -3096,7 +3106,7 @@ function pickSeries(series) {
     if (s === before[i]) return;
     delete opt.costs[i]; delete opt.lists[i];
     const t = opt.tbl[i];
-    if (t) { if (t.frame && !PGT_FRAMES[pgtVinyl(s) ? 'vinyl' : 'aluminum'].includes(t.frame)) t.frame = ''; if (t.coat && t.glass !== 't14') t.coat = t.coat === pgtUsualCoat(before[i]) || t.coat === pgtUsualCoat(s) ? '' : t.coat; }
+    if (t && t.frame && !PGT_FRAMES[pgtVinyl(s) ? 'vinyl' : 'aluminum'].includes(t.frame)) t.frame = '';
     unitsOf(x).forEach(u => { delete opt.units[u.id]; }); opt.mulls = {};
     if (pgtKind(s) === pgtKind(before[i])) return;
     if (S.options.some(y => pickedTemplate(x, seriesOf(y, i)))) return;
