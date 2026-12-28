@@ -1202,82 +1202,184 @@ if (typeof module !== 'undefined') {
     PGT_TINTS: PGT_TINTS, PGT_COATS: PGT_COATS, PGT_FRAMES: PGT_FRAMES, pgtUsualCoat: pgtUsualCoat, pgtGlass: pgtGlass, pgtFrameAsks: pgtFrameAsks, pgtNotPriced: pgtNotPriced, PGT_PRIVACY: PGT_PRIVACY, PGT_ADDS: PGT_ADDS, pgtHardware: pgtHardware, pgtDoorSetup: pgtDoorSetup, pgtHandleColor: pgtHandleColor, pgtLeadKey: pgtLeadKey, pgtDay: pgtDay };
 }
 
+var PGT_COST_CODES = [
+  [100, 'LABOR', 'labor'], [110, 'INSTALLATION LABOR', 'labor'], [120, 'FABRICATION LABOR', 'labor'], [130, 'OVERTIME LABOR', 'labor'], [160, 'TAX-EXEMPT FAB', 'labor'],
+  [200, 'FRAMING AND ENTRANCES', 'materials'], [210, 'SPECIALTY HARDWARE', 'materials'], [220, 'FLATGLASS', 'materials'], [221, 'ANNEALED INSULATED GLASS', 'materials'],
+  [222, 'TEMPERED INSULATED GLASS', 'materials'], [230, 'SPECIALTY GLASS', 'materials'], [240, 'SEALANTS', 'materials'], [250, 'BRAKE METAL', 'materials'],
+  [260, 'SCREWS AND ACCESSORIES', 'materials'], [270, 'LOUVERS AND PANELS', 'materials'], [280, 'WINDOWS', 'materials'],
+  [300, 'EQUIPMENT', 'misc'], [310, 'SHOP DRAWINGS', 'misc'], [320, 'FREIGHT - CONTRACT', 'misc'], [330, 'TAX - ESTIMATED', 'misc'], [340, 'SPECIAL TOOLS', 'misc'],
+  [360, 'STORAGE', 'misc'], [370, 'INSURANCE', 'misc']
+].map(function (c) { return { code: c[0], name: c[1], group: c[2] }; });
 var PGT_SHEET = {
+  layout: 2,
   tab: 'Estimate',
   firstLine: 17, maxLines: 16,
   extrasRow: 35, maxExtras: 4,
-  sellCell: 'E49', priceCell: 'E50', costCell: 'C49', appSellCell: 'B53', checkCell: 'C53'
+  codesRow: 41,
+  unitCode: 200, otherCode: 260,
+  sellCell: 'H67', priceCell: 'H68', costCell: 'D67', appSellCell: 'C69', checkCell: 'D69'
 };
-function pgtSheetTemplate() {
+function pgtCodeRow(code) {
+  var i = PGT_COST_CODES.map(function (c) { return c.code; }).indexOf(Number(code));
+  return i < 0 ? 0 : PGT_SHEET.codesRow + i;
+}
+function pgtExtraCode(code) {
+  var c = PGT_COST_CODES.find(function (x) { return x.code === Number(code); });
+  return c && c.group === 'materials' ? c.code : PGT_SHEET.otherCode;
+}
+function pgtGrid(width) {
   var rows = [];
-  function put(r, cells) { while (rows.length < r) rows.push([null, null, null, null, null, null, null, null, null, null]); cells.forEach(function (v, i) { if (v !== undefined) rows[r - 1][i] = v; }); }
-  put(1, ['AGM Glass PGT estimate']);
-  put(2, ['Quote #', null, null, 'Date']);
-  put(3, ['Customer', null, null, 'Customer type']);
-  put(4, ['Job', null, null, 'ClearQuote #']);
-  put(5, ['Job address', null, null, 'Option']);
-  put(6, ['Blue cells are inputs (filled by the AGM Quote app, or by hand). Black cells are formulas.']);
-  put(8, ['Rates']);
-  put(9, ['Man-day', null, 'Source: AGM Rates – PGT, pgt.labor.man_day']);
-  put(10, ['Sealant per ft', null, 'pgt.sealant_per_ft']);
-  put(11, ['Screws per ft', null, 'pgt.screws_per_ft']);
-  put(12, ['Sales tax', null, 'AGM Rates – Common, tax.sales']);
-  put(13, ['Markup', null, 'pgt.markup for the customer type']);
-  put(14, ['Freight', null, 'pgt.freight']);
-  put(16, ['Room', 'Config', 'Width (in)', 'Height (in)', 'Qty', 'Man-days each', 'PGT net each', 'Perimeter (ft)', 'Man-days', 'PGT cost']);
-  for (var r = PGT_SHEET.firstLine; r < PGT_SHEET.firstLine + PGT_SHEET.maxLines; r++) {
-    put(r, [null, null, null, null, null, null, null,
-      '=IF(E' + r + '="","",2*(C' + r + '+D' + r + ')/12*E' + r + ')',
-      '=IF(E' + r + '="","",F' + r + '*E' + r + ')',
-      '=IF(E' + r + '="","",G' + r + '*E' + r + ')']);
+  return { rows: rows, put: function (r, cells) {
+    while (rows.length < r) rows.push(Array.from({ length: width }, function () { return null; }));
+    cells.forEach(function (v, i) { if (v !== undefined) rows[r - 1][i] = v; });
+  } };
+}
+function pgtSheetTemplate() {
+  var g = pgtGrid(11), put = g.put, _, r;
+  put(1, [_, 'AGM Glass PGT estimate']);
+  put(2, [_, 'Quote #', _, _, 'Date']);
+  put(3, [_, 'Customer', _, _, 'Customer type']);
+  put(4, [_, 'Job', _, _, 'ClearQuote #']);
+  put(5, [_, 'Job address', _, _, 'Option']);
+  put(6, [_, 'Blue cells are inputs (filled by the AGM Quote app, or by hand). Black cells are formulas.']);
+  put(8, [_, 'Rates']);
+  put(9, [_, 'Man-day', _, 'Source: AGM Rates – PGT, pgt.labor.man_day']);
+  put(10, [_, 'Sealant per ft', _, 'pgt.sealant_per_ft']);
+  put(11, [_, 'Screws per ft', _, 'pgt.screws_per_ft']);
+  put(12, [_, 'Sales tax', _, 'AGM Rates – Common, tax.sales']);
+  put(13, [_, 'Markup', _, 'pgt.markup for the customer type']);
+  put(14, [_, 'Freight', _, 'pgt.freight']);
+  put(16, ['Code', 'Room', 'Config', 'Width (in)', 'Height (in)', 'Qty', 'Man-days each', 'PGT net each', 'Perimeter (ft)', 'Man-days', 'PGT cost']);
+  var first = PGT_SHEET.firstLine, last = first + PGT_SHEET.maxLines - 1;
+  for (r = first; r <= last; r++) {
+    put(r, [_, _, _, _, _, _, _, _,
+      '=IF(F' + r + '="","",2*(D' + r + '+E' + r + ')/12*F' + r + ')',
+      '=IF(F' + r + '="","",G' + r + '*F' + r + ')',
+      '=IF(F' + r + '="","",H' + r + '*F' + r + ')']);
   }
-  var last = PGT_SHEET.firstLine + PGT_SHEET.maxLines - 1;
-  put(33, ['Total', null, null, null, null, null, null, '=SUM(H17:H' + last + ')', '=SUM(I17:I' + last + ')', '=SUM(J17:J' + last + ')']);
-  put(34, ['Other materials (description)', null, null, null, null, null, null, null, null, 'Amount']);
-  put(40, ['Item', 'Typed in', 'Cost', 'Markup', 'Sell']);
-  put(41, ['Install labor (man-days x rate)', null, '=I33*$B$9', '=$B$13', '=C41*D41']);
-  put(42, ['PGT doors and windows (ClearQuote net)', null, '=J33', '=$B$13', '=C42*D42']);
-  put(43, ['Sealant (perimeter x rate, or typed in)', null, '=IF(B43="",ROUND(H33*$B$10,2),B43)', '=$B$13', '=C43*D43']);
-  put(44, ['Screws (perimeter x rate, or typed in)', null, '=IF(B44="",ROUND(H33*$B$11,2),B44)', '=$B$13', '=C44*D44']);
-  put(45, ['Other materials', null, '=SUM(J35:J38)', '=$B$13', '=C45*D45']);
-  put(46, ['Materials', null, '=SUM(C42:C45)', null, '=SUM(E42:E45)']);
-  put(47, ['Sales tax on materials', null, '=C46*$B$12', '=$B$13', '=C47*D47']);
-  put(48, ['Freight', null, '=$B$14', '=$B$13', '=C48*D48']);
-  put(49, ['Total', null, '=C41+C46+C47+C48', null, '=E41+E46+E47+E48']);
-  put(50, ['Proposal price (sell rounded up to the dollar)', null, null, null, '=ROUNDUP(ROUND(E49,2),0)']);
-  put(51, ['Profit', null, null, null, '=E49-C49']);
-  put(52, ['Profit per man-day', null, null, null, '=IF(I33=0,0,E51/I33)']);
-  put(53, ['App sell (check)', null, '=IF(B53="","",IF(ABS(E49-B53)<0.01,"Matches the app","Differs from the app"))']);
-  return rows;
+  put(33, [_, 'Total', _, _, _, _, _, _, '=SUM(I17:I' + last + ')', '=SUM(J17:J' + last + ')', '=SUM(K17:K' + last + ')']);
+  put(34, [_, 'Other materials (description)', _, _, _, _, _, _, _, _, 'Amount']);
+  put(40, ['Code', 'Description', 'Typed in', 'Cost', '% of cost', 'Markup', 'Profit', 'Sell', 'Actual', 'Variance']);
+  PGT_COST_CODES.forEach(function (c, i) {
+    var n = PGT_SHEET.codesRow + i, extras = 'SUMIF($A$35:$A$38,A' + n + ',$K$35:$K$38)';
+    var own = 'SUMIF($A$17:$A$' + last + ',A' + n + ',$K$17:$K$' + last + ')+' + extras;
+    put(n, [c.code, c.name, _,
+      c.code === 110 ? '=IF(C' + n + '="",$J$33*$C$9,C' + n + ')'
+        : c.code === 240 ? '=IF(C' + n + '="",ROUND($I$33*$C$10,2),C' + n + ')+' + extras
+          : c.code === 260 ? '=IF(C' + n + '="",ROUND($I$33*$C$11,2),C' + n + ')+' + extras
+            : c.code === 320 ? '=IF(C' + n + '="",$C$14+' + extras + ',C' + n + ')'
+              : c.code === 330 ? '=IF(C' + n + '="",$D$65*$C$12,C' + n + ')' : '=IF(C' + n + '="",' + own + ',C' + n + ')',
+      '=IF($D$67=0,0,D' + n + '/$D$67)', '=$C$13', '=H' + n + '-D' + n, '=D' + n + '*F' + n, _, '=IF(I' + n + '="","",D' + n + '-I' + n + ')']);
+  });
+  [[64, 'TOTAL LABOR COST', 41, 45], [65, 'TOTAL MATERIALS COST', 46, 56], [66, 'TOTAL MISCELLANEOUS ITEMS', 57, 63], [67, 'TOTAL JOB COST', 64, 66]].forEach(function (t) {
+    var sum = function (c) { return '=SUM(' + c + t[2] + ':' + c + t[3] + ')'; };
+    put(t[0], [_, t[1], _, sum('D'), sum('E'), _, sum('G'), sum('H'), sum('I'), sum('J')]);
+  });
+  put(68, [_, 'JOB QUOTE (sell rounded up to the dollar)', _, _, _, _, _, '=ROUNDUP(ROUND(H67,2),0)']);
+  put(69, [_, 'App sell (check)', _, '=IF(C69="","",IF(ABS(H67-C69)<0.01,"Matches the app","Differs from the app"))']);
+  put(70, [_, 'SQUARE FEET', _, '=SUMPRODUCT(D17:D32,E17:E32,F17:F32)/144']);
+  put(71, [_, 'SQUARE FOOT COST', _, '=IF(D70=0,0,D67/D70)']);
+  put(72, [_, 'SQUARE FOOT SELL', _, '=IF(D70=0,0,H67/D70)']);
+  put(73, [_, 'TOTAL MAN DAYS', _, '=J33']);
+  put(74, [_, 'PROFIT PER MAN DAY', _, '=IF(J33=0,0,G67/J33)']);
+  put(75, [_, 'SALES PER MAN DAY', _, '=IF(J33=0,0,H67/J33)']);
+  return g.rows;
 }
 function pgtSheetInputs(job, opt, item, rates) {
   var out = [];
   function put(a1, rows) { out.push({ range: a1, values: rows }); }
   var c = job.customer || {};
-  var ov = Object.assign({}, job.overrides || {}, opt.overrides || {});
   var lines = opt.lines || [];
   if (lines.length > PGT_SHEET.maxLines) throw new Error('More than ' + PGT_SHEET.maxLines + ' PGT lines in one option: the estimate sheet has room for ' + PGT_SHEET.maxLines);
   var extras = opt.extras || [];
   if (extras.length > PGT_SHEET.maxExtras) throw new Error('More than ' + PGT_SHEET.maxExtras + ' other materials in one option');
   var t = item.totals;
-  put('B2:B5', [["'" + (job.quoteNumber || '')], [c.name || ''], [job.jobName || ''], [job.address || '']]);
-  put('E2:E5', [[job.date || ''], [String(job.customerType || '')], ["'" + (job.pgtQuote || '')], [item.label]]);
-  put('B9:B14', [[item.labor.rate], [rates.get('pgt.sealant_per_ft')], [rates.get('pgt.screws_per_ft')], [t.taxRate], [t.markup], [t.freight]]);
-  var grid = pgtSheetRows(job, item, false);
+  put('C2:C5', [["'" + (job.quoteNumber || '')], [c.name || ''], [job.jobName || ''], [job.address || '']]);
+  put('F2:F5', [[job.date || ''], [String(job.customerType || '')], ["'" + (job.pgtQuote || '')], [item.label]]);
+  put('C9:C14', [[item.labor.rate], [rates.get('pgt.sealant_per_ft')], [rates.get('pgt.screws_per_ft')], [t.taxRate], [t.markup], [t.freight]]);
+  var grid = pgtSheetRows(job, item, false), from = PGT_SHEET.extrasRow, to = from + extras.length - 1;
   if (grid.length > PGT_SHEET.maxLines) grid = pgtSheetRows(job, item, true);
-  if (grid.length) put('A' + PGT_SHEET.firstLine + ':G' + (PGT_SHEET.firstLine + grid.length - 1), grid);
+  if (grid.length) put('A' + PGT_SHEET.firstLine + ':H' + (PGT_SHEET.firstLine + grid.length - 1), grid.map(function (row) { return [PGT_SHEET.unitCode].concat(row); }));
   if (extras.length) {
-    put('A' + PGT_SHEET.extrasRow + ':A' + (PGT_SHEET.extrasRow + extras.length - 1), extras.map(function (x) { return [x.description || 'Other materials']; }));
-    put('J' + PGT_SHEET.extrasRow + ':J' + (PGT_SHEET.extrasRow + extras.length - 1), extras.map(function (x) { return [Number(x.amount) || 0]; }));
+    put('A' + from + ':B' + to, extras.map(function (x) { return [pgtExtraCode(x.code), x.description || 'Other materials']; }));
+    put('K' + from + ':K' + to, extras.map(function (x) { return [Number(x.amount) || 0]; }));
   }
-  if (opt.sealant !== null && opt.sealant !== undefined && opt.sealant !== '') put('B43', [[Number(opt.sealant)]]);
-  if (opt.screws !== null && opt.screws !== undefined && opt.screws !== '') put('B44', [[Number(opt.screws)]]);
+  if (opt.sealant !== null && opt.sealant !== undefined && opt.sealant !== '') put('C' + pgtCodeRow(240), [[Number(opt.sealant)]]);
+  if (opt.screws !== null && opt.screws !== undefined && opt.screws !== '') put('C' + pgtCodeRow(260), [[Number(opt.screws)]]);
   var mk = t.markupBy || {};
-  [['D41', 'labor'], ['D42', 'doors'], ['D43', 'materials'], ['D44', 'materials'], ['D45', 'materials'], ['D47', 'tax'], ['D48', 'freight']].forEach(function (p) {
-    if (mk[p[1]] !== undefined && mk[p[1]] !== t.markup) put(p[0], [[mk[p[1]]]]);
+  PGT_COST_CODES.forEach(function (x) {
+    var k = x.group === 'labor' ? 'labor' : x.code === PGT_SHEET.unitCode ? 'doors' : x.group === 'materials' ? 'materials' : x.code === 330 ? 'tax' : x.code === 320 ? 'freight' : '';
+    if (k && mk[k] !== undefined && mk[k] !== t.markup) put('F' + pgtCodeRow(x.code), [[mk[k]]]);
   });
   put(PGT_SHEET.appSellCell, [[t.sellExact]]);
   return out;
+}
+var PGT_TMK = { tab: 'TMK breakdown', firstRow: 47, maxRows: 24 };
+function pgtPanels(series, config) {
+  var S = PGT_SERIES[String(series || '').toUpperCase()], kind = S ? S.kind : 'patio door';
+  var m = String(config || '').toUpperCase().replace(/[^A-Z]/g, '').match(/^[XOFP]+/);
+  return m ? m[0].length : /patio|French|sliding|single hung/.test(kind) ? 2 : 1;
+}
+function pgtTmkTemplate() {
+  var g = pgtGrid(7), put = g.put, _, r, a = PGT_TMK.firstRow, z = a + PGT_TMK.maxRows - 1, tot = z + 1;
+  var sold = function (c) { return 'SUMPRODUCT($A$' + a + ':$A$' + z + ',' + c + '$' + a + ':' + c + '$' + z + ')'; };
+  put(2, ['JOB:']); put(3, ['DATE:']); put(4, ['WO#:']);
+  put(6, [_, 'MATERIAL ']);
+  put(7, [_, 'PO#', 'AMOUNT', 'VENDOR', _, 'DOOR & FRAME PREP']);
+  put(8, [_, '=IF(B4="","","CG"&B4)', '=IF(C39="",C' + tot + ',C39)-F8-F9', '=IF(C8=0,"","PGT")', _, '=D' + tot + '*C40', 'FRAME PREP']);
+  put(9, [_, _, _, _, _, '=E' + tot + '*C40', 'DOOR PREP']);
+  put(10, [_, _, _, _, _, _, 'FREIGHT']);
+  put(18, [_, 'LABOR', _, _, _, '=SUM(F8:F17)', 'TOTAL']);
+  put(19, [_, 'DATE', 'HOURS', 'AMOUNT', 'NAMES:']);
+  for (r = 20; r <= 26; r++) put(r, [_, _, _, '=C' + r + '*$C$41']);
+  put(27, [_, _, '=IF(SUM(C20:C26)=0,F' + tot + '*C42,SUM(C20:C26))', '=C27*$C$41', '=IF(AND(SUM(C20:C26)=0,C27>0),"TOTAL (as quoted)","TOTAL")']);
+  put(29, [_, 'TMK', '=SUM(C8:C17)']);
+  put(30, [_, 'TAX', '=C29*$C$43']);
+  put(31, [_, 'EXEMPT', '=C33-C29-C30-C32']);
+  put(32, [_, 'LABOR', '=D27']);
+  put(33, [_, 'TOTAL', '=G' + tot]);
+  put(36, ['BELOW HERE FEEDS THE FORM ABOVE AND IS NOT PART OF IT']);
+  put(37, ['When the job is done: work order # in B4, actual hours in rows 20 to 26, and in column A below how many of each sold.']);
+  put(39, [_, 'PGT confirmation', _, '=IF(C39="","Total on PGT\'s confirmation. Blank = as quoted.",IF(ROUND(C39-C' + tot + ',2)=0,"Same as quoted","$"&TEXT(ABS(C39-C' + tot + '),"#,##0.00")&IF(C39>C' + tot + '," more"," less")&" than quoted"))']);
+  put(40, [_, 'Prep per panel', _, 'AGM Rates – PGT, pgt.tmk.prep_per_panel']);
+  put(41, [_, 'Labor per hour', _, 'pgt.tmk.labor_hour']);
+  put(42, [_, 'Hours per man-day', _, 'pgt.tmk.hours_per_man_day']);
+  put(43, [_, 'Sales tax', _, 'AGM Rates – Common, tax.sales']);
+  put(44, ['Job cost codes: TMK 200, prep 160, labor 110, tax 330.']);
+  put(46, ['SOLD', 'EACH OPENING', 'PGT COST', 'FRAME PANELS', 'DOOR PANELS', 'MAN-DAYS', 'PRICE']);
+  put(tot, [_, 'SOLD, TOTAL', '=' + sold('C'), '=' + sold('D'), '=' + sold('E'), '=' + sold('F'), '=' + sold('G')]);
+  return g.rows;
+}
+function pgtTmkRows(job, items, short, adds) {
+  var many = items.length > 1, rows = [];
+  items.forEach(function (it, n) {
+    var head = many ? 'Option ' + (it.key || n + 1) : '', mine = (it.openings || []).map(function (op, i) {
+      var o = (job.openings || [])[op.opening] || {}, ls = it.pgtLines.filter(function (l) { return l.opening === op.opening; });
+      var row = [op.qty, [head, [o.room, op.multi ? 'multipart' : o.config].filter(Boolean).join(' ')].filter(Boolean).join(': ') || 'Opening ' + (op.opening + 1), 0, 0, 0, Number(o.manDays) || 0,
+        (it.proposal.priceLines[i] || it.proposal.priceLine).price];
+      ls.forEach(function (l) {
+        row[2] += l.net * l.qty / op.qty;
+        if (!l.mull) row[/door/i.test((PGT_SERIES[String(l.series).toUpperCase()] || { kind: 'door' }).kind) ? 4 : 3] += pgtPanels(l.series, l.config) * l.qty / op.qty;
+      });
+      return row;
+    });
+    if (short) mine = [mine.reduce(function (a, r) { return a.map(function (v, k) { return k < 2 ? v : v + r[k] * r[0]; }); }, [1, head || 'All openings', 0, 0, 0, 0, 0])];
+    rows = rows.concat(mine);
+    if (adds) (it.adds || []).forEach(function (x) {
+      rows.push(['', [head, 'ADD ' + x.label.toLowerCase() + ', ' + (((job.openings || [])[x.opening] || {}).room || 'opening ' + (x.opening + 1))].filter(Boolean).join(': '), x.net, 0, 0, 0, x.price]);
+    });
+  });
+  return rows.map(function (r) { r[2] = Math.round(r[2] * 100) / 100; if (many) r[0] = ''; return r; });
+}
+function pgtTmkInputs(job, priced, rates) {
+  var items = priced.items, c = job.customer || {}, rows = pgtTmkRows(job, items, false, true), rate = function (k) { return [rates.has(k) ? Number(rates.get(k)) : '']; };
+  if (rows.length > PGT_TMK.maxRows) rows = pgtTmkRows(job, items, true, true);
+  if (rows.length > PGT_TMK.maxRows) rows = pgtTmkRows(job, items, true, false);
+  return [
+    { range: 'B2', values: [[[c.name, job.jobName].map(function (x) { return String(x || '').trim(); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(', ')]] },
+    { range: 'C40:C43', values: [rate('pgt.tmk.prep_per_panel'), rate('pgt.tmk.labor_hour'), rate('pgt.tmk.hours_per_man_day'), rate('tax.sales')] },
+    { range: 'A' + PGT_TMK.firstRow + ':G' + (PGT_TMK.firstRow + rows.length - 1), values: rows }
+  ];
 }
 function pgtSheetRows(job, item, short) {
   var rows = [];
@@ -1397,7 +1499,8 @@ function pgtSavePayload(job, priced, rates, opts) {
   var title = [job.quoteNumber, job.jobName || (job.customer || {}).name].filter(Boolean).join(' ');
   return {
     folderName: pgtFolderName(job), title: title || 'PGT estimate',
-    tabs: tabs, doc: pgtProposalFields(job, priced, opts.edits),
+    layout: PGT_SHEET.layout,
+    tabs: tabs, breakdown: { tab: PGT_TMK.tab, writes: pgtTmkInputs(job, priced, rates) }, doc: pgtProposalFields(job, priced, opts.edits),
     log: pgtLogRows(job, priced, opts.rateNote, opts.stamp || new Date().toLocaleString('en-US')),
     pdf: !!opts.pdf
   };
@@ -1476,7 +1579,7 @@ function pgtFillFromMeasure(rows, rates) {
     tables: tables };
 }
 if (typeof module !== 'undefined') {
-  module.exports = { PGT_SHEET: PGT_SHEET, pgtSheetTemplate: pgtSheetTemplate, pgtSheetInputs: pgtSheetInputs, pgtSheetRows: pgtSheetRows, pgtSheetTabName: pgtSheetTabName,
+  module.exports = { PGT_SHEET: PGT_SHEET, PGT_COST_CODES: PGT_COST_CODES, PGT_TMK: PGT_TMK, pgtTmkTemplate: pgtTmkTemplate, pgtTmkInputs: pgtTmkInputs, pgtPanels: pgtPanels, pgtSheetTemplate: pgtSheetTemplate, pgtSheetInputs: pgtSheetInputs, pgtSheetRows: pgtSheetRows, pgtSheetTabName: pgtSheetTabName,
     pgtPriceLineText: pgtPriceLineText, pgtPriceList: pgtPriceList, pgtAddList: pgtAddList, pgtLongDate: pgtLongDate, pgtProposalFields: pgtProposalFields,
     pgtFolderName: pgtFolderName, pgtLogRows: pgtLogRows, pgtSavePayload: pgtSavePayload,
     pgtJobName: pgtJobName, pgtFillFromSchedule: pgtFillFromSchedule, pgtFillFromMeasure: pgtFillFromMeasure };
@@ -2484,7 +2587,7 @@ function historyPgtState(rows, save, today, size) {
   });
   const options = job.options.map((o, k) => {
     const opt = { key: text(o.key) || String(k + 1), series: text(o.series), sers: {}, label: text(o.label), costs: {}, lists: {}, off: {}, tbl: {}, units: {}, mulls: {},
-      extras: (o.extras || []).map(x => ({ description: text(x.description), amount: text(x.amount) })), sealant: text(o.sealant), screws: text(o.screws) };
+      extras: (o.extras || []).map(x => ({ description: text(x.description), amount: text(x.amount), code: /^\d+$/.test(x.code) ? text(x.code) : '' })), sealant: text(o.sealant), screws: text(o.screws) };
     openings.forEach((x, i) => { opt.off[i] = true; });
     (o.lines || []).forEach(l => {
       const i = l.opening; delete opt.off[i];
@@ -2640,7 +2743,7 @@ function toJob() {
       ? { opening: i, pgtLine: i + 1, series: seriesOf(o, i), units: unitsOf(S.openings[i]).map(u => { const x = unitOf(o, u.id); return { series: unitSeries(o, u), pgtCost: numOr(x.cost), pgtList: numOr(x.list), table: tblOf(o, u.id) }; }),
         mulls: Object.fromEntries(Object.entries(o.mulls).filter(([, v]) => numOr(v) !== null).map(([k, v]) => [k, Number(v)])) }
       : { opening: i, pgtLine: i + 1, series: seriesOf(o, i), pgtCost: numOr(o.costs[i]), pgtList: numOr(o.lists[i]), table: tblOf(o, i) }),
-    extras: o.extras.filter(x => x.description || Number(x.amount)).map((x, k) => ({ code: 'extra' + (k + 1), description: x.description || 'Other materials', amount: Number(x.amount) || 0 })),
+    extras: o.extras.filter(x => x.description || Number(x.amount)).map(x => ({ code: String(pgtExtraCode(x.code)), description: x.description || 'Other materials', amount: Number(x.amount) || 0 })),
     sealant: o.sealant === '' ? null : o.sealant, screws: o.screws === '' ? null : o.screws
   }));
   const P = {};
@@ -3396,7 +3499,7 @@ function renderOption() {
     ${S.openings.map(openingRows).join('')}
     </tbody></table></div>
     <h3>Other materials</h3>
-    ${o.extras.map((x, k) => `<div class="grid" style="margin-bottom:8px"><label class="f wide">Description<input data-xd="${k}" value="${esc(x.description)}" autocomplete="off"></label><label class="f">Amount<input data-xa="${k}" value="${esc(x.amount)}" inputmode="decimal" autocomplete="off"></label><button class="btn sm" type="button" data-rm-x="${k}" style="align-self:end">Remove</button></div>`).join('')}
+    ${o.extras.map((x, k) => `<div class="grid" style="margin-bottom:8px"><label class="f wide">Description<input data-xd="${k}" value="${esc(x.description)}" autocomplete="off"></label><label class="f">Cost code<select data-xc="${k}">${PGT_COST_CODES.filter(c => c.group === 'materials').map(c => `<option value="${c.code}" ${c.code === pgtExtraCode(x.code) ? 'selected' : ''}>${c.code} ${esc(c.name.charAt(0) + c.name.slice(1).toLowerCase())}</option>`).join('')}</select></label><label class="f">Amount<input data-xa="${k}" value="${esc(x.amount)}" inputmode="decimal" autocomplete="off"></label><button class="btn sm" type="button" data-rm-x="${k}" style="align-self:end">Remove</button></div>`).join('')}
     <button class="btn add sm" type="button" id="addExtra">+ Other material</button>
     <details style="margin-top:12px"><summary>Sealant and screws typed in (instead of by the foot)</summary>
       <div class="grid" style="margin-top:8px"><label class="f">Sealant<input data-p="sealant" value="${esc(o.sealant)}" inputmode="decimal" autocomplete="off"></label><label class="f">Screws<input data-p="screws" value="${esc(o.screws)}" inputmode="decimal" autocomplete="off"></label></div></details>
@@ -3421,7 +3524,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset.off !== undefined) { const o = S.options[S.active]; if (t.checked) delete o.off[t.dataset.off]; else o.off[t.dataset.off] = true; save(); renderOption(); render(false); }
+  if (t.dataset.xc !== undefined) { S.options[S.active].extras[+t.dataset.xc].code = t.value; save(); render(false); }
+  else if (t.dataset.off !== undefined) { const o = S.options[S.active]; if (t.checked) delete o.off[t.dataset.off]; else o.off[t.dataset.off] = true; save(); renderOption(); render(false); }
   else if (t.dataset.tb) {
     const o = S.options[S.active], [i, k] = t.dataset.tb.split('.'), cur = tblOf(o, i);
     if (k === 't14') { cur.glass = t.checked ? 't14' : 'standard'; cur.coat = ''; cur.lowe = true; } else cur[k] = t.checked;
@@ -3461,7 +3565,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.tab) { S.active = +b.dataset.tab; matPick = null; save(); renderProduct(); renderOption(); renderOpenings(); render(false); }
   else if (b.dataset.rmOp) { if (sure(b)) { removeOpening(+b.dataset.rmOp); } }
   else if (b.dataset.rmX) { S.options[S.active].extras.splice(+b.dataset.rmX, 1); save(); renderOption(); render(false); }
-  else if (b.id === 'addExtra') { S.options[S.active].extras.push({ description: '', amount: '' }); save(); renderOption(); }
+  else if (b.id === 'addExtra') { S.options[S.active].extras.push({ description: '', amount: '', code: '' }); save(); renderOption(); }
   else if (b.id === 'rmOption') { if (sure(b)) { S.options.splice(S.active, 1); S.options.forEach((o, i) => { o.key = String(i + 1); }); S.active = 0; matPick = null; reshaped(); } }
   else if (b.id === 'addOption') addOption();
 });
