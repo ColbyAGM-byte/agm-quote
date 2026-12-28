@@ -1576,14 +1576,17 @@ function pgtJobName(v) {
     return !/^\s*((re-?|field\s+|final\s+)?measure(ment)?s?\b|site\s+visit\b|extra\s+help\b)/i.test(x);
   }).join(' - ').trim();
 }
-function pgtFillFromSchedule(S, r) {
-  var was = S.filled || {}, out = { filled: [], kept: [] };
+function pgtFillFromSchedule(S, r, n) {
+  var was = S.filled || {}, out = { filled: [], kept: [] }, other = !!(n && S.jobFor && S.jobFor !== n);
+  if (other) out.from = S.jobFor;
+  if (other && r.found) S.customer.attn = '';
+  if (n && r.found) S.jobFor = n;
   S.filled = {};
   [['name', 'customer', r.customer], ['phone', 'phone', r.phone], ['email', 'email', r.email],
     ['jobName', 'job name', pgtJobName(r.job)], ['address', 'address', r.address]].forEach(function (f) {
     var k = f[0], box = k === 'jobName' || k === 'address' ? S : S.customer, now = String(box[k] || '').trim();
     var v = r.found ? String(f[2] || '').trim() : '';
-    if (now && now !== was[k]) { if (v && v !== now) out.kept.push(f[1]); return; }
+    if (now && now !== was[k] && !(other && r.found)) { if (v && v !== now) out.kept.push(f[1]); return; }
     box[k] = v;
     if (v) { S.filled[k] = v; out.filled.push(f[1]); }
   });
@@ -2211,7 +2214,7 @@ function historyFind(jobs, text) {
 }
 function historyJobInputs(S) {
   const j = Object.assign({}, S, { thick: S.thick || '3/8' });
-  for (const k of ['showers', 'folder', 'active', 'example', 'filled', 'measure']) delete j[k];
+  for (const k of ['showers', 'folder', 'active', 'example', 'filled', 'jobFor', 'measure']) delete j[k];
   return j;
 }
 function historyShowerInputs(s) { const c = Object.assign({}, s); delete c.past; return c; }
@@ -2288,7 +2291,7 @@ function historyGlassState(rows, save, today) {
   historySame(rows, save);
   let state; try { state = JSON.parse(rows[0][16]); } catch (e) { state = null; }
   if (!state || !Array.isArray(state.pieces) || !(state.pieces.length || Object.keys(state.parts || {}).length || (state.other || []).length)) throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
-  ['id', 'signed', 'saved', 'filled', 'folder'].forEach(k => { delete state[k]; });
+  ['id', 'signed', 'saved', 'filled', 'jobFor', 'folder'].forEach(k => { delete state[k]; });
   state.pieces.forEach(p => { delete p.gridNote; });
   const id = historyFolderId(save);
   if (id) state.folder = { id, key: [state.quoteNumber, state.jobName].map(x => String(x || '').trim()).join('|') };
@@ -2333,8 +2336,9 @@ const hasParts = () => Object.keys(S.parts).length > 0 || S.other.length > 0;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
 S = Object.assign(newJob(), S || {}); if (!S.pieces.length && !hasParts()) S.pieces = [newPiece()];
 S.pieces = S.pieces.map(p => Object.assign(newPiece(), p));
+if (!S.jobFor && S.customer.name) S.jobFor = String(S.quoteNumber || '').replace(/\D/g, '');
 const KEPT = ['signed', 'saved', 'folder'];
-const SKIPS = { open: 0, signed: 0, saved: 0, folder: 0 };
+const SKIPS = { open: 0, signed: 0, saved: 0, folder: 0, jobFor: 0 };
 const same = x => JSON.stringify(Object.assign({}, SKIPS, x, SKIPS));
 cur = JSON.stringify(S);
 function save() {
@@ -2940,7 +2944,7 @@ $('saveBtn').addEventListener('click', async () => {
   btn.disabled = true; btn.textContent = 'Saving…'; note('Saving to the job folder…');
   try {
     const r = await saveGlass(p), a = (o, t) => o && /^https:/.test(o.viewUrl) ? `<a href="${esc(o.viewUrl)}" target="_blank" rel="noopener">${t}</a>` : '';
-    if (S === job) { rememberFolder(r.folder); S.saved = { folder: r.folder.viewUrl, at: new Date().toLocaleString('en-US') }; savedKey = key; save(); }
+    if (S === job) { rememberFolder(r.folder); S.saved = { folder: r.folder.viewUrl, at: new Date().toLocaleString('en-US') }; S.jobFor = digitsOf(S.quoteNumber); savedKey = key; save(); }
     note(`Saved. <span class="links">${a(r.folder, 'Folder')}${a(r.pdf, 'Proposal PDF')}<span class="cost">${a(r.estimate, 'Estimate')}</span></span>` + (f ? '' : '<br>The proposal PDF is not in it: ' + esc(why)), !f);
   } catch (e) {
     if (lost(e)) {
@@ -2982,11 +2986,12 @@ async function lookupQuote(auto) {
   try {
     const r = (await mcp.callTool('AGM', 'job_lookup', { n })).payload || {}; if (stale()) return;
     histAt = 0;
-    const got = pgtFillFromSchedule(S, r); save(); jobBoxes(); if (rates) render();
-    if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.noFolder ? ' and has no job folder' : '') + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.'; return; }
+    const got = pgtFillFromSchedule(S, r, n); save(); jobBoxes(); if (rates) render();
+    if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.noFolder ? ' and has no job folder' : '') + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.' + (got.from ? ' The customer boxes may still be ' + got.from + '\'s: check them.' : ''); return; }
     const folder = r.from === 'folder';
     msg.textContent = (got.filled.length ? 'Filled ' + got.filled.join(', ') + ' from ' + (folder ? 'the job folder' : 'the schedule') : (folder ? 'Job folder found' : 'On the schedule') + '; nothing blank to fill') + ' (' + r.title + (r.date ? ', ' + r.date : '') + ').' +
       (folder && r.contact ? ' Phone and email are from ' + r.contact + '.' : '') + (r.folders > 1 ? ' ' + r.folders + ' folders have this number: check the job name and address.' : '') +
+      (got.from ? ' ' + got.from + '\'s customer details were taken off. Sizes and other picks may still be from ' + got.from + ': check them, or use New job to start clean.' : '') +
       (got.kept.length ? ' Kept what you typed for ' + got.kept.join(', ') + '.' : '') + (!S.customer.email ? ' No email found for this job: type it in.' : '');
   } catch (e) { if (!stale()) msg.textContent = 'Look-up failed: ' + newer(String((e && e.message) || e)); }
   finally { if (looking === n) looking = ''; }
@@ -3092,7 +3097,7 @@ const PAST = {
       reds.length ? `<div class="flag red cost">Not priced today: ${reds.map(esc).join('; ')}</div>` : '',
       signedJobs().some(j => j.quoteNumber === state.quoteNumber) ? '<p class="note">This quote was signed on this tablet. For its deposit or receipt, open it under "Signed on this tablet" in the Job box; from here it opens unsigned.</p>' : ''] };
   },
-  open(state) { keepSigned(); S = state; more.corners = false; $('jobBox').open = false; save(); boot(); savedKey = same(S); }
+  open(state) { keepSigned(); S = state; S.jobFor = digitsOf(S.quoteNumber); more.corners = false; $('jobBox').open = false; save(); boot(); savedKey = same(S); }
 };
 function headerJob(quote, who) {
   quote = String(quote || '').trim(); who = String(who || '').trim();
@@ -3139,13 +3144,13 @@ function headerArrive() {
 }
 $('undoBtn').addEventListener('click', undo);
 function goFix() { ($('resCard').querySelector('.flag.red') || $('resCard')).scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-const carryOut = () => ({ quote: S.quoteNumber, name: S.customer.name, job: S.jobName, address: S.address, email: S.customer.email, phone: S.customer.phone });
+const carryOut = () => ({ quote: S.quoteNumber, name: S.customer.name, job: S.jobName, address: S.address, email: S.customer.email, phone: S.customer.phone, jobFor: S.jobFor });
 const carryHere = () => ({ quote: String(S.quoteNumber || '').trim(), blank: !S.quoteNumber && !S.customer.name && !S.pieces.some(p => p.width || p.height || p.stock) && !hasParts() && !S.shop, loses: '' });
 function carryIn(c, fresh) {
   histAt = 0; if (fresh) { keepSigned(); S = newJob(); }
   const started = !S.quoteNumber, put = (to, k, v) => { if (!to[k] && v) to[k] = v; };
   put(S, 'quoteNumber', c.quote); put(S, 'jobName', c.job); put(S, 'address', c.address); ['name', 'phone', 'email'].forEach(k => put(S.customer, k, c[k]));
-  save(); boot(); if (started) lookupQuote(true);
+  S.jobFor = S.jobFor || c.jobFor || digitsOf(S.quoteNumber); save(); boot(); if (started) lookupQuote(true);
 }
 function boot() { draw(); note(''); propNote(''); showSignedJobs(); $('qMsg').textContent = Q_HINT; if (rates && $('propBox').open) renderProposal(); }
 function start() { boot(); headerArrive(); }
