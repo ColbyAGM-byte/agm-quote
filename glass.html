@@ -436,7 +436,7 @@ if (typeof module !== 'undefined') {
   module.exports = { makeRates: makeRates, parseInches: parseInches, formatInches: formatInches, roundUpTo: roundUpTo,
     money: money, dollarsUp: dollarsUp, markupsFor: markupsFor, showerFees: showerFees, spellDollars: spellDollars };
 }
-var GLASS_ENGINE_VERSION = '0.5.0';
+var GLASS_ENGINE_VERSION = '0.6.0';
 var GLASS_NAMES = {
   CL: 'Clear', '270': 'Low-E 270 (light)', '366': 'Low-E 366 (dark)', HC: 'Low-E hard coat', BZ: 'Bronze', GY: 'Grey',
   SAT: 'Satin (frosted)', RN: 'Rain', P62: 'Obscure pattern 62', SD: 'Seedy', WR: 'Wire', GL: 'Greylite', TB: 'Tape back', PX: 'Plexiglass', LX: 'Lexan'
@@ -463,7 +463,9 @@ var GLASS_PER = { foot: 'per foot', sqft: 'per sq ft' };
 function glassCents(x) { return Math.round(x * 100 + (x < 0 ? -1e-6 : 1e-6)) / 100; }
 function glassBlock(x) { return roundUpTo(x, 2); }
 function glassNum(v) { return v === '' || v === null || v === undefined ? null : Number(String(v).replace(/[$,]/g, '')); }
-var GLASS_SHAPES = { rect: 'Rectangle', oos1: '1 corner out of square', oos2: '2 corners out of square', round: 'Round', pattern: 'Oval or other shape' };
+var GLASS_SHAPES = { rect: 'Rectangle', oos1: '1 corner out of square', oos2: '2 corners out of square', round: 'Round', oval: 'Oval', pattern: 'Other shape' };
+function glassIsShape(p) { return p.shape === 'round' || p.shape === 'oval' || p.shape === 'pattern'; }
+function glassAround(p, w, h) { return p.shape === 'round' || p.shape === 'oval' ? Math.PI * Math.sqrt((w * w + h * h) / 2) : 2 * (w + h); }
 var GLASS_EDGES = { none: 'No edge work', seam: 'Seamed', polish: 'Pencil polish', shape: 'Shape polish' };
 var GLASS_SIDES = {
   '4': ['all 4 sides', 2, 2], '2L': ['2 long sides', 2, 0], '2S': ['2 short sides', 0, 2], '1L': ['1 long side', 1, 0], '1S': ['1 short side', 0, 1],
@@ -495,15 +497,15 @@ function glassFab(p, row, fab, blockW, blockH) {
     if (amount && r.minPrice && amount < r.minPrice) amount = r.minPrice;
     out.push({ code: r ? r.code : '', flatglass: r ? r.flatglass : '', words: words, qty: qty, unit: r ? r.unit : '', price: price, amount: amount });
   }
-  var sides = p.shape === 'round' || p.shape === 'pattern' ? GLASS_SIDES['4'] : GLASS_SIDES[p.sides] || GLASS_SIDES['4'], inches = sides[1] * long + sides[2] * short;
-  var around = p.shape === 'round' || p.shape === 'pattern' ? ' all around' : ', ' + sides[0];
+  var sides = GLASS_SIDES[p.sides] || GLASS_SIDES['4'], inches = glassIsShape(p) ? glassAround(p, blockW, blockH) : sides[1] * long + sides[2] * short;
+  var around = glassIsShape(p) ? ' all around' : ', ' + sides[0];
   if (p.edge === 'polish') add(glassFabRow(fab, temp ? 'EDTP' : 'EDPP', row.thickness), inches, (temp ? 'polished edge' : 'pencil polish') + around);
   if (p.edge === 'shape') add(glassFabRow(fab, temp ? 'EDTSH' : 'EDSH', row.thickness), inches, 'shape polish' + around);
   if (p.edge === 'seam') add(fab.EDSM || null, inches, 'seamed edge' + around);
   var holes = Object.keys(GLASS_COUNTS).some(function (k) { return /^(hl|co)/.test(k) && Number(f[k]) > 0; });
   if (p.shape === 'oos1' || p.shape === 'oos2') add(fab['OOS-' + p.shape.slice(3)] || null, 1, GLASS_SHAPES[p.shape]);
   if (p.shape === 'round' && !temp) add(glassFabRow(fab, 'CIR', row.thickness), 1, 'round');
-  if (p.shape === 'pattern' || (p.shape === 'round' && temp)) add(temp ? glassFabRow(fab, 'PTNT', row.thickness) : glassFabRow(fab, 'PTN', row.thickness, holes ? '-H' : '-NH'), 1, p.shape === 'round' ? 'round' : 'cut to pattern');
+  if (glassIsShape(p) && (p.shape !== 'round' || temp)) add(temp ? glassFabRow(fab, 'PTNT', row.thickness) : glassFabRow(fab, 'PTN', row.thickness, holes ? '-H' : '-NH'), 1, p.shape === 'round' ? 'round' : p.shape === 'oval' ? 'oval, cut to pattern' : 'cut to pattern');
   Object.keys(GLASS_COUNTS).forEach(function (k) {
     var n = Number(f[k]) || 0, c = GLASS_COUNTS[k];
     if (n > 0) add(c[1] ? fab[c[1]] || null : glassFabRow(fab, c[0], row.thickness), n, n + ' ' + (n === 1 ? c[2] : c[3]));
@@ -514,15 +516,15 @@ function glassFab(p, row, fab, blockW, blockH) {
 var GLASS_OBE_SHAPES = { '1-6': 'Shapes 1-6', '7-40': 'Shapes 7-40', '52-75': 'Shapes 52-75', quote: 'Our own pattern' };
 function glassRadiusPiece(p, table, rates, discount, fab, obe) {
   var x = glassPiece(p, table, rates, discount, fab, obe);
-  if (!obe || !glassFromObe(p) || p.shape === 'round' || p.shape === 'pattern' || glassNum(p.price) !== null || glassNum(p.fabPrice) !== null) return x;
+  if (!obe || !glassFromObe(p) || glassIsShape(p) || glassNum(p.price) !== null || glassNum(p.fabPrice) !== null) return x;
   var list = glassPiece(Object.assign({}, p, { edge: 'polish', sides: '4' }), table, rates, discount, fab, null);
   return x.each && list.each > x.each && !list.checks.some(function (c) { return c.level === 'red'; }) ? list : x;
 }
 function glassFromObe(p) {
-  return p.product === 'table' && p.kind === 'mono' && !!p.tempered && (p.shape === 'round' || p.shape === 'pattern' || Number((p.fab || {}).rc) > 0);
+  return p.product === 'table' && p.kind === 'mono' && !!p.tempered && (glassIsShape(p) || Number((p.fab || {}).rc) > 0);
 }
 function glassObeFab(p, obe, fab, blockW, blockH) {
-  var t = p.thickness, f = p.fab || {}, out = [], around = 2 * (blockW + blockH), shaped = p.shape === 'round' || p.shape === 'pattern';
+  var t = p.thickness, f = p.fab || {}, out = [], around = 2 * (blockW + blockH), shaped = glassIsShape(p);
   function add(item, qty, words, code) {
     var r = obe.prices[item + ' ' + t] || null;
     out.push({ code: 'OBE', flatglass: code || (r ? r.flatglass : ''), words: words, qty: qty, unit: r ? r.unit : '', price: r ? r.price : null, amount: r ? glassCents(qty * r.price) : 0 });
@@ -530,7 +532,7 @@ function glassObeFab(p, obe, fab, blockW, blockH) {
   if (shaped) {
     if (p.edge === 'polish' || p.edge === 'shape') add(p.edge, around, (p.edge === 'shape' ? 'shape polish' : 'polished edge') + ' all around');
     if (p.shape === 'round') add('round', 1, 'round');
-    else if (p.obeShape && p.obeShape !== 'quote') add(p.obeShape, 1, 'cut to shape (OBE ' + p.obeShape + ')');
+    else if (p.obeShape && p.obeShape !== 'quote') add(p.obeShape, 1, (p.shape === 'oval' ? 'oval, ' : '') + 'cut to shape (OBE ' + p.obeShape + ')');
   } else add('radius', 1, Number(f.rc) + (Number(f.rc) === 1 ? ' radius corner' : ' radius corners') + ', all edges polished');
   ['nt', 'ntc', 'hls', 'hlm', 'hll', 'hlxl'].forEach(function (k) {
     var n = Number(f[k]) || 0, c = GLASS_COUNTS[k], old = glassFabRow(fab, c[0], t);
@@ -621,7 +623,7 @@ function glassPiece(p, table, rates, discount, fab, obe) {
   var stock = p.kind === 'stock', m = stock && p.stock ? String(p.stock).match(/-(\d+)X(\d+)$/) : null;
   var W = stock ? { value: m ? Number(m[1]) : 0 } : glassInches(p.width), H = stock ? { value: m ? Number(m[2]) : 0 } : glassInches(p.height);
   var w = W.value, h = H.value, qty = Number(p.qty), typed = glassNum(p.price), keep = 1 - (Number(discount) || 0) / 100;
-  var out = { label: label, row: row, width: w, height: h, qty: qty, each: 0, amount: 0, listEach: 0, sqft: 0, blockW: 0, blockH: 0, upcharge: 0, weight: null, checks: checks };
+  var out = { label: label, row: row, width: w, height: h, qty: qty, each: 0, amount: 0, listEach: 0, sqft: 0, blockW: 0, blockH: 0, upcharge: 0, shapeUp: 0, weight: null, checks: checks };
   if (!(qty > 0) || qty !== Math.round(qty)) { flag('red', 'qty', 'how many?'); qty = 0; }
   if (stock && !p.stock) flag('red', 'glass', 'pick the stock size.');
   else if (!row) flag('red', 'glass', 'the price list has no such glass. Pick another thickness or type.');
@@ -631,7 +633,7 @@ function glassPiece(p, table, rates, discount, fab, obe) {
   var fromObe = !!obe && glassFromObe(p), sheet = fromObe ? obe.prices['glass ' + p.glass + ' ' + p.thickness] || null : null;
   if (fromObe && !hand) rate = sheet ? sheet.price : null;
   if (row && rate === null) flag('red', 'price', (row.lami ? '' : row.description) + (fromObe ? ' isn\'t on OBE\'s price sheet. Get its price and type it.' : row.lami ? 'CGP quotes ' + row.lami + ' laminated each time, 3 to 4 weeks. Get its price and type your price per sq ft.' : ' has no price on the price list. Type one.'));
-  if (hand) flag('yellow', 'typed', 'price typed by hand' + (row && row.price !== null && !fromObe ? ' (the list says $' + row.price.toFixed(2) + ')' : '') + '. No minimum charge or oversize charge is added to it.');
+  if (hand) flag('yellow', 'typed', 'price typed by hand' + (row && row.price !== null && !fromObe ? ' (the list says $' + row.price.toFixed(2) + ')' : '') + '. No minimum, oversize or shape charge is added to it.');
   if (!row || !w || !h || rate === null) return out;
   var piece;
   if (stock) piece = glassCents(rate);
@@ -646,6 +648,8 @@ function glassPiece(p, table, rates, discount, fab, obe) {
     out.upcharge = over.pct;
     piece = glassCents(piece * (1 + over.pct));
     if (over.pct) flag('yellow', 'oversize', (fromObe ? 'OBE' : 'CGP') + ' oversize charge of ' + Math.round(over.pct * 100) + '% (' + over.why + ') is in the price.');
+    out.shapeUp = glassHasFab(p) && glassIsShape(p) && !hand && !fromObe ? rates.get('glass.upcharge.shape') : 0;
+    piece = glassCents(piece * (1 + out.shapeUp));
   }
   out.listEach = piece;
   out.each = glassCents(piece * keep);
@@ -660,8 +664,8 @@ function glassPiece(p, table, rates, discount, fab, obe) {
       if (missing.length) flag('red', 'price', 'no price on the list for ' + missing.map(function (x) { return x.words; }).join(', ') + ' on ' + row.thickness + (row.tempered ? ' tempered' : '') + '. Type one for the edges and holes.');
     }
     out.listEach = piece; out.each = glassCents(out.each + out.fabEach);
-    var shaped = p.shape === 'round' || p.shape === 'pattern';
-    if (fromObe && p.shape === 'pattern' && !typedFab) {
+    var shaped = glassIsShape(p);
+    if (fromObe && shaped && p.shape !== 'round' && !typedFab) {
       if (!p.obeShape) flag('red', 'shape', 'pick the shape in OBE\'s catalog.');
       else if (p.obeShape === 'quote') flag('red', 'shape', 'OBE quotes tops cut to our own pattern. Get its price and type it for the edges and holes.');
     }
@@ -770,10 +774,10 @@ function glassTicketText(job, result, parts) {
   if (job.quoteNumber) out.push('Quote ' + job.quoteNumber);
   out.push(job.install === false ? 'FURNISH ONLY' : 'FURNISH AND INSTALL');
   it.pieces.forEach(function (r, i) {
-    var p = job.pieces[i], size = p.kind === 'stock' ? '' : ' ' + formatInches(r.width) + ' X ' + formatInches(r.height);
+    var p = job.pieces[i], size = p.kind === 'stock' ? '' : ' ' + formatInches(r.width) + ' X ' + formatInches(r.height) + (r.fab && p.shape === 'oval' ? ' Ellipse' : '');
     out.push((p.place ? p.place.toUpperCase() + '\n' : '') + r.qty + '  ' + (r.row ? r.row.flatglass || r.row.code : '?') + size + '  ' + glassWords(p, r.row) + '  ' + usd(r.each) + ' ea  ' + usd(r.amount));
-    if (r.fab && (p.shape === 'pattern' || p.shape === 'round')) out.push('   CUT TO PATTERN: SEE DRAWING / TEMPLATE');
-    (r.fab || []).forEach(function (x) { out.push('   ' + x.qty + '  ' + (x.flatglass || '?') + '  ' + x.words + (x.unit === 'inch' ? ' (' + x.qty + ' inches)' : '')); });
+    if (r.fab && glassIsShape(p)) out.push('   CUT TO PATTERN: SEE DRAWING / TEMPLATE');
+    (r.fab || []).forEach(function (x) { var n = Math.round(x.qty * 100) / 100; out.push('   ' + n + '  ' + (x.flatglass || '?') + '  ' + x.words + (x.unit === 'inch' ? ' (' + n + ' inches)' : '')); });
   });
   var part = function (l) { return glassPartCode(l, parts) + (l.code === 'OTHER' ? ' ' + l.description : ''); };
   it.lines.slice(it.pieces.length).forEach(function (l) { out.push(l.qty + '  ' + part(l) + '  ' + usd(l.price) + ' ea  ' + usd(l.amount)); });
@@ -2156,7 +2160,7 @@ function glassFromTabs(t) {
   var out = { rates: all, table: glassTable(rows(t.prices)), extra: { fab: glassList(rows(t.fab)), parts: glassList(rows(t.parts)), obe: obe } };
   var short = [['the price table', out.table], ['edges and holes', out.extra.fab], ['parts', out.extra.parts], ['OBE prices', obe.prices]].filter(function (x) { return !Object.keys(x[1]).length; });
   if (short.length || !obe.minSqft) throw new Error(short.length ? short[0][0] + ' came back empty' : 'OBE\'s smallest charge is missing');
-  ['tax.sales', 'terms.deposit', 'fee.credit_card', 'glass.labor.man_hour', 'glass.labor.minimum', 'glass.sealant', 'glass.deposit_min'].forEach(function (k) { if (typeof all.get(k) !== 'number') throw new Error(k + ' is not a number'); });
+  ['tax.sales', 'terms.deposit', 'fee.credit_card', 'glass.labor.man_hour', 'glass.labor.minimum', 'glass.sealant', 'glass.upcharge.shape', 'glass.deposit_min'].forEach(function (k) { if (typeof all.get(k) !== 'number') throw new Error(k + ' is not a number'); });
   return out;
 }
 function glassPieceText(p, r) {
@@ -2479,7 +2483,7 @@ function undo() {
 const uniq = a => [...new Set(a)];
 const inches = f => parseInches(f);
 const impact = glassIsImpact, fits = (p, r) => r.kind === (impact(p) ? 'impact' : p.kind) && (!impact(p) || r.lami === p.lami) && (p.kind === 'lami' || r.tempered === p.tempered) && r.grids === !!(p.kind === 'ig' && p.grids);
-const hasFab = glassHasFab, isPlastic = p => p.kind === 'plastic', isWindow = p => !hasFab(p) && !isPlastic(p), isShape = p => p.shape === 'round' || p.shape === 'pattern';
+const hasFab = glassHasFab, isPlastic = p => p.kind === 'plastic', isWindow = p => !hasFab(p) && !isPlastic(p), isShape = glassIsShape;
 const glassesFor = p => { const have = uniq(rows.filter(r => fits(p, r)).map(r => r.glass)); return Object.keys(GLASS_NAMES).sort((a, b) => a === 'CL' ? -1 : b === 'CL' ? 1 : 0).filter(g => have.includes(g)); };
 const thickFor = p => rows.filter(r => fits(p, r) && r.glass === p.glass).sort((a, b) => inches(a.thickness) - inches(b.thickness));
 function settle(p) {
@@ -2511,7 +2515,7 @@ const PIC = {
 const PRODUCTS = { window: 'Window', patio: 'Patio door', hinge: 'Hinge door', table: 'Table top or shelf', mirror: 'Mirror', plastic: 'Plexiglass or Lexan' };
 function outline(p, x, y, w, h) {
   const a = 'fill="var(--glass)" stroke="currentColor" stroke-width="2"', f = p.fab || {}, plain = !hasFab(p), c = Math.min(w, h) * .14;
-  if (!plain && isShape(p)) return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="currentColor" stroke-dasharray="4 4" opacity=".5"/><ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" ${a}/>`;
+  if (!plain && isShape(p)) return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="currentColor" stroke-dasharray="4 4" opacity=".5"/>${p.shape === 'pattern' ? `<path d="M${x} ${y + h * .4}Q${x} ${y} ${x + w * .4} ${y}Q${x + w * .7} ${y} ${x + w * .75} ${y + h * .25}Q${x + w} ${y + h * .3} ${x + w} ${y + h * .65}Q${x + w} ${y + h} ${x + w * .6} ${y + h}H${x + w * .25}Q${x} ${y + h} ${x} ${y + h * .4}Z" ${a}/>` : `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" ${a}/>`}`;
   if (!plain && (p.shape === 'oos1' || p.shape === 'oos2')) return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="currentColor" stroke-dasharray="4 4" opacity=".5"/><path d="M${x} ${y}L${x + w} ${y + c}V${y + h}H${x + (p.shape === 'oos2' ? c / 2 : 0)}Z" ${a}/>`;
   const kinds = [].concat(...['rc', 'cc', 'ntc'].map(k => plain ? [] : Array(Math.min(Number(f[k]) || 0, 4)).fill(k)));
   const at = [[x, y, 1, 0, 0, 1], [x + w, y, 0, 1, -1, 0], [x + w, y + h, -1, 0, 0, -1], [x, y + h, 0, -1, 1, 0]];
@@ -2583,8 +2587,8 @@ function editor(p) {
     }
   }
   if (hasFab(p)) h += `<h3>Shape</h3><div class="chips">${Object.keys(GLASS_SHAPES).map(k => chip('shape', k, p.shape === k, GLASS_SHAPES[k])).join('')}</div>`;
-  if (p.shape === 'pattern' && glassFromObe(p)) h += `<h3>Which shape in OBE's shape catalog?</h3><div class="chips">${Object.keys(GLASS_OBE_SHAPES).map(k => chip('obeShape', k, p.obeShape === k, GLASS_OBE_SHAPES[k])).join('')}</div>`;
-  h += `<h3>${hasFab(p) && p.shape === 'pattern' ? 'Size in inches, at the widest and longest points' : 'Size in inches'}</h3><div class="size">${p.kind === 'stock' ? '' : hasFab(p) && p.shape === 'round' ? box('width', p.width, 'Across', 'data-dim inputmode="text"') : box('width', p.width, p.product === 'table' ? 'Length' : 'Width', 'data-dim inputmode="text"') + box('height', p.height, p.product === 'table' ? 'Width' : 'Height', 'data-dim inputmode="text"')}${box('qty', p.qty, 'How many', 'inputmode="numeric"')}</div><div class="fig" id="fig"></div><p class="note" id="pNote"></p>`;
+  if (isShape(p) && p.shape !== 'round' && glassFromObe(p)) h += `<h3>Which shape in OBE's shape catalog?</h3><div class="chips">${Object.keys(GLASS_OBE_SHAPES).map(k => chip('obeShape', k, p.obeShape === k, GLASS_OBE_SHAPES[k])).join('')}</div>`;
+  h += `<h3>${hasFab(p) && isShape(p) && p.shape !== 'round' ? 'Size in inches, at the widest and longest points' : 'Size in inches'}</h3><div class="size">${p.kind === 'stock' ? '' : hasFab(p) && p.shape === 'round' ? box('width', p.width, 'Across', 'data-dim inputmode="text"') : box('width', p.width, p.product === 'table' ? 'Length' : 'Width', 'data-dim inputmode="text"') + box('height', p.height, p.product === 'table' ? 'Width' : 'Height', 'data-dim inputmode="text"')}${box('qty', p.qty, 'How many', 'inputmode="numeric"')}</div><div class="fig" id="fig"></div><p class="note" id="pNote"></p>`;
   if (hasFab(p)) h += fabEditor(p);
   h += `<div class="grid" style="margin-top:12px;align-items:end">${box('place', p.place, 'Where it goes', 'placeholder="Kitchen, above the sink"')}<div class="cost">${box('price', p.price, p.kind === 'stock' ? 'Your own price each' : 'Your own price per sq ft', 'inputmode="decimal" placeholder="From the price list"')}</div>${hasFab(p) ? `<div class="cost">${box('fabPrice', p.fabPrice, 'Your own price for edges and holes, each', 'inputmode="decimal" placeholder="From the price list"')}</div>` : ''}</div>`;
   return h + `<div class="acts"><button class="btn sm" type="button" data-act="copy">Copy this piece</button><button class="btn sm" type="button" data-act="remove">${S.pieces.length > 1 ? 'Remove' : 'No glass on this job'}</button></div>`;
@@ -2612,7 +2616,7 @@ function render() {
     el.querySelector('[data-a]').textContent = x.amount ? usd(x.amount) : '';
     if (i !== S.open) return;
     $('fig').innerHTML = figure(p, x);
-    $('pNote').textContent = !x.each ? '' : (p.kind === 'stock' ? '' : 'Priced at ' + x.blockW + ' x ' + x.blockH + ', ' + (Math.round(x.sqft * 100) / 100) + ' sq ft' + (x.minimum ? ' (minimum charge)' : '') + '. ') + usd(x.each) + ' each' + (x.fabEach ? ', ' + usd(x.fabEach) + ' of it for edges and holes' : '') + (x.weight ? ', about ' + x.weight + ' lb' : '') + '.';
+    $('pNote').textContent = !x.each ? '' : (p.kind === 'stock' ? '' : 'Priced at ' + x.blockW + ' x ' + x.blockH + ', ' + (Math.round(x.sqft * 100) / 100) + ' sq ft' + (x.minimum ? ' (minimum charge)' : '') + (x.shapeUp ? ', plus ' + Math.round(x.shapeUp * 100) + '% on the glass for the shape' : '') + '. ') + usd(x.each) + ' each' + (x.fabEach ? ', ' + usd(x.fabEach) + ' of it for edges and holes' : '') + (x.weight ? ', about ' + x.weight + ' lb' : '') + '.';
     for (const k of ['width', 'height']) if ($('p_' + k)) $('p_' + k).classList.toggle('bad', !!glassInches(p[k]).error);
   });
   const names = it.lines.map((l, i) => `<div><span>${esc(l.location || l.description)}<small>${l.location ? esc(l.description) + '<br>' : ''}${l.qty} x ${usd(l.price)}</small></span><b>${usd(l.amount)}</b></div>`).join('');
