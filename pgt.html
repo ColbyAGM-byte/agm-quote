@@ -500,9 +500,10 @@ var PGT_LAYOUTS = {
   'sliding window': ['XO', 'OX', 'XOX']
 };
 function pgtConfig(v) { return String(v || '').replace(/\s/g, '').toUpperCase().replace(/0/g, 'O'); }
+function pgtPricedAs(config) { return { OX: 'XO', OXX: 'XXO' }[config] || config; }
 function pgtLayoutPriced(table, series, config) {
-  var s = String(series || '').trim().toUpperCase(), rows = (table || []).filter(function (r) { return r.product === s; }), c = pgtConfig(config);
-  return rows.length ? rows.some(function (r) { return r.config === (c === 'OX' ? 'XO' : c); }) : null;
+  var s = String(series || '').trim().toUpperCase(), rows = (table || []).filter(function (r) { return r.product === s; }), c = pgtPricedAs(pgtConfig(config));
+  return rows.length ? rows.some(function (r) { return r.config === c; }) : null;
 }
 function pgtCustomerKey(t) {
   var s = String(t || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
@@ -568,7 +569,7 @@ var PGT_ADDS = {
   lowe_max: { part: 'Energy Shield Max low-E' }, lowe_solar: { part: 'SolarControl low-E' }, lowe_gray: { part: 'Gray Energy Shield low-E' },
   obscure: { part: 'obscure glass', limited: true, maxHeight: 104 }, white_inter: { part: 'white interlayer', limited: true }, rain_sqft: { part: 'rain glass', by: 'sqft' },
   argon: { part: 'argon' }, grid: { part: 'flat grids' }, sill4_ft: { part: '4" sill riser', by: 'width_ft' }, sgp: { part: 'SGP glass' },
-  bettervue: { part: 'BetterVue mesh' }, handle_pvd: { part: 'satin nickel handle' }, key_lock: { part: 'key lock' }, thumb_lock: { part: 'thumb-turn lock' }
+  bettervue: { part: 'BetterVue mesh' }, handle_pvd: { part: 'satin nickel handle' }, key_lock: { part: 'key lock' }, thumb_lock: { part: 'thumb-turn lock' }, thumb_pvd: { part: 'satin nickel thumb-turn lock' }
 };
 function pgtGlass(series, t) {
   t = t || {};
@@ -602,7 +603,7 @@ function pgtFrameAsks(series, t) {
   if (!vinyl && pgtKind(series) === 'patio door' && pgtHandleColor(t) === 'satin nickel') asks.push({ col: 'handle_pvd', words: 'a satin nickel handle' });
   if (t.sill4) asks.push({ col: 'sill4_ft', words: 'a 4" sill riser' });
   if (t.keyLock) asks.push({ col: 'key_lock', words: 'a key lock' });
-  if (t.thumbLock) asks.push({ col: 'thumb_lock', words: 'a thumb-turn lock' });
+  if (t.thumbLock) asks.push({ col: !vinyl && pgtHandleColor(t) === 'satin nickel' ? 'thumb_pvd' : 'thumb_lock', words: 'a thumb-turn lock' });
   if (t.boxScreen && t.mesh === 'bettervue') asks.push({ col: 'bettervue', words: 'BetterVue mesh' });
   return asks;
 }
@@ -771,7 +772,7 @@ function pgtMeasuredFrame(text, rates, sizesAre) {
   return { size: Math.max(0, Math.min(large - off, small - Math.min(off, Number(rates.get('pgt.rule.field_gap'))))), spread: large - small };
 }
 function pgtListRows(rows) {
-  var num = ['width_min', 'width_max', 'height_min', 'height_max', 'base', 'glass', 'lowe', 'ss_package', 'box_screen', 'glass_t14', 'hd_rail_per_in', 'min_base', 'ui_min', 'ui_max'].concat(Object.keys(PGT_ADDS));
+  var num = ['width_min', 'width_max', 'height_min', 'height_max', 'base', 'glass', 'lowe', 'ss_package', 'box_screen', 'glass_t14', 'hd_rail_per_in', 'min_base', 'ui_min', 'ui_max', 'custom_config'].concat(Object.keys(PGT_ADDS));
   return (rows || []).filter(function (r) { return r && r.product; }).map(function (r) {
     var o = {};
     Object.keys(r).forEach(function (k) { o[k] = r[k]; });
@@ -797,7 +798,7 @@ function pgtListPrice(table, spec) {
   var door = /door/.test(S.kind || '');
   var configs = Array.from(new Set(rows.map(function (r) { return r.config; })));
   var cfg = String(spec.config || '').replace(/[\s-]/g, '').toUpperCase();
-  if (cfg.length === 2 && /^(XO|OX)$/.test(cfg)) cfg = 'XO';
+  cfg = pgtPricedAs(cfg);
   if (configs.length === 1 && configs[0] === '') cfg = '';
   else if (!cfg && configs.length === 1) cfg = configs[0];
   else if (!cfg) return { ok: false, msg: 'enter the config (' + configs.join(', ') + ')' };
@@ -845,6 +846,7 @@ function pgtListPrice(table, spec) {
     part('heavy-duty meeting rail', r.hd_rail_per_in * h);
     if (r.hd_rail_required && !o.hdRail) notes.push('heavy-duty meeting rail required at this height: added');
   }
+  if (r.custom_config) part('custom configuration charge', r.custom_config * parts.reduce(function (a, p) { return a + p.amount; }, 0));
   if (r.note && !/sub-band/.test(r.note)) notes.push(r.note);
   var list = money(parts.reduce(function (a, p) { return a + p.amount; }, 0));
   return { ok: true, list: list, parts: parts, notes: notes, row: r, config: cfg };
@@ -1076,7 +1078,8 @@ function pgtScreenAdds(ops, table, rates, k, names, yellow) {
       var look = table ? pgtListPrice(table, { series: it.series, config: it.config, width: it.w, height: it.h, opts: { boxScreen: true } }) : { ok: false }, d = pgtDiscount(it.series, rates).rate;
       var part = look.ok ? look.parts.filter(function (p) { return p.part === 'box screen'; })[0] : null;
       if (!part || d === null) { ok = false; return; }
-      list += part.amount; net += money(part.amount * (1 - d));
+      var amount = money(part.amount * (1 + (look.row.custom_config || 0)));
+      list += amount; net += money(amount * (1 - d));
     });
     if (!ok) { missing.push(op.o.room || 'Opening ' + (op.ln.opening + 1)); return; }
     items.push({ code: 'box_screen', opening: op.ln.opening, at: i, qty: op.qty, label: 'Box screen' + (doors.length > 1 ? 's' : ''), list: money(list), net: money(net), price: dollarsUp(money(net * k)) });
