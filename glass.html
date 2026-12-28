@@ -2241,16 +2241,16 @@ function historyPgtState(rows, save, today, size) {
   let job; try { job = JSON.parse(rows[0][16]); } catch (e) { job = null; }
   if (!job || !Array.isArray(job.openings) || !job.openings.length || !Array.isArray(job.options) || !job.options.length)
     throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
-  const text = v => v === null || v === undefined ? '' : String(v), dim = v => typeof v === 'number' && size ? size(v) : text(v);
+  const text = v => v === null || v === undefined ? '' : String(v), caps = v => text(v).trim().toUpperCase(), dim = v => typeof v === 'number' && size ? size(v) : text(v);
   const glass = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'privacy', 'argon', 'grid', 'gridText', 'sgp', 'frame', 'handle', 'boxScreen', 'screenAdd', 'mesh', 'sill4', 'keyLock', 'thumbLock'], unitId = (i, n) => 'uh' + i + 'n' + n;
   const c = job.customer || {}, lead = job.leadTime || {}, P = Object.assign({}, job.proposal);
   const openings = job.openings.map((o, i) => {
     const typed = o.measured || {}, opening = typed.width !== undefined || typed.height !== undefined; let n = 0;
-    const x = { room: text(o.room), config: text(o.config), width: opening ? text(typed.width) : dim(o.width), height: opening ? text(typed.height) : dim(o.height),
+    const x = { room: text(o.room), config: caps(o.config), width: opening ? text(typed.width) : dim(o.width), height: opening ? text(typed.height) : dim(o.height),
       sizeBy: opening ? 'opening' : 'frame', qty: o.qty || 1, manDays: text(o.manDays), multi: null };
     if (typed.widths || typed.heights) x.sheet = { widths: text(typed.widths), heights: text(typed.heights), notes: '' };
     if (o.multi) {
-      const groups = o.multi.groups.map(g => g.map(u => ({ id: unitId(i, n++), config: text(u.config), width: dim(u.width), height: dim(u.height) })));
+      const groups = o.multi.groups.map(g => g.map(u => ({ id: unitId(i, n++), config: caps(u.config), width: dim(u.width), height: dim(u.height) })));
       x.multi = { dir: o.multi.dir, mull: text(o.multi.mull), mullColor: o.multi.mullColor || 'W', mullWidth: text(o.multi.mullWidth), even: groups.flat().every(u => !u.width && !u.height), groups };
     }
     return x;

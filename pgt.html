@@ -116,6 +116,8 @@ td input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--b
 .multi{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
 .grp{margin:10px 0;padding:10px;border-radius:8px;background:var(--panel)}
 .unit{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:8px}
+.unit .typed{grid-column:1/-1;order:1}
+@media(max-width:560px){.unit{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.unit>:first-child{grid-column:1/-1}.unit .typed{order:0}}
 .evens{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
 .draw svg{display:block;margin:12px auto 0;max-width:100%;color:var(--ink)}
 .fc:empty{display:none}
@@ -175,6 +177,7 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
 .lays{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:8px;margin-top:10px}
 .lays button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;font-size:14px;font-weight:600;line-height:1.25}
 .lays svg{width:100%;height:78px}
+.lays small{font-size:12px;font-weight:400;color:var(--mute)}
 .other{margin-top:10px}.other summary{cursor:pointer;min-height:40px;padding-top:8px;color:var(--mute);font-size:14px}.other label{max-width:260px}
 #photoList{display:flex;flex-wrap:wrap;gap:8px}
 .ph{position:relative;margin-top:10px}.ph img{display:block;width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
@@ -460,6 +463,15 @@ var PGT_SERIES = {
   HR5510: { impact: true, kind: 'sliding window', vinyl: true }, HR5410: { impact: false, kind: 'sliding window', vinyl: true },
   SGD5470: { impact: false, kind: 'patio door', vinyl: true }, SGD5470NS: { impact: false, kind: 'patio door', vinyl: true }
 };
+var PGT_LAYOUTS = {
+  'patio door': ['XO', 'OX', 'OXO', 'XXO', 'OXX', 'XOX', 'OXXO'],
+  'sliding window': ['XO', 'OX', 'XOX']
+};
+function pgtConfig(v) { return String(v || '').replace(/\s/g, '').toUpperCase().replace(/0/g, 'O'); }
+function pgtLayoutPriced(table, series, config) {
+  var s = String(series || '').trim().toUpperCase(), rows = (table || []).filter(function (r) { return r.product === s; }), c = pgtConfig(config);
+  return rows.length ? rows.some(function (r) { return r.config === (c === 'OX' ? 'XO' : c); }) : null;
+}
 function pgtCustomerKey(t) {
   var s = String(t || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   if (s === 'pm' || s === 'property_manager' || s === 'propertymanager') return 'property_manager';
@@ -2456,16 +2468,16 @@ function historyPgtState(rows, save, today, size) {
   let job; try { job = JSON.parse(rows[0][16]); } catch (e) { job = null; }
   if (!job || !Array.isArray(job.openings) || !job.openings.length || !Array.isArray(job.options) || !job.options.length)
     throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
-  const text = v => v === null || v === undefined ? '' : String(v), dim = v => typeof v === 'number' && size ? size(v) : text(v);
+  const text = v => v === null || v === undefined ? '' : String(v), caps = v => text(v).trim().toUpperCase(), dim = v => typeof v === 'number' && size ? size(v) : text(v);
   const glass = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'privacy', 'argon', 'grid', 'gridText', 'sgp', 'frame', 'handle', 'boxScreen', 'screenAdd', 'mesh', 'sill4', 'keyLock', 'thumbLock'], unitId = (i, n) => 'uh' + i + 'n' + n;
   const c = job.customer || {}, lead = job.leadTime || {}, P = Object.assign({}, job.proposal);
   const openings = job.openings.map((o, i) => {
     const typed = o.measured || {}, opening = typed.width !== undefined || typed.height !== undefined; let n = 0;
-    const x = { room: text(o.room), config: text(o.config), width: opening ? text(typed.width) : dim(o.width), height: opening ? text(typed.height) : dim(o.height),
+    const x = { room: text(o.room), config: caps(o.config), width: opening ? text(typed.width) : dim(o.width), height: opening ? text(typed.height) : dim(o.height),
       sizeBy: opening ? 'opening' : 'frame', qty: o.qty || 1, manDays: text(o.manDays), multi: null };
     if (typed.widths || typed.heights) x.sheet = { widths: text(typed.widths), heights: text(typed.heights), notes: '' };
     if (o.multi) {
-      const groups = o.multi.groups.map(g => g.map(u => ({ id: unitId(i, n++), config: text(u.config), width: dim(u.width), height: dim(u.height) })));
+      const groups = o.multi.groups.map(g => g.map(u => ({ id: unitId(i, n++), config: caps(u.config), width: dim(u.width), height: dim(u.height) })));
       x.multi = { dir: o.multi.dir, mull: text(o.multi.mull), mullColor: o.multi.mullColor || 'W', mullWidth: text(o.multi.mullWidth), even: groups.flat().every(u => !u.width && !u.height), groups };
     }
     return x;
@@ -2567,6 +2579,7 @@ try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = nul
 if (!S || !Array.isArray(S.openings)) S = blankJob();
 if (!S.jobFor && S.customer.name) S.jobFor = String(S.quoteNumber || '').replace(/\D/g, '');
 S.options.forEach(o => { o.tbl = o.tbl || {}; o.units = o.units || {}; o.mulls = o.mulls || {}; o.sers = o.sers || {}; });
+if (!S.signed) S.openings.forEach(o => [o].concat(o.multi ? o.multi.groups.flat() : []).forEach(x => { x.config = pgtConfig(x.config); }));
 const KEPT = ['signed', 'saved', 'folder'], hist = [];
 const KEY_SKIPS = { signed: 0, saved: 0, folder: 0, jobFor: 0, step: 0, active: 0, op: 0 };
 const keyOf = x => JSON.stringify(Object.assign({}, KEY_SKIPS, x, KEY_SKIPS, {
@@ -2717,7 +2730,7 @@ const sizeInput = (attr, v, label) => `<label class="f">${label}<input ${attr} v
 function multiHtml(o, i) {
   if (!o.multi) return `<div class="row" style="justify-content:flex-start;margin-top:10px"><span class="note" style="margin:0">Multipart:</span>
     <button class="btn sm" type="button" data-split="${i}.even">Split into even frames</button><button class="btn sm" type="button" data-split="${i}.side">Custom sizes</button><button class="btn sm" type="button" data-split="${i}.transom">Transom over door</button></div>`;
-  const m = o.multi, cols = m.dir === 'cols', what = cols ? 'Column' : 'Row'; let n = 0;
+  const m = o.multi, cols = m.dir === 'cols', what = cols ? 'Column' : 'Row', base = seriesOf(S.options[S.active], i); let n = 0;
   const bars = barsOf(), mine = pgtMullSize(m.mull), bar = bars.find(b => b.size === mine);
   const barOpts = list => list.map(b => `<option value="${esc(b.size)}" ${b.size === mine ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
   const grid = gridOf(m), count = (k, label, max) => `<label class="f">${label}<select data-grid="${i}.${k}">${grid[k] === '' ? '<option value="" selected>Mixed</option>' : ''}${Array.from({ length: Math.max(max, grid[k] || 0) }, (x, a) => a + 1).map(a => `<option ${a === grid[k] ? 'selected' : ''}>${a}</option>`).join('')}</select></label>`;
@@ -2731,10 +2744,10 @@ function multiHtml(o, i) {
       ${m.mull ? sizeInput(`data-m="${i}.mullWidth"`, m.mullWidth, 'Width it takes') : ''}
     </div>
     ${m.even ? `<p class="note" data-ev="${i}" role="status"></p>
-    <div class="evens">${m.groups.map((g, gi) => g.map((u, k) => { n++; return `<label class="f">Unit ${n}<input data-u="${i}.${gi}.${k}.config" value="${esc(u.config)}" placeholder="F, XO" autocomplete="off"></label>`; }).join('')).join('')}</div>` : `
+    <div class="evens">${m.groups.map((g, gi) => g.map((u, k) => { n++; return configHtml(u, `${i}.${gi}.${k}`, 'Unit ' + n, base); }).join('')).join('')}</div>` : `
     <p class="note">The gray sizes split what is left evenly. Type over any of them.</p>
     ${m.groups.map((g, gi) => `<div class="grp"><b>${what} ${gi + 1}</b>${g.map((u, k) => { n++; return `<div class="unit">
-      <label class="f">Unit ${n}<input data-u="${i}.${gi}.${k}.config" value="${esc(u.config)}" placeholder="F, XO" autocomplete="off"></label>
+      ${configHtml(u, `${i}.${gi}.${k}`, 'Unit ' + n, base)}
       ${sizeInput(`data-u="${i}.${gi}.${k}.width" data-ph="${i}.${n - 1}.w"`, u.width, 'Width')}${sizeInput(`data-u="${i}.${gi}.${k}.height" data-ph="${i}.${n - 1}.h"`, u.height, 'Height')}
       <button class="btn sm" type="button" data-rm-unit="${i}.${gi}.${k}" aria-label="Remove unit ${n}">×</button></div>`; }).join('')}
       <button class="btn add sm" type="button" data-add-unit="${i}.${gi}">+ Unit ${cols ? 'below' : 'beside'}</button></div>`).join('')}
@@ -2746,7 +2759,7 @@ function renderOpenings() {
     <div class="seg" role="group" aria-label="Opening ${i + 1}: which size is entered" style="margin-top:8px">${[['frame', 'Frame size'], ['opening', 'Opening size']].map(([v, t]) => `<button type="button" data-sizeby="${i}.${v}" aria-pressed="${(o.sizeBy || 'frame') === v}">${t}</button>`).join('')}</div>
     <div class="grid" style="margin-top:8px">
       <label class="f wide">Room<input data-o="${i}.room" value="${esc(o.room)}" placeholder="Living room" autocomplete="off"></label>
-      ${o.multi ? '' : `<label class="f">Config<input data-o="${i}.config" value="${esc(o.config)}" placeholder="XO" autocomplete="off"></label>`}
+      ${o.multi ? '' : configHtml(o, String(i), 'Config', seriesOf(S.options[S.active], i))}
       ${['width', 'height'].map(k => sizeInput(`data-o="${i}.${k}"`, o[k], (o.multi ? (o.sizeBy === 'opening' ? 'Overall opening ' : 'Overall frame ') : o.sizeBy === 'opening' ? 'Opening ' : 'Frame ') + k)).join('')}
       <label class="f">Qty<input data-o="${i}.qty" value="${esc(o.qty)}" inputmode="numeric" autocomplete="off"></label>
       <label class="f cost">Man-days each<input data-o="${i}.manDays" value="${esc(o.manDays)}" inputmode="decimal" autocomplete="off"></label>
@@ -2766,20 +2779,21 @@ function dropSeries(o, gone, count) {
   left.forEach((s, i) => { if (i && s && s !== o.series) o.sers[i] = s; });
 }
 const FIXED = { id: 'f', name: 'One window', config: '' };
+const LAYOUT = c => ({ id: c.toLowerCase(), name: c, config: c });
 const TEMPLATES = {
   'patio door': [
-    { id: 'xo', name: 'XO', config: 'XO' }, { id: 'ox', name: 'OX', config: 'OX' },
-    { id: 'oxo', name: 'OXO', config: 'OXO' }, { id: 'oxxo', name: 'OXXO', config: 'OXXO' },
+    ...PGT_LAYOUTS['patio door'].map(LAYOUT),
     { id: 'tr', name: 'Transom over door', rows: [['F'], ['XO']] }, { id: 'sr', name: 'Door, window on the right', rows: [['XO', 'F']] },
     { id: 'sl', name: 'Door, window on the left', rows: [['F', 'XO']] }],
-  'sliding window': [
-    { id: 'xo', name: 'XO', config: 'XO' }, { id: 'ox', name: 'OX', config: 'OX' }, { id: 'xox', name: 'XOX', config: 'XOX' }],
+  'sliding window': PGT_LAYOUTS['sliding window'].map(LAYOUT),
   'picture window': [
     FIXED, { id: 'f2', name: 'Two side by side', rows: [['F', 'F']] }, { id: 'f3', name: 'Three side by side', rows: [['F', 'F', 'F']] },
     { id: 'v2', name: 'One over one', rows: [['F'], ['F']] }]
 };
 const templatesFor = series => TEMPLATES[pgtKind(series)] || [Object.assign({}, FIXED, { name: 'One ' + pgtKind(series) })];
-const shapeOf = o => o.multi ? o.multi.dir + ':' + o.multi.groups.map(g => g.map(u => u.config.trim().toUpperCase().replace(/^O$/, 'F')).join(',')).join('/') : (o.config || '').trim().toUpperCase();
+const shapeOf = o => o.multi ? o.multi.dir + ':' + o.multi.groups.map(g => g.map(u => isDoorUnit(u) ? 'XO' : pgtConfig(u.config).replace(/^O$/, 'F')).join(',')).join('/') : pgtConfig(o.config);
+const isDoorUnit = u => /X/.test(pgtConfig(u.config));
+const doorIn = o => pgtConfig((unitsOf(o).find(isDoorUnit) || {}).config);
 const shapeOfT = t => t.rows ? 'rows:' + t.rows.map(g => g.join(',')).join('/') : t.config;
 const isWindowKind = series => !/^(patio door|sliding window)$/.test(pgtKind(series));
 const pickedTemplate = (o, series) => templatesFor(series).find(t => shapeOfT(t) === shapeOf(o)) || null;
@@ -2792,12 +2806,12 @@ function paneSvg(series, config, x, y, w, h) {
   return list.map((c, i) => {
     const px = x + i * pw, cx = px + pw / 2, cy = y + h * .3, a = Math.min(9, pw * .28);
     if (c !== 'X') return pane(px, y, pw, h);
-    const dir = list[i + 1] === 'O' ? 1 : list[i - 1] === 'O' ? -1 : 1;
+    const right = list.indexOf('O', i), left = list.lastIndexOf('O', i), dir = left >= 0 && (right < 0 || i - left < right - i) ? -1 : 1;
     return pane(px, y, pw, h) + `<path d="M${r(cx - dir * a)} ${r(cy)}h${r(dir * 2 * a)}m${r(-dir * 4)} -4 ${r(dir * 4)} 4 ${r(-dir * 4)} 4" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
   }).join('');
 }
-function templatePic(t, series) {
-  const door = /door/i.test(pgtKind(series)), W = 120, H = 78, rows = t.rows || [[t.config]];
+function templatePic(t, series, doorCfg) {
+  const door = /door/i.test(pgtKind(series)), W = 120, H = 78, rows = t.rows ? t.rows.map(g => g.map(c => c === 'F' ? c : doorCfg || c)) : [[t.config]];
   const wide = Math.max(...rows.map(g => g.reduce((a, c) => a + (c === 'F' ? 1 : Math.max(1, c.length)), 0)));
   const bw = Math.min(112, wide * (door ? 26 : 32)), bh = door ? 68 : wide > 1 ? 44 : 56, x0 = (W - bw) / 2, y0 = (H - bh) / 2;
   let y = y0, out = `<rect x="${x0 - 2}" y="${y0 - 2}" width="${bw + 4}" height="${bh + 4}" fill="var(--mute)"/>`;
@@ -2808,6 +2822,35 @@ function templatePic(t, series) {
     y += gh + 2;
   });
   return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}</svg>`;
+}
+const layoutsFor = series => PGT_LAYOUTS[series ? pgtKind(series) : 'patio door'] || [];
+const byPanels = list => [2, 3, 4].map(n => ({ n, list: list.filter(c => c.length === n) })).filter(g => g.list.length);
+const typedPrice = (series, c) => pgtLayoutPriced(listTable, series, c) === false;
+function laysHtml(x, series, now) {
+  const all = templatesFor(series), door = x.multi && now ? doorIn(x) : '';
+  const pics = list => `<div class="lays">${list.map(t => `<button type="button" data-tpl="${t.id}" aria-pressed="${t === now}">${templatePic(t, series, door)}<span>${esc(t.name)}</span>${t.config && typedPrice(series, t.config) ? '<small>type the ClearQuote price</small>' : ''}</button>`).join('')}</div>`;
+  if (!layoutsFor(series).length) return pics(all);
+  const rows = all.filter(t => t.rows);
+  return byPanels(layoutsFor(series)).map(g => `<p class="sub">${g.n} panels</p>${pics(all.filter(t => g.list.includes(t.config)))}`).join('') +
+    (rows.length ? `<p class="sub">Door with a window</p>${pics(rows)}` : '') +
+    (door ? `<p class="sub">The door in it</p><div class="seg" role="group" aria-label="Layout of the door">${layoutsFor(series).map(c => `<button type="button" data-doorin="${c}" aria-pressed="${c === door}">${c}</button>`).join('')}</div>` : '');
+}
+function configHtml(at, ref, label, series) {
+  const list = layoutsFor(series), unit = ref.includes('.'), attr = unit ? `data-u="${ref}.config"` : `data-o="${ref}.config"`, c = pgtConfig(at.config);
+  const box = (name, hint) => `<label class="f${list.length || unit ? ' typed' : ''}">${name}<input ${attr} value="${esc(c)}" placeholder="${hint}" autocomplete="off" autocapitalize="characters"></label>`;
+  if (!unit && !list.length) return box(label, '');
+  const layouts = list.length ? list : PGT_LAYOUTS['patio door'], known = c === '' ? !at.other : layouts.includes(c) || (unit && /^[FO]$/.test(c));
+  const opt = (v, t, on) => `<option value="${v}" ${on ? 'selected' : ''}>${t}</option>`;
+  return `<label class="f">${label}<select data-cfg="${ref}">${known && c === '' ? opt('', 'Pick', true) : ''}${unit ? opt('F', 'Fixed', known && /^[FO]$/.test(c)) : ''}
+    ${byPanels(layouts).map(g => `<optgroup label="${g.n} panels">${g.list.map(v => opt(v, v + (typedPrice(series, v) ? ' (type the ClearQuote price)' : ''), known && v === c)).join('')}</optgroup>`).join('')}
+    ${opt('?', 'Other', !known)}</select></label>` + (known ? '' : box(label + ', typed', 'XXXX'));
+}
+const cfgAt = ref => { const [i, g, n] = ref.split('.'); return g === undefined ? S.openings[+i] : S.openings[+i].multi.groups[+g][+n]; };
+function pickConfig(ref, v) {
+  const at = cfgAt(ref);
+  if (v === '?') { at.config = ''; at.other = true; } else { at.config = v; delete at.other; }
+  reshaped();
+  if (v === '?') { const box = document.querySelector(ref.includes('.') ? `[data-u="${ref}.config"]` : `[data-o="${ref}.config"]`); if (box) box.focus(); }
 }
 let matPick = null;
 const kindName = k => k.charAt(0).toUpperCase() + k.slice(1);
@@ -2830,7 +2873,7 @@ function renderProduct() {
       <details class="other"${series && !PGT_SERIES[series] ? ' open' : ''}><summary>Another series</summary><label class="f">Series<input id="otherSeries" value="${esc(series && !PGT_SERIES[series] ? series : '')}" autocomplete="off" placeholder="As in ClearQuote"></label></details>` : ''}
     ${series && !matPick ? `<h3>3. ${/door/i.test(pgtKind(series)) ? 'Door' : 'Window'} layout</h3>
       <p class="note" style="margin:0">Seen from outside. X slides, O is fixed.${used}</p>
-      <div class="lays">${templatesFor(series).map(t => `<button type="button" data-tpl="${t.id}" aria-pressed="${t === now}">${templatePic(t, series)}<span>${esc(t.name)}</span></button>`).join('')}</div>
+      ${laysHtml(x, series, now)}
       ${!now && (x.config || x.multi) ? `<p class="note">This opening has its own layout (${esc(shapeText(x, series))}), set on the Sizes tab. Picking a picture replaces it.</p>` : ''}
       ${glassHtml(o, series)}
       <p><button type="button" class="btn primary" data-step="sizes">Next: sizes</button></p>` : ''}`;
@@ -2893,16 +2936,17 @@ document.addEventListener('input', e => {
   S.openings.forEach((x, i) => { if (i === S.op || (all && on(i))) o.tbl[i] = Object.assign({}, o.tbl[i], { [k]: v }); });
   save(); render(false);
 });
-const shapeText = (o, series) => { const t = pickedTemplate(o, series); return o.multi ? (t ? t.name : 'multipart') : o.config || ''; };
+const shapeText = (o, series) => { const t = pickedTemplate(o, series); return o.multi ? (t ? [t.name, doorIn(o)].filter(Boolean).join(', ') : 'multipart') : o.config || ''; };
 function pickTemplate(id) {
   const o = S.openings[S.op], opt = S.options[S.active], t = templatesFor(seriesOf(opt, S.op)).find(x => x.id === id);
   if (!t || t === pickedTemplate(o, seriesOf(opt, S.op))) return;
-  dropUnits(unitsOf(o));
+  const door = o.multi ? doorIn(o) : /X/.test(pgtConfig(o.config)) ? pgtConfig(o.config) : '';
+  dropUnits(unitsOf(o)); delete o.other;
   if (!t.rows) { o.multi = null; o.config = t.config; }
   else {
     const bar = pgtVinyl(seriesOf(opt, S.op)) ? (barsOf().find(b => b.material === 'vinyl') || {}).size : '';
     o.config = '';
-    o.multi = { dir: 'rows', mull: bar || DEFAULT_BAR, mullColor: 'W', mullWidth: '', even: t.rows.flat().every(c => c === 'F'), groups: t.rows.map(g => g.map(c => blankUnit(c))) };
+    o.multi = { dir: 'rows', mull: bar || DEFAULT_BAR, mullColor: 'W', mullWidth: '', even: t.rows.flat().every(c => c === 'F'), groups: t.rows.map(g => g.map(c => blankUnit(c === 'F' ? c : door || c))) };
     barPicked(o.multi);
   }
 }
@@ -2939,10 +2983,12 @@ document.addEventListener('click', e => {
   else if (d.mat) { const s = seriesOf(S.options[S.active], S.op); matPick = s && (pgtVinyl(s) ? 'vinyl' : 'aluminum') === d.mat ? null : d.mat; renderProduct(); }
   else if (d.series) { pickSeries(d.series); reshaped(); }
   else if (d.tpl) { pickTemplate(d.tpl); reshaped(); }
+  else if (d.doorin) { unitsOf(S.openings[S.op]).filter(isDoorUnit).forEach(u => { u.config = d.doorin; delete u.other; }); reshaped(); }
   else if (d.glass) { const at = d.glass.indexOf('.'); pickGlass(d.glass.slice(0, at), d.glass.slice(at + 1)); reshaped(); }
 });
 document.addEventListener('change', e => {
-  if (e.target.id === 'glassAll') { glassAll = e.target.checked; renderProduct(); }
+  if (e.target.dataset.cfg) pickConfig(e.target.dataset.cfg, e.target.value);
+  else if (e.target.id === 'glassAll') { glassAll = e.target.checked; renderProduct(); }
   else if (e.target.id === 'tintText') renderProduct();
 });
 document.addEventListener('change', e => { if (e.target.id === 'otherSeries') { pickSeries(e.target.value.toUpperCase().trim()); reshaped(); } });
@@ -3358,6 +3404,7 @@ function renderOption() {
 }
 document.addEventListener('input', e => {
   const t = e.target, o = S.options[S.active];
+  if (/\.config$/.test(t.dataset.o || t.dataset.u || '')) { const at = t.selectionStart; t.value = pgtConfig(t.value); t.setSelectionRange(at, at); }
   if (t.dataset.dim !== undefined) t.classList.toggle('bad', t.value !== '' && !okDim(t.value));
   if (t.dataset.o) { const [i, k] = t.dataset.o.split('.'); S.openings[+i][k] = t.value; renderFits(); }
   else if (t.dataset.u) { const [i, g, n, k] = t.dataset.u.split('.'); S.openings[+i].multi.groups[+g][+n][k] = t.value; renderFits(); }
@@ -3411,7 +3458,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (multiClick(b)) return;
   if (b.dataset.sizeby) { const [i, v] = b.dataset.sizeby.split('.'); S.openings[+i].sizeBy = v; reshaped(); }
-  else if (b.dataset.tab) { S.active = +b.dataset.tab; matPick = null; save(); renderProduct(); renderOption(); renderFits(); render(false); }
+  else if (b.dataset.tab) { S.active = +b.dataset.tab; matPick = null; save(); renderProduct(); renderOption(); renderOpenings(); render(false); }
   else if (b.dataset.rmOp) { if (sure(b)) { removeOpening(+b.dataset.rmOp); } }
   else if (b.dataset.rmX) { S.options[S.active].extras.splice(+b.dataset.rmX, 1); save(); renderOption(); render(false); }
   else if (b.id === 'addExtra') { S.options[S.active].extras.push({ description: '', amount: '' }); save(); renderOption(); }
