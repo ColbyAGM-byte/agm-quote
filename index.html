@@ -3062,7 +3062,7 @@ function historyPgtState(rows, save, today, size) {
   });
   const options = job.options.map((o, k) => {
     const opt = { key: text(o.key) || String(k + 1), series: text(o.series), sers: {}, label: text(o.label), costs: {}, lists: {}, off: {}, tbl: {}, units: {}, mulls: {},
-      extras: (o.extras || []).map(x => ({ description: text(x.description), amount: text(x.amount) })), sealant: text(o.sealant), screws: text(o.screws) };
+      extras: (o.extras || []).map(x => ({ description: text(x.description), amount: text(x.amount), code: /^\d+$/.test(x.code) ? text(x.code) : '' })), sealant: text(o.sealant), screws: text(o.screws) };
     openings.forEach((x, i) => { opt.off[i] = true; });
     (o.lines || []).forEach(l => {
       const i = l.opening; delete opt.off[i];
