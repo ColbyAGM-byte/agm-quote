@@ -436,7 +436,7 @@ if (typeof module !== 'undefined') {
   module.exports = { makeRates: makeRates, parseInches: parseInches, formatInches: formatInches, roundUpTo: roundUpTo,
     money: money, dollarsUp: dollarsUp, markupsFor: markupsFor, showerFees: showerFees, spellDollars: spellDollars };
 }
-var GLASS_ENGINE_VERSION = '0.6.0';
+var GLASS_ENGINE_VERSION = '0.6.1';
 var GLASS_NAMES = {
   CL: 'Clear', '270': 'Low-E 270 (light)', '366': 'Low-E 366 (dark)', HC: 'Low-E hard coat', BZ: 'Bronze', GY: 'Grey',
   SAT: 'Satin (frosted)', RN: 'Rain', P62: 'Obscure pattern 62', SD: 'Seedy', WR: 'Wire', GL: 'Greylite', TB: 'Tape back', PX: 'Plexiglass', LX: 'Lexan'
@@ -750,7 +750,7 @@ function priceGlass(job, rates, table, extra) {
   shop = glassCents(shop);
   var backed = pieces.reduce(function (s, p) { return s + (p.kind === 'mirror' && (p.fab || {}).safebk ? Number(p.qty) || 0 : 0); }, 0);
   var backEach = backed ? rates.get('glass.labor.safety_backing') : 0, backing = glassCents(backed * backEach);
-  var before = glassCents(materials + tax + labor + backing + shop), rounding = labor + backing ? glassCents(dollarsUp(before) - before) : 0, total = glassCents(before + rounding);
+  var before = glassCents(materials + tax + labor + backing + shop), rounding = labor ? glassCents(dollarsUp(before) - before) : 0, total = glassCents(before + rounding);
   if (labor && (rates.status('glass.labor.man_hour') !== 'Confirmed' || rates.status('glass.labor.minimum') !== 'Confirmed')) checks.push({ level: 'yellow', check: 'rate', msg: 'Labor rate of $' + rate + ' per man-hour is not confirmed yet.' });
   var ordered = pieces.some(function (p) { return p.kind === 'ig' || glassIsImpact(p) || p.kind === 'stock' || (p.kind === 'mono' && p.tempered); });
   var min = rates.get('glass.deposit_min'), dep = { amount: 0, card: 0, why: '' };
@@ -761,14 +761,22 @@ function priceGlass(job, rates, table, extra) {
     dep.pct = rates.get('terms.deposit'); dep.fee = rates.get('fee.credit_card');
     dep.why = ordered ? 'Deposit: glass is ordered for the job.' : 'Deposit: the total is $' + min + ' or more.';
   } else dep.why = 'No deposit needed: under $' + min + ' and nothing ordered.';
+  pieces.forEach(function (p, i) { if (lines[i] && p.kind === 'mirror' && (p.fab || {}).safebk) lines[i].backing = backEach; });
   var item = {
     engine: 'glass', version: GLASS_ENGINE_VERSION, key: '1', label: 'Glass', lines: lines, pieces: priced,
-    labor: { manDays: null, rate: rate, cost: null, sell: glassCents(labor + backing + shop + rounding), shop: shop, backing: backing, men: men, hours: hours, lines: labor || backing || shop ? [{ label: men + (men === 1 ? ' man' : ' men') + ' x ' + hours + (hours === 1 ? ' hour' : ' hours'), amount: labor }, { label: 'Safety backing, ' + backed + (backed === 1 ? ' mirror' : ' mirrors') + ' x $' + backEach, amount: backing }, { label: 'Up to the whole dollar', amount: rounding }, { label: 'Shop labor', amount: shop }].filter(function (l) { return l.amount; }) : [] },
+    labor: { manDays: null, rate: rate, cost: null, sell: glassCents(labor + backing + shop + rounding), shop: shop, backing: backing, men: men, hours: hours, lines: labor || backing || shop ? [{ label: men + (men === 1 ? ' man' : ' men') + ' x ' + hours + (hours === 1 ? ' hour' : ' hours'), amount: labor }, { label: 'Safety backing, ' + backed + (backed === 1 ? ' mirror' : ' mirrors') + ' x $' + backEach, amount: backing, backing: true }, { label: 'Up to the whole dollar', amount: rounding }, { label: 'Shop labor', amount: shop }].filter(function (l) { return l.amount; }) : [] },
     adds: [], ordered: ordered, checks: checks, proposal: { priceLine: { label: 'TOTAL', price: total, deposit: dep } },
     totals: { cost: null, materials: materials, tax: tax, taxRate: taxRate, labor: glassCents(labor + backing + shop + rounding), rounding: rounding, sell: total, sellRounded: total, profit: null },
     ok: !checks.some(function (c) { return c.level === 'red'; })
   };
   return { engine: 'glass', version: GLASS_ENGINE_VERSION, quoteNumber: job.quoteNumber || '', items: [item], checks: checks, ok: item.ok };
+}
+function glassShown(it) {
+  var back = it.labor.backing || 0;
+  return {
+    lines: it.lines.map(function (l) { return l.backing ? Object.assign({}, l, { list: glassCents(l.list + l.backing), price: glassCents(l.price + l.backing), amount: glassCents(l.amount + l.qty * l.backing) }) : l; }),
+    materials: glassCents(it.totals.materials + back), labor: glassCents(it.totals.labor - back), backing: back
+  };
 }
 function glassPartCode(l, parts) { return l.code === 'SLT-SEALANT' ? 'SEAL' : l.code === 'OTHER' ? 'NSI' : ((parts || {})[l.code] || {}).flatglass || l.code; }
 function glassTicketText(job, result, parts) {
@@ -2177,10 +2185,10 @@ function glassDay(iso, plus) {
   return two(d.getMonth() + 1) + '/' + two(d.getDate()) + '/' + d.getFullYear();
 }
 function glassProposalData(job, priced, parts) {
-  var it = priced.items[0], c = job.customer || {}, t = it.totals, dep = it.proposal.priceLine.deposit, install = job.install !== false, lead = String(job.lead || '').trim();
+  var it = priced.items[0], shown = glassShown(it), c = job.customer || {}, t = it.totals, dep = it.proposal.priceLine.deposit, install = job.install !== false, lead = String(job.lead || '').trim();
   var up = function (s) { return String(s || '').toUpperCase(); }, pct = function (x) { return Math.round(x * 1000) / 10 + '%'; };
   var items = [{ words: [{ t: install ? 'FURNISH AND INSTALL' : 'FURNISH ONLY, NO INSTALLATION' }] }];
-  it.lines.forEach(function (l, i) {
+  shown.lines.forEach(function (l, i) {
     var p = job.pieces[i], r = it.pieces[i], words = r ? [] : [{ t: up(l.description) }];
     if (r) {
       if (p.place) words.push({ t: up(p.place), b: true });
@@ -2190,8 +2198,8 @@ function glassProposalData(job, priced, parts) {
     }
     items.push({ qty: l.qty, part: r ? r.row.flatglass || r.row.code : glassPartCode(l, parts), thk: r && p.kind !== 'stock' ? r.row.thickness || '' : '', words: words, list: l.list, price: l.price, total: l.amount });
   });
-  [['SL', 'SHOP LABOR', it.labor.shop], ['LABOR', install ? 'LABOR CHARGE' : 'LABOR, SAFETY BACKING', glassCents(t.labor - it.labor.shop)]].forEach(function (x) { if (x[2]) items.push({ qty: 1, part: x[0], words: [{ t: x[1] }], list: x[2], price: x[2], total: x[2] }); });
-  var sums = [{ label: 'Materials', amount: t.materials }, { label: 'Labor', amount: t.labor }, { label: job.taxExempt ? 'Tax (exempt)' : 'Tax (' + pct(t.taxRate) + ' on materials)', amount: t.tax }, { label: 'Total', amount: t.sell, b: true, total: true }];
+  [['SL', 'SHOP LABOR', it.labor.shop], ['LABOR', 'LABOR CHARGE', glassCents(shown.labor - it.labor.shop)]].forEach(function (x) { if (x[2]) items.push({ qty: 1, part: x[0], words: [{ t: x[1] }], list: x[2], price: x[2], total: x[2] }); });
+  var sums = [{ label: 'Materials', amount: shown.materials }, { label: 'Labor', amount: shown.labor }, { label: job.taxExempt ? 'Tax (exempt)' : 'Tax (' + pct(t.taxRate) + (shown.backing ? ', none on labor)' : ' on materials)'), amount: t.tax }, { label: 'Total', amount: t.sell, b: true, total: true }];
   var card = [], fee = function (label, n) { var f = glassCents(n * dep.fee); return label + ' by card: ' + pgtMoneyText(n + f) + ' (fee ' + pgtMoneyText(f) + ')'; };
   if (dep.amount) {
     sums.push({ label: 'Deposit to proceed ' + pct(dep.pct), amount: dep.amount, b: true }, { label: 'Balance after deposit', amount: glassCents(t.sell - dep.amount) });
@@ -2622,12 +2630,12 @@ function render() {
     $('pNote').textContent = !x.each ? '' : (p.kind === 'stock' ? '' : 'Priced at ' + x.blockW + ' x ' + x.blockH + ', ' + (Math.round(x.sqft * 100) / 100) + ' sq ft' + (x.minimum ? ' (minimum charge)' : '') + (x.shapeUp ? ', plus ' + Math.round(x.shapeUp * 100) + '% on the glass for the shape' : '') + '. ') + usd(x.each) + ' each' + (x.fabEach ? ', ' + usd(x.fabEach) + ' of it for edges and holes' : '') + (x.weight ? ', about ' + x.weight + ' lb' : '') + '.';
     for (const k of ['width', 'height']) if ($('p_' + k)) $('p_' + k).classList.toggle('bad', !!glassInches(p[k]).error);
   });
-  const names = it.lines.map((l, i) => `<div><span>${esc(l.location || l.description)}<small>${l.location ? esc(l.description) + '<br>' : ''}${l.qty} x ${usd(l.price)}</small></span><b>${usd(l.amount)}</b></div>`).join('');
+  const shown = glassShown(it), names = shown.lines.map((l, i) => `<div><span>${esc(l.location || l.description)}<small>${l.location ? esc(l.description) + '<br>' : ''}${l.qty} x ${usd(l.price)}${l.backing ? `<span class="cost">, with ${usd(l.backing)} labor for the safety backing</span>` : ''}</small></span><b>${usd(l.amount)}</b></div>`).join('');
   $('resCard').innerHTML = `<h2>Price</h2><div class="price"><b>${reds.length ? '–' : usd(it.totals.sell)}</b><span>${reds.length ? 'Fix the red items first' : S.install ? 'installed, tax included' : 'furnish only, tax included'}</span></div>` +
     (S.past ? `<p class="note cost" style="margin:0 0 8px">Saved ${esc(pastDay(S.past.at))} at ${S.past.prices.map(p => pastPrice({ price: p })).join(' / ')}. Priced now with today's prices.</p>` : '') +
     (reds.length || !d.why ? '' : `<p class="note" style="margin:0 0 8px">${esc(d.why)}${d.amount ? ' <b>' + usd(d.amount) + '</b>, or ' + usd(d.card) + ' by credit card.' : ''}</p>`) +
     `<div class="flags cost">${reds.concat(yel).map(c => `<div class="flag ${c.level}">${esc(c.msg)}</div>`).join('')}</div>` +
-    `<div class="tot">${names}<div><span>Materials</span><b>${usd(it.totals.materials)}</b></div><div><span>Sales tax on materials</span><b>${usd(it.totals.tax)}</b></div>${S.install || it.totals.labor ? `<div><span>Labor<small class="cost">${esc(it.labor.lines.map(l => l.label + ' ' + usd(l.amount)).join(', '))}</small></span><b>${usd(it.labor.sell)}</b></div>` : ''}${reds.length ? '' : `<div class="sum"><span>Total</span><b>${usd(it.totals.sell)}</b></div>`}</div>` +
+    `<div class="tot">${names}<div><span>Materials</span><b>${usd(shown.materials)}</b></div><div><span>Sales tax${shown.backing ? '' : ' on materials'}</span><b>${usd(it.totals.tax)}</b></div>${S.install || shown.labor ? `<div><span>Labor<small class="cost">${esc(it.labor.lines.filter(l => !l.backing).map(l => l.label + ' ' + usd(l.amount)).join(', '))}</small></span><b>${usd(shown.labor)}</b></div>` : ''}${reds.length ? '' : `<div class="sum"><span>Total</span><b>${usd(it.totals.sell)}</b></div>`}</div>` +
     `<div class="cost"><div class="acts"><button class="btn primary" type="button" id="copyTicket" ${reds.length ? 'disabled' : ''}>Copy for FlatGlass</button></div><p class="note" id="copyMsg" role="status">The lines with FlatGlass's own codes, to type into a ticket.</p><textarea id="ticket" readonly hidden aria-label="Lines for FlatGlass"></textarea></div>`;
   if ($('noGlass')) $('noGlass').hidden = !(hasParts() && S.pieces.length === 1 && !['width', 'height', 'stock', 'place'].some(k => S.pieces[0][k]));
   $('barN').textContent = reds.length ? reds.length + ' to fix' : !S.pieces.length ? 'Parts only' : S.pieces.length + (S.pieces.length === 1 ? ' piece' : ' pieces');
