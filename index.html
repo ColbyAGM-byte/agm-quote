@@ -659,10 +659,10 @@ var BASCO_MODELS = {
   '1433': { kind: 'bifold', name: 'Infinity 1433', kit: 'KDINF33', hinge: 'KDINF01', minW: 28.0625, maxW: 36, maxH: 76.125, finishes: ['SV', 'BN'] },
   '100': { kind: 'hinged', name: 'Deluxe 100', kit: 'KDDLX00', hinge: 'KDDLX01S', layout: 'D', t: '3/16', deluxe: true, maxW: 36, noFinish: ['BB', 'BG'] },
   '135': { kind: 'hinged', name: 'Deluxe 135', kit: 'KDDLX35', hinge: 'KDDLX01', layout: 'DP', stock: true, t: '3/16', deluxe: true, maxW: 60, noFinish: ['BB', 'BG'] },
-  '125': { kind: 'hinged', name: 'Deluxe 125', kit: 'KDDLX25', hinge: 'KDDLX01', layout: 'PDP', t: '3/16', deluxe: true, stock: true, untested: true, maxW: 60, noFinish: ['BB', 'BG'] },
-  '145': { kind: 'hinged', name: 'Deluxe 145', kit: 'KDDLX45', hinge: 'KDDLX01', layout: 'DR', ret: true, t: '3/16', deluxe: true, stock: true, untested: true, maxW: 36, maxRet: 60, noFinish: ['BB', 'BG'] },
-  '150': { kind: 'hinged', name: 'Deluxe 150', kit: 'KDDLX50', hinge: 'KDDLX01', layout: 'DPR', ret: true, t: '3/16', deluxe: true, stock: true, untested: true, maxW: 60, maxRet: 60, noFinish: ['BB', 'BG'] },
-  '160': { kind: 'hinged', name: 'Deluxe 160', kit: 'KDDLX60', hinge: 'KDDLX01', layout: 'ADA', ret: true, t: '3/16', deluxe: true, stock: true, untested: true, maxW: 32.5, maxRet: 36, noFinish: ['BB', 'BG'] },
+  '125': { kind: 'hinged', name: 'Deluxe 125', kit: 'KDDLX25', hinge: 'KDDLX01', layout: 'PDP', t: '3/16', deluxe: true, stock: true, maxW: 60, noFinish: ['BB', 'BG'] },
+  '145': { kind: 'hinged', name: 'Deluxe 145', kit: 'KDDLX45', hinge: 'KDDLX01', layout: 'DR', ret: true, t: '3/16', deluxe: true, stock: true, maxW: 36, maxRet: 60, noFinish: ['BB', 'BG'] },
+  '150': { kind: 'hinged', name: 'Deluxe 150', kit: 'KDDLX50', hinge: 'KDDLX01', layout: 'DPR', ret: true, t: '3/16', deluxe: true, stock: true, maxW: 60, maxRet: 60, noFinish: ['BB', 'BG'] },
+  '160': { kind: 'hinged', name: 'Deluxe 160', kit: 'KDDLX60', hinge: 'KDDLX01', layout: 'ADA', ret: true, t: '3/16', deluxe: true, stock: true, maxW: 32.5, maxRet: 36, noFinish: ['BB', 'BG'] },
   '18CS': { kind: 'hinged', name: 'Steam door 18CS', kit: 'KD18CS', layout: 'D', exact: true, t: '3/16', deluxe: true, maxW: 36, finishes: ['SV'] },
   'ROLH-935': { kind: 'rolaire', name: 'Rolaire ROLH-935', kit: 'KDROL935', t: '3/8', panels: 1, minW: 45, maxW: 96, maxH: 80 },
   'ROLH-925': { kind: 'rolaire', name: 'Rolaire ROLH-925', kit: 'KDROL925', t: '3/8', panels: 2, minW: 45, maxW: 96, maxH: 80 },
@@ -784,7 +784,8 @@ function bascoEstimate(job, rates) {
   if (notched > 1 || (notched && M.layout !== 'DP' && M.layout !== 'DPR')) out.reasons.push('only one notched inline panel, on a door + panel unit, is priced from the list');
   else if (notched && M.kind === 'roda') out.reasons.push('a notched panel on a ' + model + ' isn\'t priced from the list yet');
   else if (notched && !(buttW > 0)) out.reasons.push('enter the buttress width for the notched panel');
-  var knee = notched && M.ret ? parseInches(B.kneeWall) : 0;
+  var knee = M.ret ? Math.max(0, parseInches(B.kneeWall) || 0) : 0, kneeAt = function (side) { return B.kneeSide && B.kneeSide !== side ? 0 : knee; };
+  if (knee && (M.kind === 'roda' || M.kind === 'rolaire')) out.reasons.push('a ' + model + ' with the return on a knee wall isn\'t priced from the list yet');
   if (notched === 1 && M.layout === 'DPR' && M.kind !== 'roda' && !(knee > 0)) out.reasons.push('enter the knee wall height: the return sits on it');
   var inline = { PDP: 2, DP: 1, DPR: 1, D: 0 }[M.layout] || 0, neo = M.layout === 'ADA';
   if (M.kind === 'hinged' && (+B.panels || 0) !== (neo ? 2 : inline + (M.ret ? 1 : 0))) out.reasons.push('the panel count doesn\'t match a ' + model);
@@ -880,6 +881,7 @@ function bascoEstimate(job, rates) {
   }
   var full = function (w, h) { return 2 * (w + h); };
   var none = function () { return 0; };
+  var kneeCut = function (which, n) { line((which === '_side' ? 'Side panel' : 'Return') + ' on a knee wall' + (n > 1 ? ' x' + n : ''), n * up(R('basco.fab.return_buttress' + which) * R('basco.factor.kit'))); };
   if (M.kind === 'rolaire') {
     var RL = 'basco.rolaire.', offSize = M.alwaysCustom || Math.abs(H - tiers(M.kit)[0].h) > 0.01 || W > R(RL + 'stock_w') + 0.01;
     var kitList = tiers(M.kit)[0].list + (fin === 'BS' ? 0 : R('basco.finish.' + M.kit + '.' + fin)) + (offSize ? R('basco.custom_add') : 0);
@@ -983,7 +985,8 @@ function bascoEstimate(job, rates) {
     var ph = H - R('basco.bypass.panel_h_less');
     glass('Bypass panel', range / 2, ph, full, R('basco.bypass.holes'));
     glass('Bypass panel', range / 2, ph, full, R('basco.bypass.holes'));
-    if (M.ret) glass('Return panel', retW - R('basco.bypass.return_w_less'), H, none, 0);
+    if (M.ret) glass('Return panel', retW - R('basco.bypass.return_w_less'), knee ? H - knee - R('basco.corner.panel_h_less') : H, none, 0);
+    if (knee) kneeCut('_np', 1);
     var bs2 = bascoBarSize(W, rates);
     if (main) hw('CELTS-' + bs2, 2);
     out.hardware = '(2) ' + +bs2 + '” towel bars';
@@ -1012,13 +1015,12 @@ function bascoEstimate(job, rates) {
     }
     var cornerH = H - R('basco.corner.panel_h_less');
     if (neo) {
-      glass('Side panel (left)', retW1 - R('basco.corner.side_w_less'), cornerH, none, 0);
-      glass('Side panel (right)', retR - R('basco.corner.side_w_less'), cornerH, none, 0);
-    } else if (fills) glass('Return panel', retW - R('basco.corner.return_w_less'), cornerH, none, 0);
-    else if (M.ret) glass('Return panel', retW - R('basco.return.w_less'), H - knee - R('basco.panel.h_less'), edges(M.noPost ? 1 : 0), 0);
-    if (knee && !M.noPost) out.notes.push('A ' + model + ' with a notched panel and the return on the knee wall hasn\'t been checked against a myStro quote (the 1415NP has)');
+      glass('Side panel (left)', retW1 - R('basco.corner.side_w_less'), cornerH - kneeAt('left'), none, 0);
+      glass('Side panel (right)', retR - R('basco.corner.side_w_less'), cornerH - kneeAt('right'), none, 0);
+    } else if (fills) glass('Return panel', retW - R('basco.corner.return_w_less'), cornerH - knee, none, 0);
+    else if (M.ret) glass('Return panel', retW - R('basco.return.w_less'), knee ? cornerH - knee : H - R('basco.panel.h_less'), edges(M.noPost && (notched || !knee) ? 1 : 0), 0);
+    if (knee && !notched) kneeCut(neo ? '_side' : M.noPost ? '_np' : '', neo && B.kneeSide ? 1 : neo ? 2 : 1);
     if (special) line('Special angle (' + corner0 + '° corner)', up(R('basco.fab.special_angle') * R('basco.factor.kit')));
-    if (M.untested) out.notes.push('The ' + M.name + ' hasn\'t been checked against a myStro quote yet: its glass sizes are worked out from the ' + (inline ? 'Deluxe 135' : 'Infinity ' + (neo ? '1416' : '1414')));
     line('Door glazing', R('basco.door_glazing'));
     if (M.deluxe) out.hardware = 'handle with the kit';
     else hw(B.handle === 'CELPD-008' ? 'CELPD-008' : 'CELPD-006', 1);
@@ -1771,9 +1773,15 @@ function pdfInfoStr(s) { return pdfStr(pdfCodes(s)); }
 function pdfDoc(info) {
   info = info || {};
   var pages = [], images = [];
+  function shading(g) {
+    var two = function (a, b) { return '<< /FunctionType 2 /Domain [0 1] /C0 [' + a[1].map(pdfNum).join(' ') + '] /C1 [' + b[1].map(pdfNum).join(' ') + '] /N 1 >>'; }, st = g.stops, f = [];
+    for (var i = 1; i < st.length; i++) f.push(two(st[i - 1], st[i]));
+    return '<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [' + g.from.concat(g.to).map(pdfNum).join(' ') + '] /Extend [true true] /Function ' + (f.length === 1 ? f[0] :
+      '<< /FunctionType 3 /Domain [0 1] /Functions [' + f.join(' ') + '] /Bounds [' + st.slice(1, -1).map(function (q) { return pdfNum(q[0]); }).join(' ') + '] /Encode [' + f.map(function () { return '0 1'; }).join(' ') + '] >>') + ' >>';
+  }
   var W = info.width || 612, H = info.height || 792;
   function page() {
-    var ops = [], used = {}, cmds = [];
+    var ops = [], used = {}, see = {}, shades = [], cmds = [];
     var pg = {
       width: W, height: H,
       text: function (x, y, s, font, size, wordSpace) {
@@ -1802,18 +1810,21 @@ function pdfDoc(info) {
       poly: function (pts, opts) {
         opts = opts || {};
         cmds.push({ k: 'poly', pts: pts, opts: opts });
-        var s = 'q ';
+        var s = 'q ', way = pts.map(function (p, i) { return pdfNum(p[0]) + ' ' + pdfNum(p[1]) + (i ? ' l' : ' m'); }).join(' ');
+        if (opts.alpha !== undefined) { var g = Math.round(opts.alpha * 100); see[g] = 1; s += '/A' + g + ' gs '; }
+        if (opts.grad) { shades.push(shading(opts.grad)); s += 'q ' + way + ' h W n /S' + shades.length + ' sh Q '; if (!opts.stroke) { ops.push(s + 'Q'); return; } }
         if (opts.fill) s += opts.fill.map(pdfNum).join(' ') + ' rg ';
         if (opts.stroke) s += opts.stroke.map(pdfNum).join(' ') + ' RG ' + pdfNum(opts.width || 1) + ' w ';
         if (opts.dash) s += '[' + opts.dash.map(pdfNum).join(' ') + '] 0 d ';
-        s += pts.map(function (p, i) { return pdfNum(p[0]) + ' ' + pdfNum(p[1]) + (i ? ' l' : ' m'); }).join(' ');
-        ops.push(s + (opts.open ? '' : ' h') + (opts.fill && opts.stroke ? ' B' : opts.fill ? ' f' : ' S') + ' Q');
+        ops.push(s + way + (opts.open ? '' : ' h') + (opts.fill && opts.stroke ? ' B' : opts.fill ? ' f' : ' S') + ' Q');
       },
+      clip: function (pts) { cmds.push({ k: 'clip', pts: pts }); ops.push('q ' + pts.map(function (p, i) { return pdfNum(p[0]) + ' ' + pdfNum(p[1]) + (i ? ' l' : ' m'); }).join(' ') + ' h W n'); },
+      unclip: function () { cmds.push({ k: 'unclip' }); ops.push('Q'); },
       image: function (img, x, y, w, h) {
         cmds.push({ k: 'image', img: img, x: x, y: y, w: w, h: h });
         ops.push('q ' + [w, 0, 0, h, x, y].map(pdfNum).join(' ') + ' cm /Im' + img.n + ' Do Q');
       },
-      _ops: ops, _fonts: used, _cmds: cmds
+      _ops: ops, _fonts: used, _see: see, _shades: shades, _cmds: cmds
     };
     pages.push(pg);
     return pg;
@@ -1875,8 +1886,10 @@ function pdfDoc(info) {
       var content = pg._ops.join('\n');
       var fontRes = fonts.map(function (k) { return '/F' + k + ' ' + fontIds[k] + ' 0 R'; }).join(' ');
       var imgRes = images.map(function (img, j) { return '/Im' + img.n + ' ' + imgIds[j] + ' 0 R'; }).join(' ');
+      var extra = Object.keys(pg._see).length ? ' /ExtGState << ' + Object.keys(pg._see).map(function (g) { return '/A' + g + ' << /Type /ExtGState /ca ' + pdfNum(g / 100) + ' /CA ' + pdfNum(g / 100) + ' >>'; }).join(' ') + ' >>' : '';
+      if (pg._shades.length) extra += ' /Shading << ' + pg._shades.map(function (s, j) { return '/S' + (j + 1) + ' ' + s; }).join(' ') + ' >>';
       obj(pageIds[i][0], '<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Contents ' + pageIds[i][1] +
-        ' 0 R /Resources << /Font << ' + fontRes + ' >>' + (imgRes ? ' /XObject << ' + imgRes + ' >>' : '') + ' >> >>');
+        ' 0 R /Resources << /Font << ' + fontRes + ' >>' + (imgRes ? ' /XObject << ' + imgRes + ' >>' : '') + extra + ' >> >>');
       var cb = pdfCodesRaw(content);
       offsets[pageIds[i][1]] = len;
       put(pageIds[i][1] + ' 0 obj\n<< /Length ' + cb.length + ' >>\nstream\n'); put(cb); put('\nendstream\nendobj\n');
@@ -2428,6 +2441,7 @@ function bascoDrawing(input) {
   pieces.forEach(function (g, i) {
     if (cut && g.type === 'panel' && !g.ret) Object.assign(g, { type: 'notch', nd: butt || 6, nh: nh, notchText: butt && knee ? '' : 'Notch', notchLeft: i === 0 || (pieces[i - 1] && pieces[i - 1].ret > 0) });
     else if (cut && g.ret) Object.assign(g, { type: 'step', lift: nh, knee: knee, h: H - nh });
+    else if (g.ret && knee > 0 && knee < H && !(neo && B.kneeSide && B.kneeSide !== (i ? 'right' : 'left'))) Object.assign(g, { type: 'step', tub: false, lift: tub + knee, knee: knee, h: H - knee });
     if (g.type !== 'slide') g.outline = showerOutline(g, {});
   });
   return { W: run, H: H + tub, glassOnly: !!tub, header: false, slider: '', leftOpen: false, rightOpen: false, pieces: pieces, width: neo ? '' : txt(run), height: txt(H),
@@ -2507,9 +2521,27 @@ function showerPlan(D) {
   return { lines: lines, dots: dots, labels: labels, th: th, box: [Math.min.apply(null, xs) - th, f - th, Math.max.apply(null, xs) + th, Math.max(m, th * 5) + th] };
 }
 function showerTurns(D) { return !!(D && (D.wallNote || D.pieces.some(function (p) { return p.ret; }))); }
+var SHOWER_METAL = { CH: ['#ffffff', '#c3ccd4', '#7c8893'], PN: ['#fffdf6', '#cfc8b9', '#8f8674'], BN: ['#e6e1d6', '#b4ac9d', '#857c6d'], BS: ['#eceeef', '#b1b7ba', '#7d8589'], MBL: ['#5a5e62', '#2a2c2f', '#0f1011'],
+  SB: ['#f6e3a8', '#d0a855', '#8f6c2a'], BBRZ: ['#b99674', '#86664a', '#523c2a'], ORB: ['#6e574a', '#3d2c23', '#1c120d'] };
+var SHOWER_TINT = { clear: ['#dff1fa', '#bfe3f4', 0.62], rain: ['#dff1fa', '#bfe3f4', 0.72], starphire: ['#dff1fa', '#dff1fa', 0.42], pavia: ['#f6fafb', '#e3ecef', 0.88], grey: ['#9aa4ac', '#7b868f', 0.62], bronze: ['#c0a184', '#9c7c5e', 0.6] };
+function showerRgb(hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16) / 255; }); }
 function drawShowerPdf(pg, T, D, box) {
-  var GLASS = [0.90, 0.955, 0.98], EDGE = [0.10, 0.42, 0.62], GREY = [0.86, 0.88, 0.90], DARK = [0.13, 0.17, 0.22], MID = [0.45, 0.5, 0.55], METAL = [0.32, 0.37, 0.43];
+  var EDGE = [0.10, 0.42, 0.62], GREY = [0.86, 0.88, 0.90], DARK = [0.13, 0.17, 0.22], MID = [0.45, 0.5, 0.55];
+  var look = D.look || {}, metal = (SHOWER_METAL[look.finish] || ['#8a949d', '#5b6670', '#3a434c']).map(showerRgb), tint = SHOWER_TINT[look.glass] || SHOWER_TINT.clear, tintA = showerRgb(tint[0]), tintB = showerRgb(tint[1]);
+  var STONE = [0.835, 0.816, 0.78], TILE = [0.957, 0.945, 0.925], GROUT = [0.863, 0.835, 0.788], PAN = [0.914, 0.894, 0.859], WHITE = [1, 1, 1], CURB = 6;
   var mid = function (x, y, s, f, z) { T(x - pdfWidth(s, f || 'R', z || 10) / 2, y, s, f || 'R', z || 10); };
+  var tag = function (x, y, s, f, z) { var w = pdfWidth(s, f || 'R', z || 10) / 2 + 2.5; pg.poly([[x - w, y - 2.8], [x + w, y - 2.8], [x + w, y + (z || 10) * 0.76], [x - w, y + (z || 10) * 0.76]], { fill: WHITE, alpha: 0.72 }); mid(x, y, s, f, z); };
+  var shine = function (x, y, w, h, across) { return { from: across ? [x, y] : [x, y + h], to: across ? [x + w, y] : [x, y], stops: [[0, metal[1]], [0.3, metal[0]], [0.6, metal[1]], [1, metal[2]]] }; };
+  var rod = function (x, y, w, h, across, round) {
+    var q = Math.min(round || 0, w / 2, h / 2), pts = [];
+    [[x + w - q, y + h - q, 0], [x + q, y + h - q, 90], [x + q, y + q, 180], [x + w - q, y + q, 270]].forEach(function (c) { for (var i = 0; i <= (q ? 4 : 0); i++) { var t = (c[2] + 22.5 * i) * Math.PI / 180; pts.push([c[0] + q * Math.cos(t), c[1] + q * Math.sin(t)]); } });
+    pg.poly(pts, { grad: shine(x, y, w, h, across), stroke: DARK, width: 0.4 });
+  };
+  var tiles = function (pts, x0, y0, x1, y1, tw) {
+    pg.poly(pts, { fill: TILE }); pg.clip(pts);
+    for (var j = 0, y = y0; y <= y1; y += tw / 2, j++) { pg.poly([[x0, y], [x1, y]], { stroke: GROUT, width: 0.8, open: true }); for (var a = x0 + (j % 2 ? tw / 2 : 0); a <= x1; a += tw) pg.poly([[a, y], [a, y + tw / 2]], { stroke: GROUT, width: 0.8, open: true }); }
+    pg.unclip();
+  };
   if (showerTurns(D)) {
     var beside = box.h < 420, side = 170, V = showerPlan(D), ph = beside ? 130 : Math.min(box.h * 0.3, 150), PB = beside ? { x: box.x + box.w - side, y: box.y + (box.h - ph) / 2, w: side } : { x: box.x, y: box.y, w: box.w }, vw = V.box[2] - V.box[0], vh = V.box[3] - V.box[1], vk = Math.min((beside ? side - 14 : 200) / vw, (ph - 26) / vh);
     var vx = function (q) { return PB.x + (PB.w - vw * vk) / 2 + (q[0] - V.box[0]) * vk; }, vy = function (q) { return PB.y + 4 + (q[1] - V.box[1]) * vk; };
@@ -2526,7 +2558,7 @@ function drawShowerPdf(pg, T, D, box) {
   }
   var turned = D.pieces.map(function (p) { return p.ret ? 0.5 : 1; });
   var tr = D.transom ? D.transom.h + 1 : 0, HH = D.H + tr, WW = D.pieces.reduce(function (a, p, i) { return a + p.w * turned[i]; }, 0);
-  var gap = 2, m = { l: 62, r: 34, t: D.ceiling ? 34 : 20, b: 48 };
+  var gap = 2, m = { l: 62, r: 34, t: D.ceiling ? 34 : 20, b: 48 + CURB };
   var k = Math.min((box.w - m.l - m.r - gap * D.pieces.length) / WW, (box.h - m.t - m.b) / HH);
   var wide = WW * k + gap * (D.pieces.length - 1), x0 = box.x + m.l + (box.w - m.l - m.r - wide) / 2, floor = box.y + m.b + (box.h - m.t - m.b - HH * k) * 0.7, top = floor + D.H * k;
   var dim = function (x1, y1, x2, y2) {
@@ -2540,58 +2572,89 @@ function drawShowerPdf(pg, T, D, box) {
   if (D.ceiling) {
     var cy = top + tr * k, e0 = tl ? D.pieces[0].w * turned[0] * k : 0, e1 = rl ? D.pieces[D.pieces.length - 1].w * turned[D.pieces.length - 1] * k : 0;
     var low = [[x0 - 12, cy + tl], [x0, cy + tl], [x0 + e0, cy], [x0 + wide - e1, cy], [x0 + wide, cy + rl], [x0 + wide + 12, cy + rl]];
-    pg.poly(low.concat(low.map(function (q) { return [q[0], q[1] + 8]; }).reverse()), { fill: GREY, stroke: MID, width: 0.5 });
+    pg.poly(low.concat(low.map(function (q) { return [q[0], q[1] + 8]; }).reverse()), { fill: STONE, stroke: MID, width: 0.5 });
   }
   [['left', D.leftOpen, x0 - 6, tl], ['right', D.rightOpen, x0 + wide, rl]].forEach(function (w) {
     if (w[1]) { w[2] += w[0] === 'left' ? -3 : 3; pg.poly([[w[2] + 3, (floor + w[3])], [w[2] + 3, top + w[3] + tr * k + over]], { stroke: MID, width: 0.8, dash: [3, 3], open: true }); mid(w[2] + 3, top + w[3] + tr * k + (D.ceiling ? 12 : 9), 'open', 'I', 9); }
-    else pg.poly([[w[2], (floor + w[3])], [w[2] + 6, (floor + w[3])], [w[2] + 6, top + w[3] + tr * k + over], [w[2], top + w[3] + tr * k + over]], { fill: GREY, stroke: MID, width: 0.5 });
+    else pg.poly([[w[2], (floor + w[3])], [w[2] + 6, (floor + w[3])], [w[2] + 6, top + w[3] + tr * k + over], [w[2], top + w[3] + tr * k + over]], { fill: STONE, stroke: MID, width: 0.5 });
     if (D.wallNote && D.wallNote.side === w[0]) mid(w[2] + 3, top + w[3] + tr * k + 9, D.wallNote.text, 'I', 9);
   });
+  var n0 = D.pieces[D.pieces.length - 1], in0 = tl ? D.pieces[0].w * turned[0] * k : 0, in1 = rl ? n0.w * turned[D.pieces.length - 1] * k : 0, tw = Math.max(16, 24 * k), back = floor + 11, xr = x0 + wide;
+  var rise = function (y) { return [[x0, y + tl], [x0 + in0, y], [xr - in1, y], [xr, y + rl]]; };
+  tiles([[x0, back], [xr, back]].concat(rise(top + tr * k).reverse()), x0, back, xr, top + tr * k + Math.max(tl, rl), tw);
+  pg.poly([[x0, Math.max(back, floor + tl)], [xr, Math.max(back, floor + rl)]].concat(rise(floor).reverse()), { fill: PAN });
+  pg.poly([[x0, Math.max(back, floor + tl)], [xr, Math.max(back, floor + rl)]], { stroke: GROUT, width: 1, open: true });
+  var glass = function (pts, turnedAway) {
+    var xs = pts.map(function (q) { return q[0]; }), ys = pts.map(function (q) { return q[1]; }), a = Math.min.apply(null, xs), b = Math.max.apply(null, xs), f = Math.min.apply(null, ys), t = Math.max.apply(null, ys), w = b - a, h = t - f, z = Math.min(h * 0.45, 130);
+    pg.poly(pts, { grad: { from: [a, t], to: [b, f], stops: [[0, tintA], [1, tintB]] }, alpha: tint[2] });
+    pg.clip(pts);
+    if (look.glass === 'rain') for (var c = a + 3; c < b; c += 5) { var line = []; for (var i = 0; i <= Math.ceil(h / 8); i++) line.push([c + Math.sin(i * 1.3 + c) * 1.1, t - i * 8]); pg.poly(line, { stroke: WHITE, width: 1, alpha: 0.75, open: true }); }
+    if (turnedAway) pg.poly(pts, { fill: [0.04, 0.19, 0.25], alpha: 0.08 });
+    if (look.glass !== 'pavia') [[0.3, Math.max(10, w * 0.22)], [0.72, Math.max(5, w * 0.08)]].forEach(function (l) { var c = a + w * l[0]; [1, 0.5].forEach(function (n) { var d = l[1] * (1 - n) / 2; pg.poly([[c + z / 2 + d, t], [c + z / 2 + l[1] - d, t], [c - z / 2 + l[1] - d, t - z * 2], [c - z / 2 + d, t - z * 2]], { fill: WHITE, alpha: 0.24 }); }); });
+    pg.unclip();
+    pg.poly(pts, { stroke: EDGE, width: 1.1 });
+  };
+  var sits = function (q, tub) {
+    if (tub) pg.poly(q, { fill: [0.97, 0.976, 0.98], stroke: MID, width: 0.5 });
+    else { tiles(q, q[0][0], Math.min(q[0][1], q[1][1]), q[1][0], Math.max(q[2][1], q[3][1]), tw); pg.poly(q, { fill: [0, 0, 0], alpha: 0.05 }); pg.poly(q, { stroke: MID, width: 0.5 }); }
+    pg.poly([[q[3][0], q[3][1] - 4], [q[2][0], q[2][1] - 4], q[2], q[3]], { fill: tub ? WHITE : STONE, stroke: MID, width: 0.5 });
+  };
+  var handle = function (hx, hy, way, room) {
+    var i = (typeof handleInfo === 'function' && (handleInfo(look.handle) || handleInfo('PHR8X8'))) || { name: '8"', group: 'Pulls' }, nums = (i.name.match(/\d+(?=")/g) || [8]).map(Number), th = Math.max(2.8, 0.95 * k), q = /square|mitered/i.test(i.name) ? 0.3 : 9;
+    var bar = function (len) { var L = Math.max(14, len * k); rod(hx - th / 2, hy - L / 2, th, L, true, q); };
+    var towel = function (len, y) { var L = Math.min(room, len * k), a = way > 0 ? hx : hx - L; rod(a, y - th / 2, L, th, false, q); [a + th / 2, a + L - th / 2].forEach(function (c) { rod(c - th * 0.7, y - th * 0.7, th * 1.4, th * 1.4, true, 9); }); };
+    var knob = function () { var d = Math.max(3.4, 0.8 * k); rod(hx - d, hy - d, d * 2, d * 2, true, i.name.indexOf('Square') >= 0 ? 0.3 : 9); };
+    if (i.group === 'Knobs') knob();
+    else if (i.group === 'Towel bars') { towel(nums[0], hy); if (/knob/.test(i.name)) knob(); }
+    else if (i.group === 'Pull + towel bar') { towel(nums[1], hy - nums[0] * k / 2 + th / 2); bar(nums[0]); }
+    else bar(i.group === 'Ladder pulls' ? nums[0] * 1.3 : nums[0]);
+  };
   var name = { door: 'Door', panel: 'Panel', notch: 'Notch panel', step: 'Panel', gap: 'Opening' };
-  var block = function (x, y, w, h) { pg.poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], { fill: METAL }); };
+  var block = function (x, y, w, h) { rod(x, y, w, h, true, 0.8); };
   var x = x0, marks = [];
   D.pieces.forEach(function (p, i) {
     var w = p.w * turned[i] * k, sk = tilt(i) * (i < firstMain ? -1 : 1), y0 = floor + p.lift * k, h = top - y0, cx = x + w / 2;
     var up = function (fx) { return sk < 0 ? -sk * (1 - fx) : sk * fx; };
     if (p.type === 'slide') {
       var n = p.parts.length, pw = w * (1 + 0.06 * (n - 1)) / n;
-      if (p.lift) { pg.poly([[x, floor], [x + w, floor], [x + w, y0], [x, y0]], { fill: GREY, stroke: MID, width: 0.5 }); mid(cx, floor + p.lift * k / 2 - 3, 'Tub', 'R', 10); }
-      p.parts.forEach(function (s, j) { var a = x + (w - pw) * (n > 1 ? j / (n - 1) : 0); pg.poly([[a, y0], [a + pw, y0], [a + pw, top - 5], [a, top - 5]], { fill: GLASS, stroke: EDGE, width: 1 }); });
-      p.parts.forEach(function (s, j) { mid(x + (w - pw) * (n > 1 ? j / (n - 1) : 0) + pw / 2, y0 + h * 0.55, s, 'R', pw < 62 ? 8 : 10); });
-      pg.poly([[x, top - 5], [x + w, top - 5], [x + w, top], [x, top]], { fill: DARK });
+      if (p.lift) { sits([[x, floor], [x + w, floor], [x + w, y0], [x, y0]], true); mid(cx, floor + p.lift * k / 2 - 3, 'Tub', 'R', 10); }
+      p.parts.forEach(function (s, j) { var a = x + (w - pw) * (n > 1 ? j / (n - 1) : 0); glass([[a, y0], [a + pw, y0], [a + pw, top - 5], [a, top - 5]]); });
+      p.parts.forEach(function (s, j) { tag(x + (w - pw) * (n > 1 ? j / (n - 1) : 0) + pw / 2, y0 + h * 0.55, s, 'R', pw < 62 ? 8 : 10); });
+      rod(x, top - 5, w, 5, false);
       x += w + gap; return;
     }
     var quad = function (a, b) { return [[x, a + up(0)], [x + w, a + up(1)], [x + w, b + up(1)], [x, b + up(0)]]; };
     if (p.type === 'gap') pg.poly(quad(y0, top), { stroke: MID, width: 0.8, dash: [4, 3] });
     else {
-      if (p.lift) pg.poly(quad(floor, y0), { fill: GREY, stroke: MID, width: 0.5 });
+      if (p.lift) sits(quad(floor, y0), p.tub);
       if (p.type === 'notch') {
         var nd = p.nd * turned[i] * k, nh = p.nh * k, f = nd / w;
-        pg.poly(p.notchLeft ? [[x, y0 + up(0)], [x + nd, y0 + up(f)], [x + nd, y0 + nh + up(f)], [x, y0 + nh + up(0)]] : [[x + w - nd, y0 + up(1 - f)], [x + w, y0 + up(1)], [x + w, y0 + nh + up(1)], [x + w - nd, y0 + nh + up(1 - f)]], { fill: GREY, stroke: MID, width: 0.5 });
+        sits(p.notchLeft ? [[x, y0 + up(0)], [x + nd, y0 + up(f)], [x + nd, y0 + nh + up(f)], [x, y0 + nh + up(0)]] : [[x + w - nd, y0 + up(1 - f)], [x + w, y0 + up(1)], [x + w, y0 + nh + up(1)], [x + w - nd, y0 + nh + up(1 - f)]], false);
       }
-      pg.poly(p.outline.pts.map(function (q) { return [x + q[0] / p.w * w, y0 + q[1] * k + up(q[0] / p.w)]; }), { fill: GLASS, stroke: EDGE, width: 1 });
+      glass(p.outline.pts.map(function (q) { return [x + q[0] / p.w * w, y0 + q[1] * k + up(q[0] / p.w)]; }), !!p.ret);
       p.outline.at.slice(0, 1).forEach(function (c) {
         var s = formatInches(p.radiusSize) + '” radius', ty = c.top ? top - Math.max(c.r * k, 22) - 12 + up(0.5) : y0 + c.r * k + 8 + up(0.5);
         T(c.right ? x + w - 5 - pdfWidth(s, 'R', 9) : x + 5, ty, s, 'R', 9);
       });
     }
-    mid(cx, top - 15 + up(0.5), p.ret ? (p.type === 'step' ? (w < 70 ? 'Step' : 'Return step panel') : w < 62 ? 'Return' : 'Return panel') : w < 56 && p.type === 'notch' ? 'Notch' : p.label || name[p.type], 'R', w < 34 ? 8 : 10);
+    var held = (p.hw || []).some(function (q) { return q.edge === 'top' && q.t !== 'pivot'; });
+    tag(cx, top - (held ? 23 : 15) + up(0.5), p.ret ? (p.type === 'step' ? (w < 70 ? 'Step' : 'Return step panel') : w < 62 ? 'Return' : 'Return panel') : w < 56 && p.type === 'notch' ? 'Notch' : p.label || name[p.type], 'R', w < 34 ? 8 : 10);
     if (p.lift) {
       var what = p.tub ? 'Tub' : 'Knee wall', kt = p.knee ? formatInches(p.knee) + '”' : '', ky = floor + p.lift * k / 2 + up(0.5) - 3;
-      if (w > 74 || !kt) mid(cx, ky, what + (kt ? ' ' + kt : ''), 'R', 10); else { mid(cx, ky + 6, what, 'R', w < 44 ? 8 : 10); mid(cx, ky - 6, kt, 'R', 10); }
+      if (w > 74 || !kt) tag(cx, ky, what + (kt ? ' ' + kt : ''), 'R', 10); else { tag(cx, ky + 6, what, 'R', w < 44 ? 8 : 10); tag(cx, ky - 6, kt, 'R', 10); }
     }
-    if (p.type === 'notch') { var ny = y0 + p.nh * k * 0.5 + up(0.5), nx = cx + (p.notchLeft ? 1 : -1) * p.nd * k / 2; mid(nx, ny + 5, 'Notch', 'R', 9); if (!p.notchText) mid(nx, ny - 6, formatInches(p.nh) + '” x ' + formatInches(p.nd) + '”', 'R', 9); }
-    if (D.pieces.length > 1 && p.size) mid(cx, floor - 13, p.size, 'R', 10);
-    if (p.note) T(i < firstMain ? x + w - 4 - pdfWidth(p.note, 'I', 9) : x + 4, floor - (p.size ? 25 : 13), p.note, 'I', 9);
+    if (p.type === 'notch') { var ny = y0 + p.nh * k * 0.5 + up(0.5), nx = cx + (p.notchLeft ? 1 : -1) * p.nd * k / 2; tag(nx, ny + 5, 'Notch', 'R', 9); if (!p.notchText) tag(nx, ny - 6, formatInches(p.nh) + '” x ' + formatInches(p.nd) + '”', 'R', 9); }
+    if (D.pieces.length > 1 && p.size) mid(cx, floor - 13 - CURB, p.size, 'R', 10);
+    if (p.note) T(i < firstMain ? x + w - 4 - pdfWidth(p.note, 'I', 9) : x + 4, floor - (p.size ? 25 : 13) - CURB, p.note, 'I', 9);
     (p.hw || []).forEach(function (q) {
       if (q.t === 'channel') {
         var a = q.edge, c = Math.max(0.75 * k, 4), nx = p.nh ? p.nd * turned[i] * k : 0;
         var L = a === 'right' ? x + w - c : x + (a === 'bottom' && p.notchLeft ? nx : 0), Rt = a === 'left' ? x + c : x + w - (a === 'bottom' && !p.notchLeft ? nx : 0);
         var lo = a === 'top' ? top - c : y0 + ((a === 'left') === p.notchLeft && a !== 'bottom' ? p.nh * k : 0), hi = a === 'bottom' ? y0 + c : top, ul = up((L - x) / w), ur = up((Rt - x) / w);
-        marks.push(function () { pg.poly([[L, lo + ul], [Rt, lo + ur], [Rt, hi + ur], [L, hi + ul]], { fill: METAL }); }); return;
+        marks.push(function () { pg.poly([[L, lo + ul], [Rt, lo + ur], [Rt, hi + ur], [L, hi + ul]], { grad: shine(L, lo, Rt - L, hi - lo, a === 'left' || a === 'right'), stroke: DARK, width: 0.4 }); }); return;
       }
       var px = x + q.x * w, py = y0 + q.y * h + up(q.x);
-      if (q.t === 'handle') { marks.push(function () { block(px - 1.5, py - 14, 3, 28); }); return; }
+      if (q.t === 'handle') { marks.push(function () { handle(px, py, q.edge === 'left' ? 1 : -1, w * 0.76); }); return; }
       var hw = q.t === 'hinge' ? [9, 13] : q.t === 'pivot' ? [13, 6] : q.edge === 'bottom' || q.edge === 'top' ? [9, 7] : [7, 9];
       var bx = q.t === 'joint' ? px + gap / 2 - hw[0] / 2 : q.edge === 'left' ? px - 1 : q.edge === 'right' ? px - hw[0] + 1 : px - hw[0] / 2, by = q.edge === 'bottom' ? py - 1 : q.t === 'clamp' && q.edge === 'top' ? py - hw[1] + 1 : q.t === 'pivot' && q.y ? py - hw[1] : q.t === 'pivot' ? py : py - hw[1] / 2;
       marks.push(function () { block(bx, by, hw[0], hw[1]); });
@@ -2601,15 +2664,17 @@ function drawShowerPdf(pg, T, D, box) {
   if (D.transom) {
     var di = D.pieces.findIndex(function (p) { return p.type === 'door'; }), tx = x0;
     for (var j = 0; j < di; j++) tx += D.pieces[j].w * turned[j] * k + gap;
-    pg.poly([[tx, top + k], [tx + D.transom.w * k, top + k], [tx + D.transom.w * k, top + tr * k], [tx, top + tr * k]], { fill: GLASS, stroke: EDGE, width: 1 });
-    mid(tx + D.transom.w * k / 2, top + k + (tr - 1) * k / 2 - 3, 'Transom ' + D.transom.size, 'R', 9);
+    glass([[tx, top + k], [tx + D.transom.w * k, top + k], [tx + D.transom.w * k, top + tr * k], [tx, top + tr * k]]);
+    tag(tx + D.transom.w * k / 2, top + k + (tr - 1) * k / 2 - 3, 'Transom ' + D.transom.size, 'R', 9);
   }
   marks.forEach(function (f) { f(); });
-  if (D.header) { pg.poly([[x0, top], [x0 + wide, top], [x0 + wide, top + 5], [x0, top + 5]], { fill: DARK }); }
+  if (D.header) { rod(x0, top, wide, 5, false); }
   var c0 = tl ? D.pieces[0].w * turned[0] * k : 0, c1 = rl ? D.pieces[D.pieces.length - 1].w * turned[D.pieces.length - 1] * k : 0;
-  pg.poly([[x0 - 16, floor + tl], [x0, floor + tl], [x0 + c0, floor], [x0 + wide - c1, floor], [x0 + wide, floor + rl], [x0 + wide + 16, floor + rl]], { stroke: DARK, width: 1, open: true });
+  var sill = [[x0 - 16, floor + tl], [x0, floor + tl], [x0 + c0, floor], [x0 + wide - c1, floor], [x0 + wide, floor + rl], [x0 + wide + 16, floor + rl]];
+  pg.poly(sill.concat(sill.map(function (q) { return [q[0], q[1] - CURB]; }).reverse()), { fill: STONE, stroke: MID, width: 0.5 });
+  pg.poly(sill, { stroke: DARK, width: 1, open: true });
   var run = D.pieces.map(function (p, i) { return i; }).filter(function (i) { return !D.pieces[i].ret; }), at = function (n) { var v = x0; for (var i = 0; i < n; i++) v += D.pieces[i].w * turned[i] * k + gap; return v; };
-  var a = at(run[0]), b = at(run[run.length - 1]) + D.pieces[run[run.length - 1]].w * k, wy = floor - (D.pieces.length === 1 ? 14 : 24);
+  var a = at(run[0]), b = at(run[run.length - 1]) + D.pieces[run[run.length - 1]].w * k, wy = floor - (D.pieces.length === 1 ? 14 : 24) - CURB;
   if (D.width) { dim(a, wy, b, wy); mid((a + b) / 2, wy - 12, D.width, 'B', 11); }
   if (D.height) { var hb = D.glassOnly ? floor + D.pieces[0].lift * k : floor, hx = x0 - 22; dim(hx, hb, hx, top); T(hx - 6 - pdfWidth(D.height, 'B', 11), (hb + top) / 2 - 4, D.height, 'B', 11); }
 }
@@ -2717,7 +2782,8 @@ function proposalShower(input, line, job, single) {
     var RB = (line.result && line.result.basco) || {}, RG = (line.result && line.result.glass) || {}, frameless = !!RB.frameless;
     var rolaire = B.kind !== 'hinged' && series && /^Rolaire/.test(series.name);
     var shape = typeof bascoShape === 'function' && B.kind === 'hinged' ? bascoShape(model) : '', neo = shape === 'ADA', corner = +B.cornerAngle || 90, wall = +B.wallAngle || 0;
-    var retName = (corner !== 90 ? corner + '-degree ' : '') + (nn ? 'return step panel' : 'return panel');
+    var onKnee = parseInches(B.kneeWall || 0) > 0;
+    var retName = (corner !== 90 ? corner + '-degree ' : '') + (nn || onKnee ? 'return step panel' : 'return panel');
     var unit = (frameless ? 'frameless' : 'semi-frameless') + ' Basco ' + (rotolo ? series.name + ' rolling ' : model ? model + ' series ' : '');
     var on = B.on === 'tub' ? ' on the tub' : '';
     var Hs = H ? propIn(parseInches(H)) : '___';
@@ -2726,7 +2792,8 @@ function proposalShower(input, line, job, single) {
     if (B.kind === 'hinged') {
       var ps = [];
       for (var k = 0; k < nn; k++) ps.push('notched panel');
-      if (neo && n === 2 && !nn) ps.push('(2) 135-degree side panels');
+      if (neo && n === 2 && !nn && onKnee && B.kneeSide) ps.push('135-degree side panel', '135-degree side step panel');
+      else if (neo && n === 2 && !nn) ps.push('(2) 135-degree side ' + (onKnee ? 'step ' : '') + 'panels');
       else if (shape === 'PDP' && n === 2 && !nn) ps.push('(2) inline panels');
       else for (k = nn; k < n; k++) ps.push(k === n - 1 && (shape ? /R$/.test(shape) : n > 1) ? retName : 'panel');
       out.scope = 'Furnish & install (1) ' + unit + 'shower door' + (ps.length ? (ps.length === 1 ? ' & ' : ', ') + propList(ps) : '') +
@@ -2735,7 +2802,7 @@ function proposalShower(input, line, job, single) {
       out.scope = 'Furnish & install (1) frameless Basco ' + series.name + ' rolling shower door & ' + (series.p > 1 && /950$/.test(series.model) ? 'fixed panel with 90-degree return panel' : series.p > 1 ? '(2) fixed panels' : 'fixed panel') + on +
         ' per the attached brochure. ' + (/925$/.test(series.model) ? '' : 'Fixed panel to be on the ' + (B.side === 'left' ? 'left' : 'right') + ' side looking from outside the shower. ') + 'Height to be ' + Hs + '.';
     } else {
-      out.scope = 'Furnish & install (1) ' + unit + 'bypass (sliding) shower door' + (n ? ' with ' + (n > 1 ? '(' + n + ') return panels' : 'return panel') : '') + on +
+      out.scope = 'Furnish & install (1) ' + unit + 'bypass (sliding) shower door' + (n ? ' with ' + (n > 1 ? '(' + n + ') return panels' : onKnee ? 'return step panel' : 'return panel') : '') + on +
         ' per the attached brochure. Height to be ' + Hs + '.';
     }
     var priced = (B.kind !== 'hinged' || frameless) && line.result && line.result.basco && line.result.basco.hardware;
@@ -2809,7 +2876,7 @@ function proposalShower(input, line, job, single) {
     hw.push('all sweeps & seals included');
     out.hardware = hw.join(', ');
   }
-  if (typeof showerDrawing === 'function') { var pic = showerDrawing(input, line.result); if (pic) out.drawing = pic; }
+  if (typeof showerDrawing === 'function') { var pic = showerDrawing(input, line.result); if (pic) { pic.look = { finish: finishCode, glass: gtype, handle: handle }; out.drawing = pic; } }
   out.price = line.total;
   var es = line.enduroshield;
   if (es > 0) out.enduroshield = es;
@@ -3020,6 +3087,12 @@ function showerFillFromMeasure(rows) {
     }
     var L = bascoShape(s.bascoModel), rets = ends.filter(function (p) { return p.ret !== '0'; });
     if (ret && ret.width) s.bascoReturn = ret.width;
+    var steps = rets.filter(function (p) { return p.type === 'step'; });
+    if (!notch[0] && steps[0] && steps[0].on !== 'tub') {
+      s.bascoKnee = steps[0].kneeWall || '';
+      if (!s.bascoKnee || steps[1] && steps[1].kneeWall !== steps[0].kneeWall) tell('type the knee wall height');
+      if (L === 'ADA' && rets.length === 2 && steps.length === 1) s.bascoKneeSide = steps[0] === rets[0] ? 'left' : 'right';
+    }
     if (L === 'ADA' && rets[1] && rets[1].width && rets[1].width !== rets[0].width) s.bascoReturn2 = rets[1].width;
     if ((L === 'DR' || L === 'ADA') && door && door.width) { if (!s.width) s.width = door.width; s.bascoDoor = ''; }
     if (s.bascoKind === 'hinged' && rets.length === 1 && ret.ret === '135') s.bascoCorner = '135';
@@ -3398,6 +3471,7 @@ function okDim(v) { return readDim(v) !== null; }
 const blankish = v => v === '' || v === undefined || v === null;
 const isBasco = s => s.slider === 'basco';
 const bascoLay = s => s.bascoKind === 'hinged' ? bascoShape(s.bascoModel) : '';
+const bascoHasReturn = s => { const L = bascoShape(s.bascoModel); return s.bascoKind === 'hinged' ? /R$|^ADA$/.test(L) : L === 'SR' && +s.bascoPanels > 0; };
 const bascoFills = s => /^(DR|ADA)$/.test(bascoLay(s));
 const bascoOnWall = s => s.bascoKind === 'hinged' && !/^(ADA|PDP)$/.test(bascoLay(s)) && !(bascoPickHang(s) && s.bascoHingeOn === 'panel');
 const angleOf = (pick, deg) => pick === 'x' ? +deg || undefined : +pick || undefined;
@@ -3430,7 +3504,7 @@ function toEngine(s) {
       hingeSide: s.bascoHinge === 'right' ? 'right' : 'left', hingeOn: bascoPickHang(s) && s.bascoHingeOn === 'panel' ? 'panel' : undefined, on: s.bascoOn || 'shower', side: s.bascoSide === 'left' ? 'left' : 'right', glass: s.bascoGlass || undefined, packagePrice: +String(s.bascoPkg || '').replace(/[$,\s]/g, '') || 0,
       quoteRef: String(s.bascoRef || '').trim(), hardware: String(s.bascoHw || '').trim(), blocks: bascoBlocks(s.bascoBlocks),
       doorWidth: blankish(s.bascoDoor) ? undefined : dimN(s.bascoDoor), returnWidth: blankish(s.bascoReturn) ? undefined : dimN(s.bascoReturn),
-      buttressWidth: blankish(s.bascoButtress) ? undefined : dimN(s.bascoButtress), kneeWall: +s.bascoNotched > 0 && /R$/.test(bascoLay(s)) && !blankish(s.bascoKnee) ? dimN(s.bascoKnee) : undefined, oosCuts: +s.bascoOos || 0,
+      buttressWidth: blankish(s.bascoButtress) ? undefined : dimN(s.bascoButtress), kneeWall: bascoHasReturn(s) && !blankish(s.bascoKnee) ? dimN(s.bascoKnee) : undefined, kneeSide: bascoLay(s) === 'ADA' && !blankish(s.bascoKnee) && s.bascoKneeSide || undefined, oosCuts: +s.bascoOos || 0,
       returnWidth2: bascoLay(s) === 'ADA' && !blankish(s.bascoReturn2) ? dimN(s.bascoReturn2) : undefined,
       cornerAngle: /R$/.test(bascoLay(s)) ? angleOf(s.bascoCorner, s.bascoCornerDeg) : undefined, wallAngle: bascoOnWall(s) ? angleOf(s.bascoWall, s.bascoWallDeg) : undefined };
   }
@@ -3446,7 +3520,7 @@ function priceAll() {
   S.showers.forEach((s, i) => {
     const bad = [];
     const chk = (v, what) => { if (!blankish(v) && !okDim(v)) bad.push(what + ' "' + v + '"'); };
-    chk(s.width, 'opening width'); chk(s.height, 'height'); chk(s.leftLean, 'left wall lean'); chk(s.rightLean, 'right wall lean');
+    chk(s.width, 'opening width'); chk(s.height, 'height'); chk(s.leftLean, 'left wall lean'); chk(s.rightLean, 'right wall lean'); if (isBasco(s) && bascoHasReturn(s)) chk(s.bascoKnee, 'knee wall height');
     s.pieces.forEach((p, j) => { const n = (j + 1) + ' · ' + pieceName(p); chk(p.width, n + ' width'); chk(p.ool, n + ' curb'); chk(p.notchH, n + ' notch height'); chk(p.notchD, n + ' notch depth'); chk(p.height, n + ' height'); chk(p.kneeWall, n + ' ' + sitsOn(p)); chk(p.kneeDraw, n + ' ' + sitsOn(p)); chk(p.notchTop, n + ' knee wall top'); chk(p.notchFace, n + ' knee wall face'); chk(p.radiusSize, n + ' radius'); });
     if (res.showers[i] && res.showers[i].measured && lonePanel(s) && !wallsAt(s)) res.showers[i].result.checks.unshift({ level: 'red', msg: 'Pick where the panel meets a wall (Sizes): left, right or both. It sets the clamps.' });
     if (res.showers[i] && res.showers[i].measured && !s.slider && !stepByGlass(s) && s.pieces.some(p => p.type === 'step' && !NICE(p.kneeWall) && !NICE(p.height))) res.showers[i].result.checks.unshift({ level: 'red', msg: 'Enter the ' + sitsOnOf(s) + ' height for the step panel (Sizes). Height is the full height: ' + sitsOnOf(s) + ' plus glass.' });
@@ -3610,7 +3684,9 @@ function bascoCard(s) {
       ${sel('bascoGlass', 'Glass', [['', 'by model (Rotolo 905, Celesta, Rolaire, frameless: 3/8"; Classic, Deluxe, Steam: 3/16"; else 1/4")'], ['3/16', '3/16"'], ['1/4', '1/4"'], ['3/8', '3/8"']])}
       ${hinged ? (lay && !/P/.test(lay) ? '' : field('bascoDoor', 'Door width (units with a panel)', 'data-dim placeholder="' + (bascoPickHang(s) ? 28 : 24) + '"')) : n ? (rolaire && !/950$/.test(key) ? '' : field('bascoReturn', rolaire ? 'Return width' : 'Return width (4501) / fixed panel width (4503)', 'data-dim placeholder="' + (rolaire ? 36 : 30) + '"')) + (/925$/.test(key) ? '' : sel('bascoSide', 'Fixed panel or return on the', [['right', 'right'], ['left', 'left']])) : ''}
       ${hinged && neo ? field('bascoReturn', 'Left side panel width', 'data-dim placeholder="20"') + field('bascoReturn2', 'Right side panel width (blank = same as left)', 'data-dim placeholder="20"') : hinged && (lay ? /R$/.test(lay) : n >= 2) ? field('bascoReturn', 'Return width', 'data-dim placeholder="36"') : ''}
-      ${hinged && +s.bascoNotched > 0 ? field('bascoButtress', 'Buttress width (opening = threshold at the floor)', 'data-dim placeholder="6"') + (/R$/.test(lay) ? field('bascoKnee', 'Knee wall height (the return sits on it)', 'data-dim placeholder="36"') : '') : ''}
+      ${hinged && +s.bascoNotched > 0 ? field('bascoButtress', 'Buttress width (opening = threshold at the floor)', 'data-dim placeholder="6"') : ''}
+      ${bascoHasReturn(s) ? field('bascoKnee', hinged && +s.bascoNotched > 0 ? 'Knee wall height (the return sits on it)' : 'Knee wall under the ' + (neo ? 'side panels' : 'return') + ' (blank = none)', 'data-dim placeholder="' + (hinged && +s.bascoNotched > 0 ? 36 : 'none') + '"') +
+        (neo && !blankish(s.bascoKnee) ? sel('bascoKneeSide', 'Knee wall is under', [['', 'both side panels'], ['left', 'the left one'], ['right', 'the right one']]) : '') : ''}
       ${sel('bascoOos', 'Out-of-square cuts', nums(4))}
       ${field('bascoPkg', 'myStro "Build Your Door" total $ (blank = Basco price list)', 'inputmode="decimal" placeholder="556.16"')}
       ${field('bascoRef', 'myStro quote #', 'placeholder="SQJOQ00xxxx-1"')}
@@ -4547,11 +4623,14 @@ function paintPreview(doc) {
       } else if (d.k === 'line') { x.lineWidth = d.width; x.beginPath(); x.moveTo(d.x1, 792 - d.y1); x.lineTo(d.x2, 792 - d.y2); x.stroke(); }
       else if (d.k === 'poly') {
         const o = d.opts, rgb = c => 'rgb(' + c.map(v => Math.round(v * 255)).join(',') + ')';
-        x.save(); x.beginPath(); d.pts.forEach((q, j) => j ? x.lineTo(q[0], 792 - q[1]) : x.moveTo(q[0], 792 - q[1])); if (!o.open) x.closePath();
+        x.save(); if (o.alpha !== undefined) x.globalAlpha = o.alpha; x.beginPath(); d.pts.forEach((q, j) => j ? x.lineTo(q[0], 792 - q[1]) : x.moveTo(q[0], 792 - q[1])); if (!o.open) x.closePath();
+        if (o.grad) { const g = x.createLinearGradient(o.grad.from[0], 792 - o.grad.from[1], o.grad.to[0], 792 - o.grad.to[1]); o.grad.stops.forEach(s => g.addColorStop(s[0], rgb(s[1]))); x.fillStyle = g; x.fill(); }
         if (o.fill) { x.fillStyle = rgb(o.fill); x.fill(); }
         if (o.stroke) { x.strokeStyle = rgb(o.stroke); x.lineWidth = o.width || 1; x.setLineDash(o.dash || []); x.stroke(); }
         x.restore();
-      } else if (d.k === 'rect') {
+      } else if (d.k === 'clip') { x.save(); x.beginPath(); d.pts.forEach((q, j) => j ? x.lineTo(q[0], 792 - q[1]) : x.moveTo(q[0], 792 - q[1])); x.closePath(); x.clip(); }
+      else if (d.k === 'unclip') x.restore();
+      else if (d.k === 'rect') {
         if (d.opts.fill) { x.fillStyle = 'rgb(' + d.opts.fill.map(v => Math.round(v * 255)).join(',') + ')'; x.fillRect(d.x, 792 - d.y - d.h, d.w, d.h); x.fillStyle = '#000'; }
         if (!d.opts.fill || d.opts.stroke) { x.lineWidth = d.opts.width || 1; x.strokeRect(d.x, 792 - d.y - d.h, d.w, d.h); }
       } else if (d.k === 'image') { const im = imgFor(d.img); if (im.complete && im.naturalWidth) x.drawImage(im, d.x, 792 - d.y - d.h, d.w, d.h); }
@@ -5010,7 +5089,7 @@ function flipShower(s) {
   s.pieces = flipPieces(s.pieces);
   for (const [a, b] of [['leftLean', 'rightLean'], ['leftLeanDir', 'rightLeanDir'], ['transomL', 'transomR']]) { const t = s[a]; s[a] = s[b]; s[b] = t; }
   if (NICE(s.bascoReturn2)) { const t = s.bascoReturn; s.bascoReturn = s.bascoReturn2; s.bascoReturn2 = t; }
-  for (const k of ['ceilLow', 'curbLow', 'bascoHinge', 'bascoSide']) if (s[k]) s[k] = swapSide(s[k]);
+  for (const k of ['ceilLow', 'curbLow', 'bascoHinge', 'bascoSide', 'bascoKneeSide']) if (s[k]) s[k] = swapSide(s[k]);
 }
 let flipPick = false, hingePick = 'left', wallPick = '', tab = 'dp', selWhat = 'all', selSide = 'left';
 const needPick = s => !s.picked && !NICE(s.width) && !NICE(s.height) && !s.slider && s.pieces.every(p => !NICE(p.width));
@@ -5166,8 +5245,7 @@ const levelMark = (xa, ya, xb, yb, low, n, cap = 11) => low === 'left' ? markLin
 const leanOf = (s, side) => dimN(s[side + 'Lean']) > 0 && s[side + 'LeanDir'] !== 'open' ? (s[side + 'LeanDir'] === 'in' ? 'in' : 'out') : '';
 const skewOf = w => Math.min(16, w * 0.3);
 const svgText = (x, y, t, size = 13, w = 500, fill = '', anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" font-weight="${w}"${fill ? ` style="fill:${fill}"` : ''}>${esc(t)}</text>`;
-const METAL = { CH: ['#ffffff', '#c3ccd4', '#7c8893'], PN: ['#fffdf6', '#cfc8b9', '#8f8674'], BN: ['#e6e1d6', '#b4ac9d', '#857c6d'], BS: ['#eceeef', '#b1b7ba', '#7d8589'], MBL: ['#5a5e62', '#2a2c2f', '#0f1011'],
-  SB: ['#f6e3a8', '#d0a855', '#8f6c2a'], BBRZ: ['#b99674', '#86664a', '#523c2a'], ORB: ['#6e574a', '#3d2c23', '#1c120d'] };
+const METAL = SHOWER_METAL;
 const TINT = { clear: ['var(--glass)', 'var(--glass2)', 0.62], rain: ['var(--glass)', 'var(--glass2)', 0.72], starphire: ['var(--glass)', 'var(--glass)', 0.42], pavia: ['var(--frost)', 'var(--frost2)', 0.88], grey: ['#9aa4ac', '#7b868f', 0.62], bronze: ['#c0a184', '#9c7c5e', 0.6] };
 function paintDefs(s, k) {
   const m = METAL[finishOf(s)] || ['var(--mute)', 'var(--ink)', 'var(--ink)'], t = TINT[S.glass] || TINT.clear, tw = Math.max(24, 24 * k), th = tw / 2, st = (o, c, a) => `<stop offset="${o}" stop-color="${c}"${a ? ` stop-opacity="${a}"` : ''}/>`;

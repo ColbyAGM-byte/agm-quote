@@ -1708,9 +1708,15 @@ function pdfInfoStr(s) { return pdfStr(pdfCodes(s)); }
 function pdfDoc(info) {
   info = info || {};
   var pages = [], images = [];
+  function shading(g) {
+    var two = function (a, b) { return '<< /FunctionType 2 /Domain [0 1] /C0 [' + a[1].map(pdfNum).join(' ') + '] /C1 [' + b[1].map(pdfNum).join(' ') + '] /N 1 >>'; }, st = g.stops, f = [];
+    for (var i = 1; i < st.length; i++) f.push(two(st[i - 1], st[i]));
+    return '<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [' + g.from.concat(g.to).map(pdfNum).join(' ') + '] /Extend [true true] /Function ' + (f.length === 1 ? f[0] :
+      '<< /FunctionType 3 /Domain [0 1] /Functions [' + f.join(' ') + '] /Bounds [' + st.slice(1, -1).map(function (q) { return pdfNum(q[0]); }).join(' ') + '] /Encode [' + f.map(function () { return '0 1'; }).join(' ') + '] >>') + ' >>';
+  }
   var W = info.width || 612, H = info.height || 792;
   function page() {
-    var ops = [], used = {}, cmds = [];
+    var ops = [], used = {}, see = {}, shades = [], cmds = [];
     var pg = {
       width: W, height: H,
       text: function (x, y, s, font, size, wordSpace) {
@@ -1739,18 +1745,21 @@ function pdfDoc(info) {
       poly: function (pts, opts) {
         opts = opts || {};
         cmds.push({ k: 'poly', pts: pts, opts: opts });
-        var s = 'q ';
+        var s = 'q ', way = pts.map(function (p, i) { return pdfNum(p[0]) + ' ' + pdfNum(p[1]) + (i ? ' l' : ' m'); }).join(' ');
+        if (opts.alpha !== undefined) { var g = Math.round(opts.alpha * 100); see[g] = 1; s += '/A' + g + ' gs '; }
+        if (opts.grad) { shades.push(shading(opts.grad)); s += 'q ' + way + ' h W n /S' + shades.length + ' sh Q '; if (!opts.stroke) { ops.push(s + 'Q'); return; } }
         if (opts.fill) s += opts.fill.map(pdfNum).join(' ') + ' rg ';
         if (opts.stroke) s += opts.stroke.map(pdfNum).join(' ') + ' RG ' + pdfNum(opts.width || 1) + ' w ';
         if (opts.dash) s += '[' + opts.dash.map(pdfNum).join(' ') + '] 0 d ';
-        s += pts.map(function (p, i) { return pdfNum(p[0]) + ' ' + pdfNum(p[1]) + (i ? ' l' : ' m'); }).join(' ');
-        ops.push(s + (opts.open ? '' : ' h') + (opts.fill && opts.stroke ? ' B' : opts.fill ? ' f' : ' S') + ' Q');
+        ops.push(s + way + (opts.open ? '' : ' h') + (opts.fill && opts.stroke ? ' B' : opts.fill ? ' f' : ' S') + ' Q');
       },
+      clip: function (pts) { cmds.push({ k: 'clip', pts: pts }); ops.push('q ' + pts.map(function (p, i) { return pdfNum(p[0]) + ' ' + pdfNum(p[1]) + (i ? ' l' : ' m'); }).join(' ') + ' h W n'); },
+      unclip: function () { cmds.push({ k: 'unclip' }); ops.push('Q'); },
       image: function (img, x, y, w, h) {
         cmds.push({ k: 'image', img: img, x: x, y: y, w: w, h: h });
         ops.push('q ' + [w, 0, 0, h, x, y].map(pdfNum).join(' ') + ' cm /Im' + img.n + ' Do Q');
       },
-      _ops: ops, _fonts: used, _cmds: cmds
+      _ops: ops, _fonts: used, _see: see, _shades: shades, _cmds: cmds
     };
     pages.push(pg);
     return pg;
@@ -1812,8 +1821,10 @@ function pdfDoc(info) {
       var content = pg._ops.join('\n');
       var fontRes = fonts.map(function (k) { return '/F' + k + ' ' + fontIds[k] + ' 0 R'; }).join(' ');
       var imgRes = images.map(function (img, j) { return '/Im' + img.n + ' ' + imgIds[j] + ' 0 R'; }).join(' ');
+      var extra = Object.keys(pg._see).length ? ' /ExtGState << ' + Object.keys(pg._see).map(function (g) { return '/A' + g + ' << /Type /ExtGState /ca ' + pdfNum(g / 100) + ' /CA ' + pdfNum(g / 100) + ' >>'; }).join(' ') + ' >>' : '';
+      if (pg._shades.length) extra += ' /Shading << ' + pg._shades.map(function (s, j) { return '/S' + (j + 1) + ' ' + s; }).join(' ') + ' >>';
       obj(pageIds[i][0], '<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Contents ' + pageIds[i][1] +
-        ' 0 R /Resources << /Font << ' + fontRes + ' >>' + (imgRes ? ' /XObject << ' + imgRes + ' >>' : '') + ' >> >>');
+        ' 0 R /Resources << /Font << ' + fontRes + ' >>' + (imgRes ? ' /XObject << ' + imgRes + ' >>' : '') + extra + ' >> >>');
       var cb = pdfCodesRaw(content);
       offsets[pageIds[i][1]] = len;
       put(pageIds[i][1] + ' 0 obj\n<< /Length ' + cb.length + ' >>\nstream\n'); put(cb); put('\nendstream\nendobj\n');
