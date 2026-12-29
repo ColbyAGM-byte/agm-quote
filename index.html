@@ -21,12 +21,14 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,sys
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
 input,select,button{font:inherit;font-size:16px;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+:root{--shine:light-dark(rgba(255,255,255,.6),rgba(255,255,255,.17));--frost:light-dark(#f6fafb,#5a7081);--frost2:light-dark(#e3ecef,#465b6b);--tile:light-dark(#f4f1ec,#1a2a37);--tile2:light-dark(#e9e4db,#20323f);--grout:light-dark(#dcd5c9,#2c4150);--stone:light-dark(#d5d0c7,#3a4a57);--tub:light-dark(#f7f9fa,#2b3c49);--edge:light-dark(#3a8c9b,#6fc0cc);--hwline:light-dark(rgba(20,28,36,.6),rgba(235,242,248,.6))}
 .drawnote{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px max(4vw,16px);background:var(--amberbg);color:var(--ink);font-size:14px}
 .drawnote[hidden]{display:none}
 #fig{height:clamp(320px,52vh,430px)}
 @media(max-width:959px){#fig{margin:0 -12px}}
 @media(min-width:960px){#fig{height:430px}}
-body.picking #fig,body.picking #figHint{display:none}
+body.picking #fig,body.picking #figHint,body.picking #planv{display:none}
+#planv{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 0;font-size:13px;color:var(--mute)}#planv[hidden]{display:none}#planv svg{width:220px;height:104px;flex:none}#planv text{fill:var(--ink);font-weight:600}
 #dims{position:absolute;inset:0;pointer-events:none}
 .dm{position:absolute;width:72px;height:32px;pointer-events:auto;cursor:text}
 .dm::before{content:"";position:absolute;inset:-5px -1px}
@@ -782,6 +784,8 @@ function bascoEstimate(job, rates) {
   if (notched > 1 || (notched && M.layout !== 'DP' && M.layout !== 'DPR')) out.reasons.push('only one notched inline panel, on a door + panel unit, is priced from the list');
   else if (notched && M.kind === 'roda') out.reasons.push('a notched panel on a ' + model + ' isn\'t priced from the list yet');
   else if (notched && !(buttW > 0)) out.reasons.push('enter the buttress width for the notched panel');
+  var knee = notched && M.ret ? parseInches(B.kneeWall) : 0;
+  if (notched === 1 && M.layout === 'DPR' && M.kind !== 'roda' && !(knee > 0)) out.reasons.push('enter the knee wall height: the return sits on it');
   var inline = { PDP: 2, DP: 1, DPR: 1, D: 0 }[M.layout] || 0, neo = M.layout === 'ADA';
   if (M.kind === 'hinged' && (+B.panels || 0) !== (neo ? 2 : inline + (M.ret ? 1 : 0))) out.reasons.push('the panel count doesn\'t match a ' + model);
   if (M.kind === 'bypass' && (+B.panels || 0) !== (M.ret ? 1 : 0)) out.reasons.push('the return panel count doesn\'t match a ' + model);
@@ -811,6 +815,7 @@ function bascoEstimate(job, rates) {
   if (!(W > 0 && H > 0)) out.reasons.push('enter the opening width and height');
   else if (W + (notched ? buttW || 0 : 0) > M.maxW) out.reasons.push('a ' + model + ' fits openings up to ' + M.maxW + '"');
   else if (M.minW && W < M.minW) out.reasons.push('a ' + model + ' fits openings from ' + M.minW + '"');
+  else if (knee >= H) out.reasons.push('the knee wall must be lower than the unit height');
   else if (M.maxH && H > M.maxH + 0.01) out.reasons.push('a ' + model + ' over ' + formatInches(M.maxH) + '" isn\'t priced from the list yet');
   var retW1 = parseInches(B.returnWidth), retR = neo ? parseInches(B.returnWidth2) || retW1 : retW1, retW = retW1 > 0 ? Math.max(retW1, retR) : 0;
   var corner0 = +B.cornerAngle || 0, special = M.ret && /R$/.test(M.layout || '') && corner0 > 0 && corner0 !== 90;
@@ -1010,7 +1015,8 @@ function bascoEstimate(job, rates) {
       glass('Side panel (left)', retW1 - R('basco.corner.side_w_less'), cornerH, none, 0);
       glass('Side panel (right)', retR - R('basco.corner.side_w_less'), cornerH, none, 0);
     } else if (fills) glass('Return panel', retW - R('basco.corner.return_w_less'), cornerH, none, 0);
-    else if (M.ret) glass('Return panel', retW - R('basco.return.w_less'), H - R('basco.panel.h_less'), edges(M.noPost ? 1 : 0), 0);
+    else if (M.ret) glass('Return panel', retW - R('basco.return.w_less'), H - knee - R('basco.panel.h_less'), edges(M.noPost ? 1 : 0), 0);
+    if (knee && !M.noPost) out.notes.push('A ' + model + ' with a notched panel and the return on the knee wall hasn\'t been checked against a myStro quote (the 1415NP has)');
     if (special) line('Special angle (' + corner0 + '° corner)', up(R('basco.fab.special_angle') * R('basco.factor.kit')));
     if (M.untested) out.notes.push('The ' + M.name + ' hasn\'t been checked against a myStro quote yet: its glass sizes are worked out from the ' + (inline ? 'Deluxe 135' : 'Infinity ' + (neo ? '1416' : '1414')));
     line('Door glazing', R('basco.door_glazing'));
@@ -2418,12 +2424,14 @@ function bascoDrawing(input) {
     else pieces.push(piece('panel', ret || 26, { ret: corner, size: txt(ret), note: corner !== 90 ? 'at ' + corner + '°' : '' }));
   });
   if (L.length > 1 && L !== 'PDP' && L !== 'ADA' && (L[0] === 'S' ? B.side === 'left' : (hinge === 'right') !== offPanel)) pieces.reverse();
+  var knee = parseInches(B.kneeWall || 0), nh = knee > 0 && knee < H * 0.9 ? knee : Math.min(36, H / 2), cut = +B.notched === 1 && inl === 1;
   pieces.forEach(function (g, i) {
-    if (g.type === 'panel' && !g.ret && +B.notched === 1 && inl === 1) Object.assign(g, { type: 'notch', nd: butt || 6, nh: Math.min(36, H / 2), notchText: 'Notch', notchLeft: i === 0 || (pieces[i - 1] && pieces[i - 1].ret > 0) });
+    if (cut && g.type === 'panel' && !g.ret) Object.assign(g, { type: 'notch', nd: butt || 6, nh: nh, notchText: butt && knee ? '' : 'Notch', notchLeft: i === 0 || (pieces[i - 1] && pieces[i - 1].ret > 0) });
+    else if (cut && g.ret) Object.assign(g, { type: 'step', lift: nh, knee: knee, h: H - nh });
     if (g.type !== 'slide') g.outline = showerOutline(g, {});
   });
   return { W: run, H: H + tub, glassOnly: !!tub, header: false, slider: '', leftOpen: false, rightOpen: false, pieces: pieces, width: neo ? '' : txt(run), height: txt(H),
-    wallNote: wall && wall !== 90 && !neo && L !== 'PDP' && B.kind === 'hinged' && !offPanel ? { side: hinge, text: 'wall at ' + wall + '°' } : undefined };
+    wallNote: wall && wall !== 90 && !neo && L !== 'PDP' && B.kind === 'hinged' && !offPanel ? { side: hinge, text: 'wall at ' + wall + '°', angle: wall } : undefined };
 }
 function showerDrawing(input, result, doorWidth) {
   if (input && input.basco) return bascoDrawing(input);
@@ -2445,14 +2453,80 @@ function showerDrawing(input, result, doorWidth) {
   });
   var T = rp.filter(function (r) { return r.kind === 'transom'; })[0];
   if (T) S.transom = { w: T.raw.w, h: T.raw.h, size: txt(T.raw.w) + ' x ' + txt(T.raw.h) };
+  S.ceiling = !!(T && input.layout.transom && input.layout.transom.ceiling) || S.pieces.some(function (g) { return (g.hw || []).some(function (q) { return q.edge === 'top' && q.t !== 'pivot'; }); });
   return S;
 }
+function showerPlan(D) {
+  var lines = [], dots = [], labels = [], ps = D.pieces, first = -1, last = -1, x = 0, at = [];
+  ps.forEach(function (p, i) { at.push(x); if (p.ret) return; if (first < 0) first = i; last = i; x += p.w; });
+  var W = x, size = ps.reduce(function (a, p) { return a + p.w; }, 0), th = Math.max(2, size * 0.035), wall = Math.max(14, size * 0.24), rad = Math.PI / 180;
+  var way = function (left, deg) { return [(left ? 1 : -1) * Math.cos(deg * rad), Math.sin(deg * rad)]; };
+  var add = function (t, pts) { lines.push({ t: t, pts: pts }); };
+  var band = function (a, b, side) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], n = Math.sqrt(dx * dx + dy * dy) || 1, ox = dy / n * th * 1.3 * side, oy = -dx / n * th * 1.3 * side;
+    add('knee', [[a[0] - ox, a[1] - oy], [b[0] - ox, b[1] - oy], [b[0] + ox, b[1] + oy], [a[0] + ox, a[1] + oy]]);
+  };
+  ps.forEach(function (p, i) {
+    if (p.ret) return;
+    var a = at[i], b = a + p.w;
+    if (p.type === 'step') band([a, 0], [b, 0], 1);
+    if (p.type === 'notch') { var nd = Math.max(p.nd, p.w * 0.12); band(p.notchLeft ? [a, 0] : [b - nd, 0], p.notchLeft ? [a + nd, 0] : [b, 0], 1); }
+    if (p.type === 'gap') add('gap', [[a, 0], [b, 0]]);
+    else if (p.type === 'slide') {
+      var n = p.parts.length, pw = p.w * (1 + 0.06 * (n - 1)) / n;
+      p.parts.forEach(function (s, j) { var l = a + (p.w - pw) * (n > 1 ? j / (n - 1) : 0), y = (j % 2 ? -1 : 1) * th * 0.6; add('glass', [[l, y], [l + pw, y]]); });
+    } else if (p.type === 'door') {
+      var right = p.hinge === 'right', hx = right ? b : a, sg = right ? -1 : 1, arc = [];
+      for (var k = 0; k <= 8; k++) arc.push([hx + sg * p.w * Math.cos(k * 50 / 8 * rad), -p.w * Math.sin(k * 50 / 8 * rad)]);
+      add('swing', arc); add('door', [[hx, 0], arc[8]]); dots.push([hx, 0]);
+    } else add('glass', [[a, 0], [b, 0]]);
+  });
+  [true, false].forEach(function (left) {
+    var pt = [left ? 0 : W, 0], i = left ? first - 1 : last + 1, step = left ? -1 : 1, turned = false, d = null;
+    for (; ps[i] && ps[i].ret; i += step) {
+      var p = ps[i], to; d = way(left, p.ret); to = [pt[0] + d[0] * p.w, pt[1] + d[1] * p.w];
+      if (p.type === 'step') band(pt, to, 1);
+      add('glass', [pt, to]);
+      if (!turned) labels.push({ x: pt[0] + (left ? 1 : -1) * th * 3.4, y: th * 2.6, text: p.ret + '°', left: left });
+      turned = true; pt = to;
+    }
+    if (left ? D.leftOpen : D.rightOpen) return;
+    if (turned) add('wall', [[pt[0] - d[1] * wall * 0.45, pt[1] + d[0] * wall * 0.45], [pt[0] + d[1] * wall * 0.45, pt[1] - d[0] * wall * 0.45]].map(function (q) { return [q[0] + d[0] * th, q[1] + d[1] * th]; }));
+    else {
+      var wn = D.wallNote && D.wallNote.side === (left ? 'left' : 'right') ? D.wallNote.angle || 135 : 90, w = way(left, wn), out = left ? -th : th;
+      add('wall', [[pt[0] + out - w[0] * wall * 0.3, pt[1] - w[1] * wall * 0.3], [pt[0] + out + w[0] * wall, pt[1] + w[1] * wall]]);
+      if (wn !== 90) labels.push({ x: pt[0] + (left ? 1 : -1) * th * 3.4, y: th * 2.6, text: wn + '°', left: left });
+    }
+  });
+  var all = [].concat.apply([], lines.map(function (l) { return l.pts; })), xs = all.map(function (q) { return q[0]; }), ys = all.map(function (q) { return q[1]; });
+  var m = Math.max.apply(null, ys), f = Math.min.apply(null, ys);
+  if (labels.length === 2) {
+    if (labels[0].text === labels[1].text) labels = [{ x: (labels[0].x + labels[1].x) / 2, y: th * 4.8, text: labels[0].text + ' each side', mid: true }];
+    else labels[1].y += th * 2.2;
+  }
+  return { lines: lines, dots: dots, labels: labels, th: th, box: [Math.min.apply(null, xs) - th, f - th, Math.max.apply(null, xs) + th, Math.max(m, th * 5) + th] };
+}
+function showerTurns(D) { return !!(D && (D.wallNote || D.pieces.some(function (p) { return p.ret; }))); }
 function drawShowerPdf(pg, T, D, box) {
   var GLASS = [0.90, 0.955, 0.98], EDGE = [0.10, 0.42, 0.62], GREY = [0.86, 0.88, 0.90], DARK = [0.13, 0.17, 0.22], MID = [0.45, 0.5, 0.55], METAL = [0.32, 0.37, 0.43];
   var mid = function (x, y, s, f, z) { T(x - pdfWidth(s, f || 'R', z || 10) / 2, y, s, f || 'R', z || 10); };
+  if (showerTurns(D)) {
+    var beside = box.h < 420, side = 170, V = showerPlan(D), ph = beside ? 130 : Math.min(box.h * 0.3, 150), PB = beside ? { x: box.x + box.w - side, y: box.y + (box.h - ph) / 2, w: side } : { x: box.x, y: box.y, w: box.w }, vw = V.box[2] - V.box[0], vh = V.box[3] - V.box[1], vk = Math.min((beside ? side - 14 : 200) / vw, (ph - 26) / vh);
+    var vx = function (q) { return PB.x + (PB.w - vw * vk) / 2 + (q[0] - V.box[0]) * vk; }, vy = function (q) { return PB.y + 4 + (q[1] - V.box[1]) * vk; };
+    var path = function (l) { return l.pts.map(function (q) { return [vx(q), vy(q)]; }); };
+    V.lines.filter(function (l) { return l.t === 'knee'; }).forEach(function (l) { pg.poly(path(l), { fill: GREY, stroke: MID, width: 0.5 }); });
+    V.lines.forEach(function (l) {
+      if (l.t === 'knee') return;
+      pg.poly(path(l), l.t === 'wall' ? { stroke: MID, width: 5, open: true } : l.t === 'swing' || l.t === 'gap' ? { stroke: MID, width: 0.7, dash: [3, 3], open: true } : { stroke: EDGE, width: 2, open: true });
+    });
+    V.dots.forEach(function (q) { var a = vx(q), b = vy(q); pg.poly([[a - 2.5, b - 2.5], [a + 2.5, b - 2.5], [a + 2.5, b + 2.5], [a - 2.5, b + 2.5]], { fill: DARK }); });
+    V.labels.forEach(function (l) { mid(vx([l.x, 0]) + (l.mid ? 0 : l.left ? 6 : -6), vy([0, l.y]), l.text, 'R', 9); });
+    mid(PB.x + PB.w / 2, PB.y + ph - 12, 'From above', 'I', 10);
+    box = beside ? { x: box.x, y: box.y, w: box.w - side, h: box.h } : { x: box.x, y: box.y + ph, w: box.w, h: box.h - ph };
+  }
   var turned = D.pieces.map(function (p) { return p.ret ? 0.5 : 1; });
   var tr = D.transom ? D.transom.h + 1 : 0, HH = D.H + tr, WW = D.pieces.reduce(function (a, p, i) { return a + p.w * turned[i]; }, 0);
-  var gap = 2, m = { l: 62, r: 34, t: 20, b: 48 };
+  var gap = 2, m = { l: 62, r: 34, t: D.ceiling ? 34 : 20, b: 48 };
   var k = Math.min((box.w - m.l - m.r - gap * D.pieces.length) / WW, (box.h - m.t - m.b) / HH);
   var wide = WW * k + gap * (D.pieces.length - 1), x0 = box.x + m.l + (box.w - m.l - m.r - wide) / 2, floor = box.y + m.b + (box.h - m.t - m.b - HH * k) * 0.7, top = floor + D.H * k;
   var dim = function (x1, y1, x2, y2) {
@@ -2460,17 +2534,24 @@ function drawShowerPdf(pg, T, D, box) {
     if (x1 === x2) [y1, y2].forEach(function (y) { pg.line(x1 - 3, y, x1 + 3, y, 0.6); });
     else [x1, x2].forEach(function (x) { pg.line(x, y1 - 3, x, y1 + 3, 0.6); });
   };
-  [['left', D.leftOpen, x0 - 6], ['right', D.rightOpen, x0 + wide]].forEach(function (w) {
-    if (w[1]) { w[2] += w[0] === 'left' ? -3 : 3; pg.poly([[w[2] + 3, floor], [w[2] + 3, top + tr * k + 6]], { stroke: MID, width: 0.8, dash: [3, 3], open: true }); mid(w[2] + 3, top + tr * k + 9, 'open', 'I', 9); }
-    else pg.poly([[w[2], floor], [w[2] + 6, floor], [w[2] + 6, top + tr * k + 6], [w[2], top + tr * k + 6]], { fill: GREY, stroke: MID, width: 0.5 });
-    if (D.wallNote && D.wallNote.side === w[0]) mid(w[2] + 3, top + tr * k + 9, D.wallNote.text, 'I', 9);
+  var firstMain = D.pieces.findIndex(function (p) { return !p.ret; });
+  var tilt = function (i) { var p = D.pieces[i]; return p && p.ret ? Math.min(14, p.w * turned[i] * k * 0.3) : 0; }, tl = tilt(0), rl = tilt(D.pieces.length - 1);
+  var over = D.ceiling ? 0 : 6;
+  if (D.ceiling) {
+    var cy = top + tr * k, e0 = tl ? D.pieces[0].w * turned[0] * k : 0, e1 = rl ? D.pieces[D.pieces.length - 1].w * turned[D.pieces.length - 1] * k : 0;
+    var low = [[x0 - 12, cy + tl], [x0, cy + tl], [x0 + e0, cy], [x0 + wide - e1, cy], [x0 + wide, cy + rl], [x0 + wide + 12, cy + rl]];
+    pg.poly(low.concat(low.map(function (q) { return [q[0], q[1] + 8]; }).reverse()), { fill: GREY, stroke: MID, width: 0.5 });
+  }
+  [['left', D.leftOpen, x0 - 6, tl], ['right', D.rightOpen, x0 + wide, rl]].forEach(function (w) {
+    if (w[1]) { w[2] += w[0] === 'left' ? -3 : 3; pg.poly([[w[2] + 3, (floor + w[3])], [w[2] + 3, top + w[3] + tr * k + over]], { stroke: MID, width: 0.8, dash: [3, 3], open: true }); mid(w[2] + 3, top + w[3] + tr * k + (D.ceiling ? 12 : 9), 'open', 'I', 9); }
+    else pg.poly([[w[2], (floor + w[3])], [w[2] + 6, (floor + w[3])], [w[2] + 6, top + w[3] + tr * k + over], [w[2], top + w[3] + tr * k + over]], { fill: GREY, stroke: MID, width: 0.5 });
+    if (D.wallNote && D.wallNote.side === w[0]) mid(w[2] + 3, top + w[3] + tr * k + 9, D.wallNote.text, 'I', 9);
   });
   var name = { door: 'Door', panel: 'Panel', notch: 'Notch panel', step: 'Panel', gap: 'Opening' };
   var block = function (x, y, w, h) { pg.poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], { fill: METAL }); };
-  var firstMain = D.pieces.findIndex(function (p) { return !p.ret; });
   var x = x0, marks = [];
   D.pieces.forEach(function (p, i) {
-    var w = p.w * turned[i] * k, sk = p.ret ? Math.min(14, w * 0.3) * (i < firstMain ? -1 : 1) : 0, y0 = floor + p.lift * k, h = top - y0, cx = x + w / 2;
+    var w = p.w * turned[i] * k, sk = tilt(i) * (i < firstMain ? -1 : 1), y0 = floor + p.lift * k, h = top - y0, cx = x + w / 2;
     var up = function (fx) { return sk < 0 ? -sk * (1 - fx) : sk * fx; };
     if (p.type === 'slide') {
       var n = p.parts.length, pw = w * (1 + 0.06 * (n - 1)) / n;
@@ -2494,7 +2575,7 @@ function drawShowerPdf(pg, T, D, box) {
         T(c.right ? x + w - 5 - pdfWidth(s, 'R', 9) : x + 5, ty, s, 'R', 9);
       });
     }
-    mid(cx, top - 15 + up(0.5), p.ret ? (w < 52 ? 'Return' : 'Return panel') : w < 56 && p.type === 'notch' ? 'Notch' : p.label || name[p.type], 'R', 10);
+    mid(cx, top - 15 + up(0.5), p.ret ? (p.type === 'step' ? (w < 70 ? 'Step' : 'Return step panel') : w < 62 ? 'Return' : 'Return panel') : w < 56 && p.type === 'notch' ? 'Notch' : p.label || name[p.type], 'R', w < 34 ? 8 : 10);
     if (p.lift) {
       var what = p.tub ? 'Tub' : 'Knee wall', kt = p.knee ? formatInches(p.knee) + '”' : '', ky = floor + p.lift * k / 2 + up(0.5) - 3;
       if (w > 74 || !kt) mid(cx, ky, what + (kt ? ' ' + kt : ''), 'R', 10); else { mid(cx, ky + 6, what, 'R', w < 44 ? 8 : 10); mid(cx, ky - 6, kt, 'R', 10); }
@@ -2525,13 +2606,14 @@ function drawShowerPdf(pg, T, D, box) {
   }
   marks.forEach(function (f) { f(); });
   if (D.header) { pg.poly([[x0, top], [x0 + wide, top], [x0 + wide, top + 5], [x0, top + 5]], { fill: DARK }); }
-  pg.line(x0 - 16, floor, x0 + wide + 16, floor, 1);
+  var c0 = tl ? D.pieces[0].w * turned[0] * k : 0, c1 = rl ? D.pieces[D.pieces.length - 1].w * turned[D.pieces.length - 1] * k : 0;
+  pg.poly([[x0 - 16, floor + tl], [x0, floor + tl], [x0 + c0, floor], [x0 + wide - c1, floor], [x0 + wide, floor + rl], [x0 + wide + 16, floor + rl]], { stroke: DARK, width: 1, open: true });
   var run = D.pieces.map(function (p, i) { return i; }).filter(function (i) { return !D.pieces[i].ret; }), at = function (n) { var v = x0; for (var i = 0; i < n; i++) v += D.pieces[i].w * turned[i] * k + gap; return v; };
   var a = at(run[0]), b = at(run[run.length - 1]) + D.pieces[run[run.length - 1]].w * k, wy = floor - (D.pieces.length === 1 ? 14 : 24);
   if (D.width) { dim(a, wy, b, wy); mid((a + b) / 2, wy - 12, D.width, 'B', 11); }
   if (D.height) { var hb = D.glassOnly ? floor + D.pieces[0].lift * k : floor, hx = x0 - 22; dim(hx, hb, hx, top); T(hx - 6 - pdfWidth(D.height, 'B', 11), (hb + top) / 2 - 4, D.height, 'B', 11); }
 }
-if (typeof module !== 'undefined') module.exports = { bascoLayout: bascoLayout, bascoDrawing: bascoDrawing, showerShape: showerShape, showerOutline: showerOutline, showerHardware: showerHardware, showerDrawing: showerDrawing, drawShowerPdf: drawShowerPdf };
+if (typeof module !== 'undefined') module.exports = { bascoLayout: bascoLayout, bascoDrawing: bascoDrawing, showerShape: showerShape, showerOutline: showerOutline, showerHardware: showerHardware, showerDrawing: showerDrawing, showerPlan: showerPlan, showerTurns: showerTurns, drawShowerPdf: drawShowerPdf };
 
 var PROPOSAL_FINISH = { CH: 'polished chrome', BN: 'brushed nickel', MBL: 'matte black', SB: 'satin brass', BBRZ: 'brushed bronze',
   ORB: 'oil rubbed bronze', PN: 'polished nickel', BS: 'brushed stainless', BG: 'brushed gold' };
@@ -2635,7 +2717,7 @@ function proposalShower(input, line, job, single) {
     var RB = (line.result && line.result.basco) || {}, RG = (line.result && line.result.glass) || {}, frameless = !!RB.frameless;
     var rolaire = B.kind !== 'hinged' && series && /^Rolaire/.test(series.name);
     var shape = typeof bascoShape === 'function' && B.kind === 'hinged' ? bascoShape(model) : '', neo = shape === 'ADA', corner = +B.cornerAngle || 90, wall = +B.wallAngle || 0;
-    var retName = (corner !== 90 ? corner + '-degree ' : '') + 'return panel';
+    var retName = (corner !== 90 ? corner + '-degree ' : '') + (nn ? 'return step panel' : 'return panel');
     var unit = (frameless ? 'frameless' : 'semi-frameless') + ' Basco ' + (rotolo ? series.name + ' rolling ' : model ? model + ' series ' : '');
     var on = B.on === 'tub' ? ' on the tub' : '';
     var Hs = H ? propIn(parseInches(H)) : '___';
@@ -2934,6 +3016,7 @@ function showerFillFromMeasure(rows) {
       if (door && door.hingeSide && x && x.roda) s.bascoHingeOn = pieces[pieces.indexOf(door) + (door.hingeSide === 'right' ? 1 : -1)] ? 'panel' : '';
       if (door && door.width) s.bascoDoor = door.width;
       if (notch[0] && notch[0].notchD) s.bascoButtress = notch[0].notchD;
+      if (notch[0] && ret) { s.bascoKnee = ret.kneeWall || notch[0].notchH || ''; if (!s.bascoKnee) tell('type the knee wall height'); }
     }
     var L = bascoShape(s.bascoModel), rets = ends.filter(function (p) { return p.ret !== '0'; });
     if (ret && ret.width) s.bascoReturn = ret.width;
@@ -3347,7 +3430,7 @@ function toEngine(s) {
       hingeSide: s.bascoHinge === 'right' ? 'right' : 'left', hingeOn: bascoPickHang(s) && s.bascoHingeOn === 'panel' ? 'panel' : undefined, on: s.bascoOn || 'shower', side: s.bascoSide === 'left' ? 'left' : 'right', glass: s.bascoGlass || undefined, packagePrice: +String(s.bascoPkg || '').replace(/[$,\s]/g, '') || 0,
       quoteRef: String(s.bascoRef || '').trim(), hardware: String(s.bascoHw || '').trim(), blocks: bascoBlocks(s.bascoBlocks),
       doorWidth: blankish(s.bascoDoor) ? undefined : dimN(s.bascoDoor), returnWidth: blankish(s.bascoReturn) ? undefined : dimN(s.bascoReturn),
-      buttressWidth: blankish(s.bascoButtress) ? undefined : dimN(s.bascoButtress), oosCuts: +s.bascoOos || 0,
+      buttressWidth: blankish(s.bascoButtress) ? undefined : dimN(s.bascoButtress), kneeWall: +s.bascoNotched > 0 && /R$/.test(bascoLay(s)) && !blankish(s.bascoKnee) ? dimN(s.bascoKnee) : undefined, oosCuts: +s.bascoOos || 0,
       returnWidth2: bascoLay(s) === 'ADA' && !blankish(s.bascoReturn2) ? dimN(s.bascoReturn2) : undefined,
       cornerAngle: /R$/.test(bascoLay(s)) ? angleOf(s.bascoCorner, s.bascoCornerDeg) : undefined, wallAngle: bascoOnWall(s) ? angleOf(s.bascoWall, s.bascoWallDeg) : undefined };
   }
@@ -3527,7 +3610,7 @@ function bascoCard(s) {
       ${sel('bascoGlass', 'Glass', [['', 'by model (Rotolo 905, Celesta, Rolaire, frameless: 3/8"; Classic, Deluxe, Steam: 3/16"; else 1/4")'], ['3/16', '3/16"'], ['1/4', '1/4"'], ['3/8', '3/8"']])}
       ${hinged ? (lay && !/P/.test(lay) ? '' : field('bascoDoor', 'Door width (units with a panel)', 'data-dim placeholder="' + (bascoPickHang(s) ? 28 : 24) + '"')) : n ? (rolaire && !/950$/.test(key) ? '' : field('bascoReturn', rolaire ? 'Return width' : 'Return width (4501) / fixed panel width (4503)', 'data-dim placeholder="' + (rolaire ? 36 : 30) + '"')) + (/925$/.test(key) ? '' : sel('bascoSide', 'Fixed panel or return on the', [['right', 'right'], ['left', 'left']])) : ''}
       ${hinged && neo ? field('bascoReturn', 'Left side panel width', 'data-dim placeholder="20"') + field('bascoReturn2', 'Right side panel width (blank = same as left)', 'data-dim placeholder="20"') : hinged && (lay ? /R$/.test(lay) : n >= 2) ? field('bascoReturn', 'Return width', 'data-dim placeholder="36"') : ''}
-      ${hinged && +s.bascoNotched > 0 ? field('bascoButtress', 'Buttress width (opening = threshold at the floor)', 'data-dim placeholder="6"') : ''}
+      ${hinged && +s.bascoNotched > 0 ? field('bascoButtress', 'Buttress width (opening = threshold at the floor)', 'data-dim placeholder="6"') + (/R$/.test(lay) ? field('bascoKnee', 'Knee wall height (the return sits on it)', 'data-dim placeholder="36"') : '') : ''}
       ${sel('bascoOos', 'Out-of-square cuts', nums(4))}
       ${field('bascoPkg', 'myStro "Build Your Door" total $ (blank = Basco price list)', 'inputmode="decimal" placeholder="556.16"')}
       ${field('bascoRef', 'myStro quote #', 'placeholder="SQJOQ00xxxx-1"')}
@@ -4959,74 +5042,78 @@ function useLayout(s, L, model) {
   for (const sd of ['left', 'right']) { if (sd === open) { s[sd + 'Lean'] = ''; s[sd + 'LeanDir'] = 'open'; } else if (s[sd + 'LeanDir'] === 'open') s[sd + 'LeanDir'] = 'plumb'; }
   s.picked = L.id; S.example = false; openPiece = 0; selWhat = 'all'; flipPick = false; hingePick = 'left'; wallPick = '';
 }
-function thumb(L) {
-  const W = 120, H = 78, top = 8, bot = 70, st = 'stroke="var(--blue)" stroke-width="1.5" fill="var(--glass)"', wallR = x => `<rect x="${x}" y="4" width="4" height="${bot - 2}" fill="var(--mute)"/>`;
-  const hx = (x, w, side) => { const a = side === 'right' ? x + w - 3 : x; return `<rect x="${a}" y="16" width="3" height="7" fill="var(--ink)"/><rect x="${a}" y="55" width="3" height="7" fill="var(--ink)"/><rect x="${side === 'right' ? x + 5 : x + w - 8}" y="34" width="3" height="13" rx="1.5" fill="var(--mute)"/>`; };
-  let out = '';
-  if (L.sh) return bascoThumb(L, wallR, hx, st, W, H, top, bot);
-  if (L.slider) {
-    out = L.kind === 'hinged' ? wallR(38) + wallR(78) + `<rect x="42" y="${top}" width="36" height="62" ${st}/><rect x="42" y="${top}" width="36" height="62" fill="none" stroke="var(--ink)" stroke-width="3"/><rect x="68" y="34" width="3" height="13" rx="1.5" fill="var(--mute)"/>` : wallR(14) + wallR(102) + `<rect x="18" y="${top}" width="84" height="3" fill="var(--ink)"/>` + `<rect x="20" y="12" width="44" height="58" ${st}/><rect x="56" y="14" width="44" height="56" ${st}/>` +
-      (L.slider === 'basco' ? `<rect x="18" y="68" width="84" height="3" fill="var(--ink)"/>` : '') + '<path d="M50 41h20m-5-4 5 4-5 4" fill="none" stroke="var(--ink)" stroke-width="1.5"/>';
-  } else {
-    const ps = layPieces(L), open = L.open ? (flipPick ? OTHER[L.open] : L.open) : '';
-    const ws = ps.map(p => +p.ret ? 16 : ps.length > 4 ? 22 : 30), tot = ws.reduce((a, b) => a + b, 0), first = ps.findIndex(p => !+p.ret);
-    let x = (W - tot) / 2;
-    if (open !== 'left') out += wallR(x - 4);
-    if (open !== 'right') out += wallR(x + tot - 1);
-    ps.forEach((p, i) => {
-      const w = ws[i] - 1, sk = +p.ret ? (i < first ? -6 : 6) : 0, b = p.type === 'step' ? (p.on === 'tub' ? 54 : 44) : bot;
-      if (p.type === 'gap') { out += `<rect x="${x}" y="${top}" width="${w}" height="${bot - top}" fill="none" stroke="var(--mute)" stroke-dasharray="3 3"/>`; x += ws[i]; return; }
-      const quad = (y0, y1) => sk < 0 ? `${x},${y1 + sk} ${x + w},${y1} ${x + w},${y0} ${x},${y0 + sk}` : `${x},${y1} ${x + w},${y1 - sk} ${x + w},${y0 - sk} ${x},${y0}`;
-      if (p.type === 'step') out += `<polygon points="${quad(b, bot)}" fill="var(--line)" stroke="var(--mute)"/>` + (p.on === 'tub' ? `<text x="${x + w / 2}" y="66" text-anchor="middle" font-size="10">tub</text>` : '');
-      if (p.type === 'notch') { const l = ps[i + 1] && ps[i + 1].type === 'door'; out += `<polygon points="${l ? `${x},${top} ${x + w},${top} ${x + w},${bot} ${x + 9},${bot} ${x + 9},44 ${x},44` : `${x},${top} ${x + w},${top} ${x + w},44 ${x + w - 9},44 ${x + w - 9},${bot} ${x},${bot}`}" ${st}/>`; }
-      else out += `<polygon points="${quad(top, b)}" ${st}/>`;
-      if (p.type === 'door') out += hx(x, w, p.hingeSide);
-      x += ws[i];
-    });
+function thumbPieces(L) {
+  if (L.sh) {
+    const hinged = L.kind === 'hinged', turn = hinged ? hingePick === 'right' && !/^(PDP|ADA|DD)$/.test(L.sh) : flipPick;
+    const ps = L.sh.split('').map((c, i) => ({ c, type: { D: 'door', B: 'door', N: 'notch', S: 'slide' }[c] || (c === 'R' && L.sh.includes('N') ? 'step' : 'panel'), ret: c === 'A' ? 135 : c === 'R' ? +L.corner || 90 : 0,
+      hinge: L.sh === 'DD' ? (i ? 'right' : 'left') : hingePick }));
+    if (turn) ps.reverse();
+    ps.forEach((p, i) => { p.notchLeft = !i || ps[i - 1].ret > 0; });
+    const screen = L.sh === 'P';
+    return { ps, leftOpen: screen && hingePick === 'right', rightOpen: screen && hingePick !== 'right' };
   }
-  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}<line x1="8" y1="71" x2="112" y2="71" stroke="var(--mute)" stroke-width="1.5"/></svg>`;
+  if (L.slider) return { ps: L.kind === 'hinged' ? [{ c: 'D', type: 'door', ret: 0, hinge: hingePick }] : [{ c: 'S', type: 'slide', ret: 0 }, { c: 'S', type: 'slide', ret: 0 }] };
+  const ps = layPieces(L), open = L.open ? (flipPick ? OTHER[L.open] : L.open) : '';
+  return { ps: ps.map((p, i) => ({ type: p.type, ret: +p.ret || 0, hinge: p.hingeSide === 'right' ? 'right' : 'left', tub: p.on === 'tub', notchLeft: !!(ps[i + 1] && ps[i + 1].type === 'door') })), leftOpen: open === 'left', rightOpen: open === 'right' };
 }
-function bascoThumb(L, wallR, hx, st, W, H, top, bot) {
-  const hinged = L.kind === 'hinged', turn = hinged ? hingePick === 'right' && !/^(PDP|ADA|DD)$/.test(L.sh) : flipPick;
-  const ps = L.sh.split('').map(c => ({ c })); if (turn) ps.reverse();
-  const slim = ps.length > 2 ? 26 : 32, ws = ps.map(p => /[RA]/.test(p.c) ? 16 : p.c === 'B' ? 18 : p.c === 'S' && !L.bar ? 34 : slim), tot = ws.reduce((a, b) => a + b, 0), first = ps.findIndex(p => !/[RA]/.test(p.c));
-  const right = hingePick === 'right', screen = L.sh === 'P'; let x = (W - tot) / 2, out = '';
-  if (!screen || !right) out += wallR(x - 4);
-  if (!screen || right) out += wallR(x + tot - 1);
-  if (!hinged) { const a = x + (/[RA]/.test(ps[0].c) ? ws[0] : 0), b = x + tot - (/[RA]/.test(ps[ps.length - 1].c) ? ws[ps.length - 1] : 0) - 1; out += `<rect x="${a}" y="${L.bar ? 9 : 7}" width="${b - a}" height="3" fill="var(--ink)"/>` + (L.bar ? '' : `<rect x="${a}" y="68" width="${b - a}" height="3" fill="var(--ink)"/>`); }
-  const at = [];
+function thumb(L) {
+  const { ps, leftOpen, rightOpen } = thumbPieces(L), W = 120, H = 78, top = 9, bot = 69, knee = 43, SK = 6, n = ps.length, first = ps.findIndex(p => !p.ret);
+  const glass = 'stroke="var(--blue)" stroke-width="1.5" stroke-linejoin="round" fill="var(--glass)"', ink = 'fill="var(--ink)"', stone = 'fill="var(--line)" stroke="var(--mute)" stroke-width=".75"';
+  const ws = ps.map(p => p.ret ? 17 : p.c === 'B' ? 18 : p.type === 'slide' ? 34 : n > 4 ? 21 : n > 2 ? 27 : 32), tot = ws.reduce((a, b) => a + b, 0);
+  let x = (W - tot) / 2, out = '', over = '';
+  const x0 = x, x1 = x + tot, end = i => ps[i].ret ? SK : 0, tl = end(0), tr = end(n - 1), poly = (pts, st) => `<polygon points="${pts.map(q => q.join()).join(' ')}" ${st}/>`;
+  const wall = (a, up) => `<rect x="${a}" y="${top - 4 - up}" width="4" height="${bot - top + 5}" fill="var(--mute)"/>`;
+  if (!leftOpen) out += wall(x0 - 4.5, tl);
+  if (!rightOpen) out += wall(x1 - 0.5, tr);
   ps.forEach((p, i) => {
-    const w = ws[i] - 1, sk = /[RA]/.test(p.c) ? (i < first ? -6 : 6) : 0; at.push(x);
-    const quad = sk < 0 ? `${x},${bot + sk} ${x + w},${bot} ${x + w},${top} ${x},${top + sk}` : `${x},${bot} ${x + w},${bot - sk} ${x + w},${top - sk} ${x},${top}`;
-    if (p.c === 'N') out += `<polygon points="${turn ? `${x},${top} ${x + w},${top} ${x + w},${bot} ${x + 9},${bot} ${x + 9},44 ${x},44` : `${x},${top} ${x + w},${top} ${x + w},44 ${x + w - 9},44 ${x + w - 9},${bot} ${x},${bot}`}" ${st}/>`;
-    else if (p.c === 'S') out += `<rect x="${x - (i && ps[i - 1].c === 'S' ? 6 : 0)}" y="13" width="${w + (i && ps[i - 1].c === 'S' ? 6 : 0)}" height="${bot - 13}" ${st}/>` + (L.bar ? `<circle cx="${x + 7}" cy="10" r="3.5" fill="var(--ink)"/><circle cx="${x + w - 7}" cy="10" r="3.5" fill="var(--ink)"/>` : '');
-    else out += `<polygon points="${sk ? quad : `${x},${top} ${x + w},${top} ${x + w},${bot} ${x},${bot}`}" ${st}/>`;
-    if (p.c === 'D') out += hx(x, w, L.sh === 'DD' ? (i ? 'right' : 'left') : hingePick);
-    if (p.c === 'B' && i === (right ? 1 : 0)) out += `<rect x="${right ? x + w - 3 : x}" y="16" width="3" height="7" fill="var(--ink)"/><rect x="${right ? x + w - 3 : x}" y="55" width="3" height="7" fill="var(--ink)"/>`;
+    const w = ws[i] - 1, sk = p.ret ? (i < first ? -SK : SK) : 0, up = fx => sk < 0 ? -sk * (1 - fx) : sk * fx, b = p.type === 'step' ? (p.tub ? 53 : knee) : bot;
+    const quad = (a, c) => [[x, a - up(0)], [x + w, a - up(1)], [x + w, c - up(1)], [x, c - up(0)]];
+    if (p.type === 'gap') out += `<rect x="${x}" y="${top}" width="${w}" height="${bot - top}" fill="none" stroke="var(--mute)" stroke-dasharray="3 3"/>`;
+    else if (p.type === 'notch') {
+      const nd = 8, l = p.notchLeft, a = l ? x : x + w - nd;
+      out += poly([[a, knee], [a + nd, knee], [a + nd, bot], [a, bot]], stone) + poly(l ? [[x, top], [x + w, top], [x + w, bot], [x + nd, bot], [x + nd, knee], [x, knee]] : [[x, top], [x + w, top], [x + w, knee], [x + w - nd, knee], [x + w - nd, bot], [x, bot]], glass);
+    } else if (p.type === 'slide') {
+      const two = i && ps[i - 1].type === 'slide', a = x - (two ? 6 : 0);
+      out += `<rect x="${a}" y="${top + 4}" width="${w + (two ? 6 : 0)}" height="${bot - top - 4}" ${glass}/>`;
+      if (L.bar) over += `<circle cx="${x + 7}" cy="${top + 1}" r="3.2" ${ink}/><circle cx="${x + w - 7}" cy="${top + 1}" r="3.2" ${ink}/>`;
+    } else {
+      if (p.type === 'step') out += poly(quad(b, bot), stone);
+      out += poly(quad(top, b), glass);
+      if (p.tub) over += `<text x="${x + w / 2}" y="65" text-anchor="middle" font-size="10">tub</text>`;
+    }
+    if (p.type === 'door' && (p.c !== 'B' || i === (hingePick === 'right' ? 1 : 0))) {
+      const r = p.hinge === 'right', hx = r ? x + w - 3 : x;
+      over += `<rect x="${hx}" y="17" width="3" height="7" ${ink}/><rect x="${hx}" y="54" width="3" height="7" ${ink}/>` + (p.c === 'B' ? '' : `<rect x="${r ? x + 4 : x + w - 7}" y="33" width="3" height="13" rx="1.5" fill="var(--mute)"/>`);
+    }
     x += ws[i];
   });
-  const arrow = (cx, n) => `<path d="M${cx - n} 41h${2 * n}m-5-4 5 4-5 4" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`, si = ps.findIndex(p => p.c === 'S');
-  if (si >= 0) out += arrow(ps[si + 1] && ps[si + 1].c === 'S' ? at[si + 1] - 3 : at[si] + ws[si] / 2, 9);
-  let svg = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}<line x1="8" y1="71" x2="112" y2="71" stroke="var(--mute)" stroke-width="1.5"/></svg>`;
-  if (!hinged || !L.on || screen) return svg;
-  const k = 0.95, run = ps.reduce((a, p, i) => a + (/[RA]/.test(p.c) ? 0 : ws[i] * k), 0), x0 = (W - run) / 2, x1 = x0 + run, y = 34, len = 21, q = Math.SQRT1_2;
-  const g = (a, b, c, d) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="var(--blue)" stroke-width="2.5"/>`, wl = (a, b, c, d) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="var(--mute)" stroke-width="5"/>`;
-  let pl = '';
-  for (const e of ['l', 'r']) {
-    const c = ps[e === 'l' ? 0 : ps.length - 1].c, X = e === 'l' ? x0 : x1, sg = e === 'l' ? -1 : 1, glassEnd = /[RA]/.test(c);
-    const out45 = c === 'A' || (c === 'R' && L.corner) || (!glassEnd && wallPick && L.sh !== 'PDP' && (hingePick === 'left') === (e === 'l') && /[DB]/.test(c)), ex = X + (out45 ? sg * len * q : 0), ey = y - (out45 ? len * q : len);
-    if (!glassEnd) { const o = out45 ? 0 : sg * 2.5; pl += wl(X + o, y + 2, X + o + (out45 ? sg * len * q : 0), ey); }
-    else pl += g(X, y, ex, ey) + (out45 ? wl(ex - 7 * q, ey - sg * -7 * q * -1, ex + 7 * q, ey + sg * 7 * q) : wl(ex - 9, ey - 2, ex + 9, ey - 2));
+  const si = ps.findIndex(p => p.type === 'slide');
+  if (si >= 0) {
+    const at = i => x0 + ws.slice(0, i).reduce((a, b) => a + b, 0), a = L.bar && ps.length > 1 ? at(first) : at(si), sn = ps.filter(p => p.type === 'slide').length, b = L.bar ? at(n) - (ps[n - 1].ret ? ws[n - 1] : 0) - 1 : at(si + sn) - 1;
+    out += `<rect x="${a}" y="${top}" width="${b - a}" height="3" ${ink}/>` + (L.bar || !/^(basco|napa)$/.test(L.slider) ? '' : `<rect x="${a}" y="${bot - 2}" width="${b - a}" height="2.5" ${ink}/>`);
+    const cx = sn > 1 ? at(si + 1) - 3 : at(si) + ws[si] / 2; over += `<path d="M${cx - 9} 41h18m-5-4 5 4-5 4" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
   }
-  let px = x0;
-  ps.forEach((p, i) => {
-    if (/[RA]/.test(p.c)) return; const w = ws[i] * k;
-    if (p.c === 'D') { const rt = L.sh === 'DD' ? i > 0 : right, h = rt ? px + w : px, sg = rt ? -1 : 1, r = Math.min(w, 26); pl += g(h, y, h + sg * r * q, y + r * q) + `<path d="M${h + sg * w} ${y}A${w} ${w} 0 0 ${rt ? 0 : 1} ${h + sg * w * q} ${y + w * q}" fill="none" stroke="var(--mute)" stroke-dasharray="2 2"/><circle cx="${h}" cy="${y}" r="2.5" fill="var(--ink)"/>`; }
-    else if (p.c === 'B') { if (i === 0) pl += `<polyline points="${right ? `${px + 2 * w},${y} ${px + 1.5 * w},${y + 13} ${px + w},${y}` : `${px},${y} ${px + w / 2},${y + 13} ${px + w},${y}`}" fill="none" stroke="var(--blue)" stroke-width="2.5"/><circle cx="${right ? px + 2 * w : px}" cy="${y}" r="2.5" fill="var(--ink)"/>`; }
-    else pl += g(px, y, px + w, y);
-    px += w;
-  });
-  return svg + `<svg class="plan" viewBox="8 4 104 58" aria-hidden="true">${pl}</svg>`;
+  const c0 = tl ? ws[0] : 0, c1 = tr ? ws[n - 1] : 0;
+  const front = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}${over}<polyline points="${x0 - 14},${bot + 1 - tl} ${x0},${bot + 1 - tl} ${x0 + c0},${bot + 1} ${x1 - c1},${bot + 1} ${x1},${bot + 1 - tr} ${x1 + 14},${bot + 1 - tr}" fill="none" stroke="var(--mute)" stroke-width="1.5"/></svg>`;
+  if (si >= 0 || (L.slider && !L.on)) return front;
+  const fold = L.sh === 'BB', pl = fold ? [{ type: 'door', ret: 0, hinge: hingePick, w: 34, fold: 1 }] : ps.map((p, i) => ({ type: p.type, ret: p.ret, hinge: p.hinge, w: p.ret ? 26 : 32, nd: 8, notchLeft: p.notchLeft }));
+  const wallSide = L.kind === 'hinged' && wallPick && !/^(PDP|ADA)$/.test(L.sh) ? hingePick : '';
+  return front + planSvg({ pieces: pl, leftOpen, rightOpen, wallNote: wallSide ? { side: wallSide, angle: +wallPick } : undefined }, 104, 58, false);
+}
+function planSvg(D, w, h, words) {
+  const V = showerPlan(D), [a, b, c, d] = V.box, pad = 4, k = Math.min((w - 2 * pad) / (c - a), (h - 2 * pad) / (d - b), words ? 9 : 0.95), ox = (w - (c - a) * k) / 2, oy = (h - (d - b) * k) / 2;
+  const X = q => (ox + (q[0] - a) * k).toFixed(1), Y = q => (h - oy - (q[1] - b) * k).toFixed(1), pts = l => l.pts.map(q => X(q) + ',' + Y(q)).join(' ');
+  const st = { glass: 'stroke="var(--blue)" stroke-width="2.5"', door: 'stroke="var(--blue)" stroke-width="2.5"', wall: 'stroke="var(--mute)" stroke-width="5"', swing: 'stroke="var(--mute)" stroke-dasharray="2 2"', gap: 'stroke="var(--mute)" stroke-dasharray="3 3"' };
+  let g = V.lines.filter(l => l.t === 'knee').map(l => `<polygon points="${pts(l)}" fill="var(--line)" stroke="var(--mute)" stroke-width=".75"/>`).join('');
+  const fold = D.pieces[0].fold;
+  g += V.lines.filter(l => l.t !== 'knee').map(l => {
+    if (fold && l.t === 'swing') return '';
+    if (fold && l.t === 'door') { const p = D.pieces[0], r = p.hinge === 'right', H0 = r ? p.w : 0, s = r ? -1 : 1; l = { t: 'door', pts: [[H0, 0], [H0 + s * 9, -14], [H0 + s * 18, 0]] }; }
+    return `<polyline points="${pts(l)}" fill="none" ${st[l.t]}/>`;
+  }).join('');
+  g += V.dots.map(q => `<circle cx="${X(q)}" cy="${Y(q)}" r="2.5" fill="var(--ink)"/>`).join('');
+  if (words) g += V.labels.map(l => `<text x="${X([l.x, 0])}" y="${Y([0, l.y])}" text-anchor="${l.mid ? 'middle' : l.left ? 'start' : 'end'}" font-size="12">${l.text}</text>`).join('');
+  return `<svg class="plan" viewBox="0 0 ${w} ${h}" aria-hidden="true">${g}</svg>`;
 }
 const pickRow = (what, label, opts, cur) => `<div class="fs pk"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" data-dx="${what}" data-v="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}</div></div>`;
 const bascoListed = (m, L) => { const M = BASCO_MODELS[bascoModelKey(m)]; return !!M && !(L.corner && M.kind === 'roda'); };
@@ -5057,6 +5144,7 @@ const openTemplates = () => {
   if (isBasco(s)) { const h = s.bascoKind === 'hinged'; tab = h ? 'bh' : 'bs'; if (h) { hingePick = s.bascoHinge || 'left'; wallPick = s.bascoWall ? '135' : ''; } else flipPick = s.bascoSide === 'left' && +s.bascoPanels > 0; return; }
   tab = (TABS.find(t => t.lays.some(L => L.id === id)) || { id: tab }).id; };
 $('fig').insertAdjacentHTML('beforeend', '<div id="dims"></div>');
+$('fig').insertAdjacentHTML('afterend', '<div id="planv" hidden></div>');
 $('kpLabel').insertAdjacentHTML('afterend', '<span id="kpPrice"></span>');
 const inchTxt = n => formatInches(n).replace(/"/g, '');
 function shapeOf(s) {
@@ -5065,9 +5153,108 @@ function shapeOf(s) {
     type: p.type, on: p.on, ret: +p.ret || 0, hingeSide: p.hingeSide, width: dimN(p.width), notch: { height: dimN(p.notchH), depth: dimN(p.notchD) }, corners: { radius: +p.radius || 0, radiusSize: dimN(p.radiusSize) },
     height: glassOnly ? dimN(s.height) : undefined, kneeWall: dimN(kneeText(s, p)) })) } }, R ? +R.get('default.door_width') || 28 : 28);
 }
+const tiltPx = (n, cap = 20) => Math.min(cap, 4 + n * 32);
+const markLine = (a, b, c, d, e, f, atStart) => {
+  const p = v => v.toFixed(1), [tx, ty, fx, fy] = atStart ? [a, b, c, d] : [c, d, a, b], len = Math.hypot(tx - fx, ty - fy) || 1, ux = (tx - fx) / len, uy = (ty - fy) / len;
+  const h = Math.min(11, len * 0.45), hw = h * 0.48, bx = tx - ux * h, by = ty - uy * h;
+  const ends = `x1="${p(fx)}" y1="${p(fy)}" x2="${p(bx)}" y2="${p(by)}"`;
+  const head = `<polygon data-tip points="${p(tx)},${p(ty)} ${p(bx - uy * hw)},${p(by + ux * hw)} ${p(bx + uy * hw)},${p(by - ux * hw)}" fill="var(--amber)" stroke="var(--bg)" stroke-opacity=".75" stroke-width="2.5" paint-order="stroke" stroke-linejoin="round"/>`;
+  return `<g data-mark pointer-events="none"><polygon points="${p(a)},${p(b)} ${p(c)},${p(d)} ${p(e)},${p(f)}" fill="var(--amber)" fill-opacity=".22"/><line ${ends} stroke="var(--bg)" stroke-opacity=".75" stroke-width="5"/><line ${ends} stroke="var(--amber)" stroke-width="2.5" stroke-dasharray="7 4"/>${head}</g>`;
+};
+const plumbMark = (x, yTop, yBot, off, away, n, cap, tipTop = away) => away ? markLine(x, yBot, x + off * tiltPx(n, cap), yTop, x, yTop, !tipTop) : markLine(x, yTop, x + off * tiltPx(n, cap), yBot, x, yBot, tipTop);
+const levelMark = (xa, ya, xb, yb, low, n, cap = 11) => low === 'left' ? markLine(xb, yb, xa, ya + tiltPx(n, cap), xa, ya) : markLine(xa, ya, xb, yb + tiltPx(n, cap), xb, yb);
+const leanOf = (s, side) => dimN(s[side + 'Lean']) > 0 && s[side + 'LeanDir'] !== 'open' ? (s[side + 'LeanDir'] === 'in' ? 'in' : 'out') : '';
+const skewOf = w => Math.min(16, w * 0.3);
+const svgText = (x, y, t, size = 13, w = 500, fill = '', anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" font-weight="${w}"${fill ? ` style="fill:${fill}"` : ''}>${esc(t)}</text>`;
+const METAL = { CH: ['#ffffff', '#c3ccd4', '#7c8893'], PN: ['#fffdf6', '#cfc8b9', '#8f8674'], BN: ['#e6e1d6', '#b4ac9d', '#857c6d'], BS: ['#eceeef', '#b1b7ba', '#7d8589'], MBL: ['#5a5e62', '#2a2c2f', '#0f1011'],
+  SB: ['#f6e3a8', '#d0a855', '#8f6c2a'], BBRZ: ['#b99674', '#86664a', '#523c2a'], ORB: ['#6e574a', '#3d2c23', '#1c120d'] };
+const TINT = { clear: ['var(--glass)', 'var(--glass2)', 0.62], rain: ['var(--glass)', 'var(--glass2)', 0.72], starphire: ['var(--glass)', 'var(--glass)', 0.42], pavia: ['var(--frost)', 'var(--frost2)', 0.88], grey: ['#9aa4ac', '#7b868f', 0.62], bronze: ['#c0a184', '#9c7c5e', 0.6] };
+function paintDefs(s, k) {
+  const m = METAL[finishOf(s)] || ['var(--mute)', 'var(--ink)', 'var(--ink)'], t = TINT[S.glass] || TINT.clear, tw = Math.max(24, 24 * k), th = tw / 2, st = (o, c, a) => `<stop offset="${o}" stop-color="${c}"${a ? ` stop-opacity="${a}"` : ''}/>`;
+  const metal = (id, dir) => `<linearGradient id="${id}" ${dir}>${st(0, m[1])}${st(0.3, m[0])}${st(0.6, m[1])}${st(1, m[2])}</linearGradient>`;
+  return `<defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1">${st(0, t[0], t[2])}${st(1, t[1], t[2])}</linearGradient>${metal('mt', 'x1="0" y1="0" x2="1" y2="0"')}${metal('mh', 'x1="0" y1="0" x2="0" y2="1"')}
+<pattern id="tile" width="${tw}" height="${th * 2}" patternUnits="userSpaceOnUse"><rect width="${tw}" height="${th * 2}" fill="var(--tile)"/><path d="M0 0H${tw}M0 ${th}H${tw}M0 0V${th}M${tw / 2} ${th}V${th * 2}" stroke="var(--grout)" stroke-width="1.6" fill="none"/></pattern>
+<pattern id="pan" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="var(--tile2)"/><path d="M0 0H7M0 0V7" stroke="var(--grout)" fill="none"/></pattern>
+<pattern id="rain" width="9" height="46" patternUnits="userSpaceOnUse"><path d="M2 0q2 8 0 17t0 29M6.5 0q-2 12 0 23t0 23" stroke="var(--shine)" stroke-width="1.3" fill="none"/></pattern>
+<linearGradient id="shine" x1="0" y1="0" x2="1" y2="0">${st(0, '#fff', '0')}${st(0.5, 'var(--shine)')}${st(1, '#fff', '0')}</linearGradient></defs>`;
+}
+const STROKE = 'stroke="var(--hwline)" stroke-width=".8"', NOTAP = 'pointer-events="none"';
+function roomSvg(r) {
+  const { x0, x1, c0, c1, tl, tr, top, floor, left, right } = r, bk = 16, t = top - (r.ceil ? 0 : 10), edge = (y, sg) => [[x0, y - tl], [x0 + c0, y], [x1 - c1, y], [x1, y - tr]].map(q => q.map(v => v.toFixed(1)).join()).join(' ');
+  const side = (x, d) => `<polygon points="${x},${t} ${x + 11 * d},${t} ${x + 11 * d},${floor - bk} ${x},${floor}" fill="#000" fill-opacity=".09"/>`;
+  return `<g ${NOTAP}><polygon points="${edge(t)} ${x1},${floor - bk} ${x0},${floor - bk}" fill="url(#tile)"/><polygon points="${edge(floor)} ${x1},${floor - bk} ${x0},${floor - bk}" fill="url(#pan)"/><path d="M${x0} ${floor - bk}H${x1}" stroke="var(--grout)" stroke-width="1.5"/>` +
+    (left && !tl ? side(x0, 1) : '') + (right && !tr ? side(x1, -1) : '') + '</g>';
+}
+function glassSvg(pts, id, attr, on, turned) {
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), a = Math.min(...xs), b = Math.max(...xs), t = Math.min(...ys), f = Math.max(...ys), w = b - a, h = f - t, P = pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  const band = (at, wide) => { const c = a + w * at, z = Math.min(h * 0.45, 130); return `<polygon points="${c + z * 0.5},${t} ${c + z * 0.5 + wide},${t} ${c - z * 0.5 + wide},${t + z * 2} ${c - z * 0.5},${t + z * 2}" fill="url(#shine)"/>`; };
+  return `<polygon ${attr} points="${P}" fill="url(#gl)"/><clipPath id="${id}"><polygon points="${P}"/></clipPath><g clip-path="url(#${id})" ${NOTAP}>` + (S.glass === 'rain' ? `<rect x="${a}" y="${t}" width="${w}" height="${h}" fill="url(#rain)"/>` : '') +
+    (turned ? `<rect x="${a}" y="${t}" width="${w}" height="${h}" fill="#0b3140" fill-opacity=".08"/>` : '') + (S.glass === 'pavia' ? '' : band(0.3, Math.max(10, w * 0.22)) + band(0.72, Math.max(5, w * 0.08))) + '</g>' +
+    `<polygon points="${P}" fill="none" stroke="${on ? 'var(--blue)' : 'var(--edge)'}" stroke-width="${on ? 4 : 1.8}" stroke-linejoin="round" ${NOTAP}/>`;
+}
+function kneeSvg(q, attr, tub) {
+  const P = a => a.map(p => p.map(v => v.toFixed(1)).join()).join(' '), [a, b, c, d] = q;
+  return `<polygon ${attr} points="${P(q)}" fill="${tub ? 'var(--tub)' : 'url(#tile)'}" stroke="var(--mute)" stroke-width="1"/><polygon points="${P(q)}" fill="#000" fill-opacity="${tub ? 0 : 0.06}" ${NOTAP}/><polygon points="${P([a, b, [b[0], b[1] + 5], [a[0], a[1] + 5]])}" fill="${tub ? '#fff' : 'var(--stone)'}" stroke="var(--mute)" stroke-width=".8" ${NOTAP}/>`;
+}
+function handleSvg(part, x, y, k, way, room) {
+  const i = handleInfo(part || HANDLES[0].part) || HANDLES[0], nums = (i.name.match(/\d+(?=")/g) || [8]).map(Number), sq = /square|mitered/i.test(i.name) ? 0.5 : 9, th = Math.max(4, 0.95 * k), T = `data-hw="handle" ${NOTAP}`;
+  const bar = (len, extra = '') => { const L = Math.max(16, len * k); return `<rect x="${x - th / 2 + 2}" y="${y - L / 2 + 2}" width="${th}" height="${L}" rx="${sq}" fill="#000" fill-opacity=".18"/><rect ${T} x="${x - th / 2}" y="${y - L / 2}" width="${th}" height="${L}" rx="${sq}" fill="url(#mt)" ${STROKE}/>` + extra; };
+  const towel = (len, yy, behind) => { const L = Math.min(room, len * k), a = way > 0 ? x : x - L; return `<g${behind ? ' opacity=".5"' : ''}><rect ${T} x="${a}" y="${yy - th / 2}" width="${L}" height="${th}" rx="${sq}" fill="url(#mh)" ${STROKE}/>${[a + th / 2, a + L - th / 2].map(c => `<circle cx="${c}" cy="${yy}" r="${th * 0.75}" fill="url(#mt)" ${STROKE}/>`).join('')}</g>`; };
+  const knob = () => { const r = Math.max(4.5, 0.8 * k); return i.name.includes('Square') ? `<rect ${T} x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" fill="url(#mt)" ${STROKE}/>` : `<circle ${T} cx="${x}" cy="${y}" r="${r}" fill="url(#mt)" ${STROKE}/>`; };
+  if (i.group === 'Knobs') return knob();
+  if (i.group === 'Towel bars') return towel(nums[0], y, false) + (/knob/.test(i.name) ? knob() : '');
+  if (i.group === 'Pull + towel bar') return towel(nums[1], y + nums[0] * k / 2 - th / 2, true) + bar(nums[0]);
+  return bar(i.group === 'Ladder pulls' ? nums[0] * 1.3 : nums[0], i.group === 'Ladder pulls' ? [-1, 1].map(d => `<circle cx="${x}" cy="${y + d * nums[0] * k / 2}" r="1.6" fill="var(--hwline)"/>`).join('') : '');
+}
+function hwSvg(list, p, b) {
+  const { x, w, y0, base, sk, k, gap, nd } = b, h = base - y0, up = fx => sk < 0 ? -sk * (1 - fx) : sk * fx;
+  const plate = (a, c, d, e, t, dots) => `<rect data-hw="${t}" x="${a.toFixed(1)}" y="${c.toFixed(1)}" width="${d.toFixed(1)}" height="${e.toFixed(1)}" rx="1" fill="url(#mt)" ${STROKE} ${NOTAP}/>` + (dots || []).map(([u, v]) => `<circle cx="${(a + d * u).toFixed(1)}" cy="${(c + e * v).toFixed(1)}" r="1.1" fill="var(--hwline)" ${NOTAP}/>`).join('');
+  return list.map(q => {
+    if (q.t === 'channel') {
+      const n0 = q.edge === 'bottom' && p.notchLeft ? nd : 0, n1 = q.edge === 'bottom' && !p.notchLeft ? nd : 0, ct = Math.max(6, 0.75 * k), r = v => v.toFixed(1), F = u => (u - x) / w;
+      const a = q.edge === 'right' ? x + w - ct : x + n0, c = q.edge === 'left' ? x + ct : x + w - n1, t = q.edge === 'bottom' ? base - ct : y0, f = q.edge === 'top' ? y0 + ct : q.edge === 'bottom' ? base : base - (p.nh && (q.edge === 'left') === p.notchLeft ? p.nh * k : 0);
+      return `<polygon data-hw="channel" points="${r(a)},${r(t - up(F(a)))} ${r(c)},${r(t - up(F(c)))} ${r(c)},${r(f - up(F(c)))} ${r(a)},${r(f - up(F(a)))}" fill="url(#${q.edge === 'bottom' || q.edge === 'top' ? 'mh' : 'mt'})" ${STROKE} ${NOTAP}/>`;
+    }
+    const px = x + q.x * w, py = base - q.y * h - up(q.x);
+    if (q.t === 'handle') return handleSvg(b.handle, px, py, k, q.edge === 'left' ? 1 : -1, w * 0.76);
+    if (q.t === 'hinge') {
+      const bw = Math.min(13, Math.max(9, 2.2 * k)), bh = Math.min(22, Math.max(15, 3.6 * k)), l = q.edge === 'left', o = b.offGlass ? bw : 5;
+      return plate(l ? px - (b.offGlass ? gap : 0) - o : px + (b.offGlass ? gap : 0), py - bh / 2, o, bh, 'leaf', b.offGlass ? [[0.45, 0.25], [0.45, 0.75]] : []) + plate(l ? px : px - bw, py - bh / 2, bw, bh, 'hinge', [[0.55, 0.25], [0.55, 0.75]]);
+    }
+    if (q.t === 'pivot') return plate(px - 8, q.y ? py : py - 7, 16, 7, 'pivot', [[0.25, 0.5], [0.75, 0.5]]);
+    const cs = Math.min(11, Math.max(8, 1.9 * k));
+    if (q.t === 'joint') return plate(px + gap / 2 - cs, py - cs / 2, cs * 2, cs, 'joint', [[0.25, 0.5], [0.75, 0.5]]);
+    return plate(q.edge === 'left' ? px - 2 : q.edge === 'right' ? px - cs + 2 : px - cs / 2, q.edge === 'bottom' ? py - cs + 2 : q.edge === 'top' ? py - 2 : py - cs / 2, cs, cs, 'clamp', [[0.5, 0.5]]);
+  }).join('');
+}
+function wallSvg(s, side, o, W) {
+  const d = side === 'left' ? -1 : 1, wx = o.x + d, cx = wx + 7 * d, hit = `<rect data-wall="${side}" x="${side === 'left' ? wx - 26 : wx - 4}" y="${o.a}" width="30" height="${o.b - o.a}" fill="transparent"/>`;
+  if (o.open) return `<line x1="${wx + 4 * d}" y1="${o.a}" x2="${wx + 4 * d}" y2="${o.b}" stroke="${o.on ? 'var(--blue)' : 'var(--mute)'}" stroke-width="${o.on ? 3 : 1.5}" stroke-dasharray="4 5"/>` + (o.label ? svgText(Math.max(18, Math.min(W - 18, cx)), o.a - 4 - (o.ceil || 0), 'open', 12, 500, 'var(--mute)') : '') + hit;
+  const box = `x="${Math.min(wx, wx + 14 * d)}" y="${o.a}" width="14" height="${o.b - o.a}"`;
+  return `<rect ${box} fill="var(--stone)" stroke="var(--mute)" stroke-width="1"/>` + (o.on ? `<rect ${box} fill="var(--blue)" fill-opacity=".45" stroke="var(--blue)" stroke-width="2"/>` : '') + hit;
+}
+const sitsAt = (p, side) => !p ? 0 : (p.lift || 0) + (p.type === 'notch' && p.notchLeft === (side === 'left') ? p.nh : 0);
+function wallMark(s, side, o, W) {
+  const d = side === 'left' ? -1 : 1, lean = o.open ? '' : leanOf(s, side), n = dimN(s[side + 'Lean']);
+  if (!lean) return '';
+  return plumbMark(o.x, o.top, o.b - (o.sits || 0), d, lean === 'out', n) + (o.label ? svgText(Math.max(30, Math.min(W - 30, o.x + 8 * d)), o.a - 5 - (o.ceil || 0), NICE(s[side + 'Lean']) + ' ' + lean, 12, 600, 'var(--amber)') : '');
+}
+const CEIL = 14;
+function ceilSvg(x0, x1, c0, c1, tl, tr, y) {
+  const line = [[x0 - 15, y - tl], [x0, y - tl], [x0 + c0, y], [x1 - c1, y], [x1, y - tr], [x1 + 15, y - tr]], P = a => a.map(p => p.map(v => v.toFixed(1)).join()).join(' ');
+  return `<polygon data-ceiling points="${P(line)} ${P(line.map(p => [p[0], p[1] - CEIL]).reverse())}" fill="var(--stone)" stroke="var(--mute)" stroke-width="1" stroke-linejoin="round" ${NOTAP}/>`;
+}
+function curbSvg(x0, x1, c0, c1, tl, tr, y, W) {
+  const line = [[Math.max(4, x0 - 20), y - tl], [x0, y - tl], [x0 + c0, y], [x1 - c1, y], [x1, y - tr], [Math.min(W - 4, x1 + 20), y - tr]], P = a => a.map(p => p.map(v => v.toFixed(1)).join()).join(' ');
+  return `<g ${NOTAP}><polygon points="${P(line)} ${P(line.map(p => [p[0], p[1] + 8]).reverse())}" fill="var(--stone)" stroke="var(--mute)" stroke-width="1" stroke-linejoin="round"/><polyline points="${P(line)}" fill="none" stroke="var(--mute)" stroke-width="1.8" stroke-linejoin="round"/></g>`;
+}
+function showPlan(D) {
+  const el = $('planv'), on = !!D && showerTurns(D);
+  el.hidden = !on; el.innerHTML = on ? '<span>From above</span>' + planSvg(D, 220, 104, true) : '';
+}
 let shape = null, shapeFor = null;
 draw = function (sh, s) {
-  if (ownForm(s)) { $('dims').innerHTML = ''; return sh ? live.draw(sh, s) : undefined; }
+  if (ownForm(s)) { $('dims').innerHTML = ''; return drawBasco(sh, s); }
   const svg = $('drawing'), W = $('fig').clientWidth, H = $('fig').clientHeight;
   if (!W || !H) return;
   const act = document.activeElement, typing = act && act.matches && act.matches('input[data-dim]') ? act : null;
@@ -5078,8 +5265,10 @@ draw = function (sh, s) {
   const P = G.pieces.map(p => Object.assign({}, p, { vw: p.w * (p.ret ? 0.5 : 1) }));
   const totW = G.slider ? G.W : P.reduce((a, p) => a + p.vw, 0);
   let m, k, x0, floor, wide, rows = 1;
+  const ceil = toCeiling(s) && !s.slider ? CEIL : 0;
+  const ends = G.pieces.some((p, i, all) => p.ret && (!i || i === all.length - 1));
   const lay = () => {
-    m = out ? { l: 40, r: 40, t: 62, b: 4 + RH * rows } : { l: 88, r: 24, t: 26, b: 46 + 36 * rows };
+    m = out ? { l: 40, r: 40, t: (ends ? 96 : 80) + ceil, b: 10 + RH * rows } : { l: 88, r: 24, t: (ends ? 46 : 30) + ceil, b: 52 + 36 * rows };
     k = Math.min((W - m.l - m.r - gap * P.length) / totW, (H - m.t - m.b) / G.H);
     const avail = W - m.l - m.r - gap * Math.max(0, P.length - 1);
     P.forEach(p => { p.pw = Math.max(CW + 6, p.vw * k); });
@@ -5100,73 +5289,63 @@ draw = function (sh, s) {
   const need = place(); if (need !== rows || !under.length) { rows = under.length ? need : 0; lay(); place(); }
   const x1 = P.length ? P[P.length - 1].x + P[P.length - 1].pw : x0 + wide, topY = floor - G.H * k;
   const sel = i => selWhat === 'piece' && i === openPiece;
-  const T = (x, y, t, size = 13, w = 500, fill = '') => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="${w}"${fill ? ` style="fill:${fill}"` : ''}>${esc(t)}</text>`;
-  let g = '<defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--glass)"/><stop offset="1" stop-color="var(--glass2)"/></linearGradient></defs>';
-  g += `<rect data-all x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
-  const lean = side => dimN(s[side + 'Lean']) > 0 ? (s[side + 'LeanDir'] === 'in' ? -1 : 1) * 8 : 0;
-  const isOpen = side => s[side + 'LeanDir'] === 'open';
-  const wall = side => {
-    const L = side === 'left', d = L ? -1 : 1, tip = lean(side) * d, wx = (L ? x0 : x1) + Math.max(0, -lean(side)) * d, on = selWhat === 'wall' && selSide === side, a = topY - 10;
-    const hit = `<rect data-wall="${side}" x="${L ? wx - 26 : wx - 4}" y="${a}" width="30" height="${floor - a}" fill="transparent"/>`;
-    if (isOpen(side)) return `<line x1="${wx + 4 * d}" y1="${a}" x2="${wx + 4 * d}" y2="${floor}" stroke="${on ? 'var(--blue)' : 'var(--mute)'}" stroke-width="${on ? 3 : 1.5}" stroke-dasharray="4 5"/>` + (out ? '' : T(Math.max(18, Math.min(W - 18, wx + 6 * d)), a - 4, 'open', 12, 500, 'var(--mute)')) + hit;
-    return `<polygon points="${wx},${floor} ${wx + 12 * d},${floor} ${wx + 12 * d + tip},${a} ${wx + tip},${a}" fill="${on ? 'var(--blue)' : 'var(--line)'}" stroke="var(--mute)" stroke-width="1"/>` +
-      (!out && lean(side) ? T(Math.max(30, Math.min(W - 30, wx + 6 * d)), a - 5, NICE(s[side + 'Lean']) + ' ' + s[side + 'LeanDir'], 12, 600, 'var(--amber)') : '') + hit;
-  };
-  g += wall('left') + wall('right');
+  const T = svgText;
+  let g = paintDefs(s, k) + `<rect data-all x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
+  const isOpen = side => s[side + 'LeanDir'] === 'open', endP = side => P[side === 'left' ? 0 : P.length - 1], tilt = side => endP(side) && endP(side).ret ? skewOf(endP(side).pw) : 0;
+  const walls = ['left', 'right'].map(side => [side, { x: side === 'left' ? x0 : x1, a: topY - (ceil ? 0 : 10) - tilt(side), b: floor - tilt(side), top: topY - tilt(side), ceil, on: selWhat === 'wall' && selSide === side, open: isOpen(side), label: !out, sits: sitsAt(endP(side), side) * k }]);
+  g += roomSvg({ x0, x1, c0: tilt('left') ? P[0].pw : 0, c1: tilt('right') ? P[P.length - 1].pw : 0, tl: tilt('left'), tr: tilt('right'), top: topY, ceil, floor, left: !isOpen('left'), right: !isOpen('right') });
+  for (const [side, o] of walls) g += wallSvg(s, side, o, W);
+  if (ceil) g += ceilSvg(x0, x1, tilt('left') ? P[0].pw : 0, tilt('right') ? P[P.length - 1].pw : 0, tilt('left'), tilt('right'), topY);
   if (G.slider) {
-    const w = totW * k, h = G.H * k, pw = w * 0.53, bl = `fill="url(#gl)" stroke="var(--blue)" stroke-width="1.5"`;
+    const w = totW * k, h = G.H * k, pw = w * 0.53, pane = (x, y, id) => glassSvg([[x, y], [x + pw, y], [x + pw, floor], [x, floor]], id, 'data-all', false);
     const q = res ? res.pieces : [];
-    g += `<rect data-all x="${x0}" y="${topY + 6}" width="${pw}" height="${h - 6}" ${bl}/><rect data-all x="${x0 + w - pw}" y="${topY + 10}" width="${pw}" height="${h - 10}" ${bl}/><rect x="${x0}" y="${topY}" width="${w}" height="5" fill="var(--ink)"/>`;
+    g += pane(x0, topY + 6, 'cg0') + pane(x0 + w - pw, topY + 10, 'cg1') + `<rect x="${x0}" y="${topY}" width="${w}" height="6" fill="url(#mh)" ${STROKE}/>`;
     if (seen) q.slice(0, 2).forEach((p, i) => { const cx = i ? x0 + w - pw / 2 : x0 + pw / 2; g += T(cx, floor - h / 2, p.w + ' × ' + p.h, pw < 90 ? 12 : 14, 600) + T(cx, floor - h / 2 - 18, p.name.replace(/ \d$/, ''), 12); });
   }
   const firstMain = P.findIndex(p => !p.ret), NM = { door: 'Door', panel: 'Panel', notch: 'Notch', step: 'Step', gap: 'Opening' };
   let marks = '';
   const hardware = (p, r, x, w, y0, base, sk, next) => {
-    const h = base - y0, up = fx => sk < 0 ? -sk * (1 - fx) : sk * fx, nd = p.nh ? Math.min(w * 0.45, Math.max(9, p.nd * k)) : 0;
-    const box = (a, b, c, d, t, rx = 1) => `<rect data-hw="${t}" x="${a.toFixed(1)}" y="${b.toFixed(1)}" width="${c}" height="${d}" rx="${rx}" fill="var(--ink)" pointer-events="none"/>`;
-    return showerHardware(Object.assign({}, p, { nd: nd / w * p.w }), r, next).map(q => {
-      if (q.t === 'channel') {
-        const n0 = q.edge === 'bottom' && p.notchLeft ? nd : 0, n1 = q.edge === 'bottom' && !p.notchLeft ? nd : 0, ct = Math.max(6, 0.75 * k), ex = q.edge === 'left' ? x + ct / 2 : x + w - ct / 2, ey = q.edge === 'top' ? y0 + ct / 2 : base - ct / 2;
-        const [a, b, c, d] = q.edge === 'bottom' || q.edge === 'top' ? [x + n0, ey - up(0), x + w - n1, ey - up(1)] : [ex, y0 - up(q.edge === 'left' ? 0 : 1), ex, base - (p.nh && (q.edge === 'left') === p.notchLeft ? p.nh * k : 0) - up(q.edge === 'left' ? 0 : 1)];
-        return `<line data-hw="channel" x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="var(--ink)" stroke-width="${ct}" pointer-events="none"/>`;
-      }
-      const px = x + q.x * w, py = base - q.y * h - up(q.x);
-      if (q.t === 'handle') return box(px - 2.5, py - 16, 5, 32, 'handle', 2.5);
-      const [bw, bh] = q.t === 'hinge' ? [8, 16] : q.t === 'pivot' ? [15, 6] : q.edge === 'bottom' || q.edge === 'top' ? [10, 7] : [7, 10];
-      return box(q.t === 'joint' ? px + gap / 2 - bw / 2 : q.edge === 'left' ? px - 1 : q.edge === 'right' ? px - bw + 1 : px - bw / 2, q.edge === 'bottom' ? py - bh + 1 : q.t === 'clamp' && q.edge === 'top' ? py - 1 : q.t === 'pivot' ? (q.y ? py : py - bh) : py - bh / 2, bw, bh, q.t);
-    }).join('');
+    const nd = p.nh ? Math.min(w * 0.45, Math.max(9, p.nd * k)) : 0;
+    return hwSvg(showerHardware(Object.assign({}, p, { nd: nd / w * p.w }), r, next), p, { x, w, y0, base, sk, k, gap, nd, handle: s.handle || S.handle, offGlass: p.type === 'door' && ((P[P.indexOf(p) + (p.hinge === 'right' ? 1 : -1)] || {}).type || 'gap') !== 'gap' });
   };
   P.forEach((p, i) => {
     const q = s.pieces[i], x = p.x, w = p.pw, base = floor - p.lift * k, y0 = topY, h = base - y0, cx = x + w / 2, on = sel(i);
-    const sk = p.ret ? Math.min(16, w * 0.3) * (i < firstMain ? -1 : 1) : 0, name = p.ret && p.type === 'panel' ? 'Return' : NM[p.type];
+    const sk = p.ret ? skewOf(w) * (i < firstMain ? -1 : 1) : 0, name = p.ret && p.type === 'panel' ? 'Return' : NM[p.type];
     const quad = (a, b) => sk < 0 ? `${x},${b + sk} ${x + w},${b} ${x + w},${a} ${x},${a + sk}` : `${x},${b} ${x + w},${b - sk} ${x + w},${a - sk} ${x},${a}`;
     const low = dimN(q.ool) > 0 && q.oolLow !== 'level' ? (q.oolLow === 'right' ? 'right' : 'left') : '';
     if (p.type === 'gap') g += `<rect data-pi="${i}" x="${x}" y="${y0}" width="${w}" height="${h}" fill="transparent" stroke="${on ? 'var(--blue)' : 'var(--mute)'}" stroke-width="${on ? 3 : 1.5}" stroke-dasharray="6 5"/>`;
     else {
-      if (p.lift) g += `<polygon data-pi="${i}" points="${quad(base, floor)}" fill="var(--line)" stroke="var(--mute)" stroke-width="1"/>`;
+      const up = fx => sk < 0 ? -sk * (1 - fx) : sk * fx;
+      if (p.lift) g += kneeSvg([[x, base - up(0)], [x + w, base - up(1)], [x + w, floor - up(1)], [x, floor - up(0)]], `data-pi="${i}"`, p.tub);
       if (p.type === 'notch') {
         const left = p.notchLeft, nd = Math.min(w * 0.45, Math.max(9, p.nd * k)), nh = p.nh * k;
-        g += `<rect data-pi="${i}" x="${left ? x : x + w - nd}" y="${base - nh}" width="${nd}" height="${nh}" fill="var(--line)" stroke="var(--mute)"/>`;
+        const a = left ? x : x + w - nd;
+        g += kneeSvg([[a, base - nh], [a + nd, base - nh], [a + nd, base], [a, base]], `data-pi="${i}"`);
       }
-      const up = fx => sk < 0 ? -sk * (1 - fx) : sk * fx, gw = w / k, line = showerOutline(Object.assign({}, p, { w: gw, nd: p.nh ? Math.min(w * 0.45, Math.max(9, p.nd * k)) / k : 0 }), res && res.pieces[i]);
-      const pts = line.pts.map(([a, b]) => (x + a * k).toFixed(1) + ',' + (base - b * k - up(a / gw)).toFixed(1)).join(' ');
-      g += `<polygon data-pi="${i}" points="${pts}" fill="url(#gl)" stroke="var(--blue)" stroke-width="${on ? 4 : 1.5}"/>`;
+      const gw = w / k, line = showerOutline(Object.assign({}, p, { w: gw, nd: p.nh ? Math.min(w * 0.45, Math.max(9, p.nd * k)) / k : 0 }), res && res.pieces[i]);
+      g += glassSvg(line.pts.map(([a, b]) => [x + a * k, base - b * k - up(a / gw)]), 'cg' + i, `data-pi="${i}"`, on, !!sk);
       if (!out) marks += hardware(p, seen && res.pieces[i] || {}, x, w, y0, base, sk, P[i + 1]);
-      if (low) g += `<polygon points="${low === 'left' ? `${x},${base + 6} ${x + w},${base} ${x},${base}` : `${x + w},${base + 6} ${x},${base} ${x + w},${base}`}" fill="var(--amber)"/>`;
+      const at = (fx, dy) => [x + fx * w, base + dy - up(fx)];
+      if (low) marks += levelMark(...at(0, 1), ...at(1, 1), low, dimN(q.ool));
+      if (p.type === 'notch') {
+        const nd = Math.min(w * 0.45, Math.max(9, p.nd * k)), l = p.notchLeft, a = l ? x : x + w - nd, ny = base - p.nh * k;
+        if (dimN(q.notchTop) > 0 && q.notchTopLow !== 'level') marks += levelMark(a, ny, a + nd, ny, q.notchTopLow === 'right' ? 'right' : 'left', dimN(q.notchTop), 9);
+        if (dimN(q.notchFace) > 0) marks += plumbMark(l ? a + nd : a, ny, base, l ? -1 : 1, q.notchFaceDir === 'in', dimN(q.notchFace), 12, q.notchFaceDir !== 'in');
+      }
     }
     g += T(cx, y0 + 18 - (sk < 0 ? sk : sk ? sk / 2 : 0) * 0.5, name, w < 46 ? 11 : 13, 600);
     const blk = seen && res.pieces[i];
     if (blk && p.type !== 'gap' && !(!out && p.type === 'notch' && +q.radius)) {
-      const y = y0 + (p.type === 'notch' ? Math.min(h * 0.3, h - p.nh * k - 46) : h * 0.42), t = blk.t && blk.t !== '3/8' ? blk.t + '"' : '';
+      const y = y0 + (p.type === 'notch' ? Math.min(h * 0.3, h - p.nh * k - (out ? 66 : 46)) : h * 0.42), t = blk.t && blk.t !== '3/8' ? blk.t + '"' : '';
       g += w < 74 ? T(cx, y, blk.w + ' ×', 12, 500, 'var(--mute)') + T(cx, y + 14, String(blk.h), 12, 500, 'var(--mute)') : T(cx, y, blk.w + ' × ' + blk.h, 13, 500, 'var(--mute)');
       if (t) g += T(cx, y + (w < 74 ? 29 : 16), t, 12, 600, 'var(--mute)');
     }
-    if (!out && low) g += T(cx, base - 8, w < 84 ? NICE(q.ool) + (low === 'left' ? ' L' : ' R') : NICE(q.ool) + ' low ' + low, 12, 600, 'var(--amber)');
+    if (!out && low) g += T(cx, base - 12 - (sk ? Math.abs(sk) / 2 : 0), w < 84 ? NICE(q.ool) + (low === 'left' ? ' L' : ' R') : NICE(q.ool) + ' low ' + low, 12, 600, 'var(--amber)');
     const what = name.toLowerCase(), u = under.find(z => z.i === i);
-    if (u && u.r) g += `<line x1="${cx}" y1="${floor + 2}" x2="${u.cx}" y2="${floor + 6 + u.r * RH}" stroke="var(--mute)" stroke-width="1"/>`;
+    if (u && u.r) g += `<line x1="${cx}" y1="${floor + 2}" x2="${u.cx}" y2="${floor + 12 + u.r * RH}" stroke="var(--mute)" stroke-width="1"/>`;
     if (!out) {
       if (u) {
-        chip('w' + i, 'data-p="' + i + '.width"', (name === 'Opening' ? 'Opening' : name) + ' width', u.cx, floor + 20 + u.r * 36, { v: q.width, ph: p.auto && p.known ? inchTxt(p.w) : p.auto && p.type === 'door' && inLine > 1 ? '28' : 'width', must: (!!p.ret || p.type === 'gap') && !NICE(q.width) });
+        chip('w' + i, 'data-p="' + i + '.width"', (name === 'Opening' ? 'Opening' : name) + ' width', u.cx, floor + 28 + u.r * 36, { v: q.width, ph: p.auto && p.known ? inchTxt(p.w) : p.auto && p.type === 'door' && inLine > 1 ? '28' : 'width', must: (!!p.ret || p.type === 'gap') && !NICE(q.width) });
       }
       if (p.type === 'step') { const by = stepByGlass(s); chip('k' + i, 'data-p="' + i + (by ? '.kneeDraw"' : '.kneeWall"'), SitsOn(q) + ' height', cx, (base + floor) / 2 + 6, { v: by ? q.kneeDraw : q.kneeWall, ph: by ? sitBlank(q) : 'height', cap: SitsOn(q), must: !by && !NICE(q.kneeWall) && !NICE(q.height) }); }
       if (p.type !== 'gap' && +q.radius) chip('r' + i, 'data-p="' + i + '.radiusSize"', 'Radius size', cx, topY + 56, { v: q.radiusSize, ph: '6', cap: 'Radius' });
@@ -5177,39 +5356,88 @@ draw = function (sh, s) {
       }
     } else if (p.type !== 'gap') {
       const flat = p.type === 'step' ? SitsOn(q) + ' top' : 'Curb';
-      chip('o' + i, 'data-p="' + i + '.ool"', flat + ' out of level under the ' + what, u ? u.cx : cx, u ? floor + 20 + u.r * RH : base + 22, { v: q.ool, ph: 'level', after: low ? 'low ' + low : '' });
+      chip('o' + i, 'data-p="' + i + '.ool"', flat + ' out of level under the ' + what, u ? u.cx : cx, u ? floor + 28 + u.r * RH : base + 28, { v: q.ool, ph: 'level', after: low ? 'low ' + low : '' });
       if (p.type === 'notch') {
         const ny = base - p.nh * k;
-        chip('nt' + i, 'data-p="' + i + '.notchTop"', 'Knee wall top out of level (notch)', cx, ny - 8, { v: q.notchTop, ph: 'level', cap: 'Notch top', after: dimN(q.notchTop) ? 'low ' + (q.notchTopLow === 'right' ? 'right' : 'left') : '' });
-        chip('nf' + i, 'data-p="' + i + '.notchFace"', 'Knee wall face out of plumb (notch)', cx, Math.min(base - 30, ny + 50), { v: q.notchFace, ph: 'plumb', cap: 'Notch face', after: dimN(q.notchFace) ? 'leans ' + (q.notchFaceDir === 'in' ? 'in' : 'out') : '' });
+        chip('nt' + i, 'data-p="' + i + '.notchTop"', 'Knee wall top out of level (notch)', cx, ny - 18, { v: q.notchTop, ph: 'level', cap: 'Notch top', after: dimN(q.notchTop) ? 'low ' + (q.notchTopLow === 'right' ? 'right' : 'left') : '' });
+        chip('nf' + i, 'data-p="' + i + '.notchFace"', 'Knee wall face out of plumb (notch)', cx, Math.min(base - 30, ny + 54), { v: q.notchFace, ph: 'plumb', cap: 'Notch face', after: dimN(q.notchFace) ? 'leans ' + (q.notchFaceDir === 'in' ? 'in' : 'out') : '' });
       }
     }
   });
-  g += marks;
+  for (const [side, o] of walls) marks += wallMark(s, side, o, W);
   const inner = chips.filter(c => /^(nd|nh|nt|nf|k|o|r)\d/.test(c.key));
   inner.forEach((c, i) => {
     const hits = y => inner.slice(0, i).some(d => Math.abs(d.cx - c.cx) < CW + 2 && Math.abs(d.cy - y) < 46);
     const y = [0, 24, -24, 48, -48, 72, -72, 96, -96].map(d => c.cy + d).find(v => v > topY + 34 && v < (/^o/.test(c.key) ? H - 30 : floor - 16) && !hits(v));
     if (hits(c.cy) && y !== undefined) c.cy = y;
   });
-  if (s.header && !s.slider) g += `<rect x="${x0}" y="${topY - 6}" width="${x1 - x0}" height="6" fill="var(--ink)"/>` + (W > 420 ? T((x0 + x1) / 2, topY - 11, 'Header', 12) : '');
+  if (s.header && !s.slider) g += `<rect x="${x0}" y="${topY - 6}" width="${x1 - x0}" height="6" fill="url(#mh)" ${STROKE}/>` + (W > 420 ? T((x0 + x1) / 2, topY - 11, 'Header', 12) : '');
   const TR = res && res.pieces.find(p => p.kind === 'transom');
-  if (TR && seen) g += T((x0 + x1) / 2, topY - 11, 'Transom ' + TR.w + ' × ' + TR.h + ' over the door', 12, 600);
-  g += `<line x1="${Math.max(4, x0 - 20)}" y1="${floor + 1}" x2="${Math.min(W - 4, x1 + 20)}" y2="${floor + 1}" stroke="var(--mute)" stroke-width="2"/>`;
+  if (TR && seen) g += T((x0 + x1) / 2, topY - 11 - ceil, 'Transom ' + TR.w + ' × ' + TR.h + ' over the door', 12, 600);
+  g += curbSvg(x0, x1, tilt('left') ? P[0].pw : 0, tilt('right') ? P[P.length - 1].pw : 0, tilt('left'), tilt('right'), floor + 1, W) + marks;
+  if (toCeiling(s) && dimN(s.ceilOol) > 0 && s.ceilLow !== 'level') { const d = tiltPx(dimN(s.ceilOol), 11), l = s.ceilLow !== 'right'; g += markLine(l ? x0 : x1, topY, l ? x1 : x0, topY - d, l ? x1 : x0, topY, true) + (out ? '' : T((x0 + x1) / 2, topY - CEIL - 5, NICE(s.ceilOol) + ' low ' + (l ? 'left' : 'right'), 12, 600, 'var(--amber)')); }
   const arrow = (a, b, c, d) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="var(--mute)" stroke-width="1.5"/>` + (a === c ? [b, d].map(y => `<line x1="${a - 5}" y1="${y}" x2="${a + 5}" y2="${y}" stroke="var(--mute)" stroke-width="1.5"/>`) : [a, c].map(x => `<line x1="${x}" y1="${b - 5}" x2="${x}" y2="${b + 5}" stroke="var(--mute)" stroke-width="1.5"/>`)).join('');
   if (!out) {
-    const run = P.filter(p => !p.ret), a = run.length ? run[0].x : x0, b = run.length ? run[run.length - 1].x + run[run.length - 1].pw : x1, wy = floor + 24 + rows * 36, by = stepByGlass(s);
+    const run = P.filter(p => !p.ret), a = run.length ? run[0].x : x0, b = run.length ? run[run.length - 1].x + run[run.length - 1].pw : x1, wy = floor + 32 + rows * 36, by = stepByGlass(s);
     const hb = by ? floor - P[0].lift * k : floor, hx = Math.max(CW / 2 + 4, x0 - 52);
     g += arrow(a, wy, b, wy) + arrow(hx, topY, hx, hb);
     chips.unshift({ key: 'W', attr: 'data-s="width"', label: lone ? 'Panel width' : 'Opening width at the curb', cx: Math.max(CW / 2 + 2, Math.min(W - CW / 2 - 2, (a + b) / 2)), cy: wy, v: s.width, ph: 'width', must: !NICE(s.width), big: 1 },
       { key: 'H', attr: 'data-s="height"', label: by ? 'Glass height' : s.pieces.some(p => p.type === 'step') && !s.slider ? 'Full height (' + sitsOnOf(s) + ' + glass)' : 'Height', cap: by ? 'Glass height' : s.pieces.some(p => p.type === 'step') && !s.slider ? 'Full height' : '', cx: hx, cy: (topY + hb) / 2, v: s.height, ph: 'height', must: !NICE(s.height), big: 1 });
   } else {
-    for (const sd of ['right', 'left']) if (!isOpen(sd)) chips.unshift({ key: sd, attr: 'data-s="' + sd + 'Lean"', label: (sd === 'left' ? 'Left' : 'Right') + ' wall out of plumb', cap: sd === 'left' ? 'Left wall' : 'Right wall', cx: sd === 'left' ? Math.max(CW / 2 + 2, Math.min(x0, W / 2 - CW)) : Math.min(W - CW / 2 - 2, Math.max(x1, W / 2 + CW)), cy: Math.max(34, topY - 28), v: s[sd + 'Lean'], ph: 'plumb', after: lean(sd) ? 'leans ' + s[sd + 'LeanDir'] : '' });
-    if (toCeiling(s)) chip('ceil', 'data-s="ceilOol"', 'Ceiling out of level', W / 2, Math.max(34, topY - 28), { v: s.ceilOol, ph: 'level', cap: 'Ceiling', after: dimN(s.ceilOol) ? 'low ' + (s.ceilLow === 'right' ? 'right' : 'left') : '' });
+    for (const sd of ['right', 'left']) if (!isOpen(sd)) chips.unshift({ key: sd, attr: 'data-s="' + sd + 'Lean"', label: (sd === 'left' ? 'Left' : 'Right') + ' wall out of plumb', cap: sd === 'left' ? 'Left wall' : 'Right wall', cx: sd === 'left' ? Math.max(CW / 2 + 2, Math.min(x0, W / 2 - CW)) : Math.min(W - CW / 2 - 2, Math.max(x1, W / 2 + CW)), cy: Math.max(34, topY - 48 - ceil - tilt(sd)), v: s[sd + 'Lean'], ph: 'plumb', after: leanOf(s, sd) ? 'leans ' + leanOf(s, sd) : '' });
+    if (toCeiling(s)) chip('ceil', 'data-s="ceilOol"', 'Ceiling out of level', W / 2, Math.max(34, topY - 48 - ceil), { v: s.ceilOol, ph: 'level', cap: 'Ceiling', after: dimN(s.ceilOol) ? 'low ' + (s.ceilLow === 'right' ? 'right' : 'left') : '' });
   }
   svg.innerHTML = g;
   setChips(chips, CW, CH, typing);
+  showPlan(G.slider ? null : { pieces: G.pieces, leftOpen: isOpen('left'), rightOpen: isOpen('right') });
 };
+function drawBasco(sh, s) {
+  const svg = $('drawing'), W = $('fig').clientWidth, H = $('fig').clientHeight, job = toEngine(s), B = job.basco || {}, h0 = parseInches(job.opening.height || 0), w0 = parseInches(job.opening.width || 0);
+  if (!W || !H) return;
+  const shapeL = bascoLayout(B), D = shapeL ? bascoDrawing(Object.assign({}, job, { opening: { width: w0 || (/^(D|DR|ADA)$/.test(shapeL) ? 28 : 58), height: h0 || (B.on === 'tub' ? 57 : 76) } })) : null;
+  showPlan(D);
+  if (!D) { if (sh) live.draw(sh, s); else svg.innerHTML = ''; return; }
+  const P = D.pieces.map(p => Object.assign({}, p)), n = P.length, gap = 3, first = P.findIndex(p => !p.ret), many = n > 1, T = svgText;
+  const m = { l: 84, r: 34, t: P[0].ret || P[n - 1].ret ? 50 : 34, b: many ? 70 : 42 }, vw = p => p.w * (p.ret ? 0.5 : 1), tot = P.reduce((a, p) => a + vw(p), 0), k = Math.min((W - m.l - m.r - gap * (n - 1)) / tot, (H - m.t - m.b) / D.H);
+  const wide = tot * k + gap * (n - 1), x0 = m.l + (W - m.l - m.r - wide) / 2, x1 = x0 + wide, top = m.t + ((H - m.t - m.b) - D.H * k) / 2, floor = top + D.H * k;
+  const tl = P[0].ret ? skewOf(vw(P[0]) * k) : 0, tr = P[n - 1].ret ? skewOf(vw(P[n - 1]) * k) : 0;
+  let g = paintDefs(s, k), marks = '';
+  g += roomSvg({ x0, x1, c0: tl ? vw(P[0]) * k : 0, c1: tr ? vw(P[n - 1]) * k : 0, tl, tr, top, floor, left: s.leftLeanDir !== 'open', right: s.rightLeanDir !== 'open' });
+  const walls = ['left', 'right'].map(side => { const t = side === 'left' ? tl : tr; return [side, { x: side === 'left' ? x0 : x1, a: top - 10 - t, b: floor - t, top: top - t, label: true, sits: sitsAt(side === 'left' ? P[0] : P[n - 1], side) * k }]; });
+  for (const [side, o] of walls) g += wallSvg(s, side, o, W);
+  const cut = ((sh && sh.result && w0 && h0 && sh.result.pieces) || []).slice(), take = re => { const i = cut.findIndex(c => re.test(c.name)); return i < 0 ? null : cut.splice(i, 1)[0]; };
+  let x = x0;
+  P.forEach((p, i) => {
+    const w = vw(p) * k, base = floor - p.lift * k, y0 = top, h = base - y0, cx = x + w / 2, sk = p.ret ? skewOf(w) * (i < first ? -1 : 1) : 0, up = fx => sk < 0 ? -sk * (1 - fx) : sk * fx, my = up(0.5);
+    const size = c => c ? c.w + ' × ' + c.h : '';
+    if (p.lift) { g += kneeSvg([[x, base - up(0)], [x + w, base - up(1)], [x + w, floor - up(1)], [x, floor - up(0)]], '', p.tub) + T(cx, (base + floor) / 2 + 4 - my, p.tub ? 'Tub' : w < 62 ? 'Knee' : 'Knee wall', 12, 500) + (p.knee ? T(cx, (base + floor) / 2 + 20 - my, inchTxt(p.knee) + '"', 13, 600) : ''); }
+    if (p.type === 'slide') {
+      const c = p.parts.length, pw = w * (1 + 0.06 * (c - 1)) / c, left = j => x + (w - pw) * (c > 1 ? j / (c - 1) : 0);
+      p.parts.forEach((t, j) => { const a = left(j), t0 = y0 + 6 + (j % 2) * 3; g += glassSvg([[a, t0], [a + pw, t0], [a + pw, base], [a, base]], 'cg' + i + j, '', false); });
+      p.parts.forEach((t, j) => { const q = take(/Bypass|Rotolo|Celesta|Sliding|Rolling|Fixed|^Door|^Panel/i), q0 = left(j) + pw / 2; g += T(q0, y0 + 28, pw < 110 ? t.split(' ')[0] : t, 13, 600) + (q ? T(q0, y0 + h * 0.45, size(q), pw < 80 ? 12 : 13, 500, 'var(--mute)') : ''); });
+      g += `<rect x="${x}" y="${y0}" width="${w}" height="6" fill="url(#mh)" ${STROKE}/>`;
+    } else {
+      const nd = p.nh ? Math.min(w * 0.45, Math.max(9, p.nd * k)) : 0, line = showerOutline(Object.assign({}, p, { w: w / k, nd: nd / k }), {});
+      if (nd) { const a = p.notchLeft ? x : x + w - nd, ny = base - p.nh * k; g += kneeSvg([[a, ny], [a + nd, ny], [a + nd, base], [a, base]], ''); }
+      g += glassSvg(line.pts.map(([a, b]) => [x + a * k, base - b * k - up(a * k / w)]), 'cg' + i, '', false, !!sk);
+      marks += hwSvg(p.hw || [], p, { x, w, y0, base, sk, k, gap, nd, handle: 'PHR6X6', offGlass: p.type === 'door' && !!P[i + (p.hinge === 'right' ? 1 : -1)] });
+      const q = p.type === 'door' ? take(/door/i) : p.ret ? take(/Return|Side/) : take(/panel/i), inside = cx + (nd && w > 90 ? (p.notchLeft ? nd : -nd) / 2 : 0);
+      g += T(cx, y0 + 20 - my, p.label || (p.type === 'door' ? 'Door' : p.type === 'step' ? w < 90 ? 'Step' : 'Step return' : p.ret ? 'Return' : p.type === 'notch' ? w < 96 ? 'Notch' : 'Notched panel' : 'Panel'), w < 46 ? 11 : 13, 600);
+      if (q) g += w < 74 ? T(inside, y0 + h * 0.4 - my, q.w + ' ×', 12, 500, 'var(--mute)') + T(inside, y0 + h * 0.4 + 14 - my, String(q.h), 12, 500, 'var(--mute)') : T(inside, y0 + h * 0.4 - my, size(q), 13, 500, 'var(--mute)');
+    }
+    if (many && p.size) g += T(cx, floor + 27, p.size, 14, 600);
+    x += w + gap;
+  });
+  for (const [side, o] of walls) marks += wallMark(s, side, o, W);
+  g += curbSvg(x0, x1, tl ? vw(P[0]) * k : 0, tr ? vw(P[n - 1]) * k : 0, tl, tr, floor + 1, W) + marks;
+  const low = dimN(s.curbOol) > 0 && s.curbLow !== 'level' ? (s.curbLow === 'right' ? 'right' : 'left') : '', a = x0 + (tl ? vw(P[0]) * k + gap : 0), b = x1 - (tr ? vw(P[n - 1]) * k + gap : 0);
+  if (low) g += levelMark(a, floor + 1, b, floor + 1, low, dimN(s.curbOol)) + T(low === 'left' ? a - 4 : b + 4, floor + (many ? 46 : 22), NICE(s.curbOol) + ' low', 12, 600, 'var(--amber)', low === 'left' ? 'end' : 'start');
+  const dim = (p, q, r, t) => `<line x1="${p}" y1="${q}" x2="${r}" y2="${t}" stroke="var(--mute)" stroke-width="1.5"/>` + (p === r ? [q, t].map(y => `<line x1="${p - 5}" y1="${y}" x2="${p + 5}" y2="${y}" stroke="var(--mute)" stroke-width="1.5"/>`) : [p, r].map(v => `<line x1="${v}" y1="${q - 5}" x2="${v}" y2="${q + 5}" stroke="var(--mute)" stroke-width="1.5"/>`)).join('');
+  const wy = floor + (many ? 42 : 18), hb = D.glassOnly ? floor - P[0].lift * k : floor, hx = x0 - 34;
+  if (w0 && D.width) g += dim(a, wy, b, wy) + T((a + b) / 2, wy + 18, D.width, 15, 700);
+  if (h0) g += dim(hx, top, hx, hb) + T(hx - 7, (top + hb) / 2 + 5, D.height, 15, 700, '', 'end');
+  svg.innerHTML = g;
+}
 function setChips(list, w, h, typing) {
   const box = $('dims'), have = {}, pad = useKeypad();
   for (const el of [...box.children]) have[el.dataset.key] = el;
