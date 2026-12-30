@@ -493,6 +493,7 @@ var PGT_SERIES = {
   SGD5570: { impact: true, kind: 'patio door', vinyl: true }, SGD5570NS: { impact: true, kind: 'patio door', vinyl: true },
   PW5540: { impact: true, kind: 'picture window', vinyl: true }, PW5440: { impact: false, kind: 'picture window', vinyl: true },
   HR5510: { impact: true, kind: 'sliding window', vinyl: true }, HR5410: { impact: false, kind: 'sliding window', vinyl: true },
+  SH5500: { impact: true, kind: 'single hung window', vinyl: true }, SH5400: { impact: false, kind: 'single hung window', vinyl: true },
   SGD5470: { impact: false, kind: 'patio door', vinyl: true }, SGD5470NS: { impact: false, kind: 'patio door', vinyl: true }
 };
 var PGT_LAYOUTS = {
@@ -564,11 +565,22 @@ var PGT_COATS = { shield: 'Energy Shield', max: 'Energy Shield Max', solar: 'Sol
 var PGT_PRIVACY = { obscure: 'Obscure', rain: 'Rain', white: 'White interlayer', 'obscure white': 'Obscure + white' };
 var PGT_FRAMES = { aluminum: ['white', 'bronze', 'black', 'clear anodized'], vinyl: ['white', 'beige', 'bronze', 'black', 'black / white', 'bronze / white'] };
 function pgtUsualCoat(series) { return pgtVinyl(series) ? 'max' : 'shield'; }
+var PGT_GRIDS = {
+  flat: { name: 'Flat, 9/16"', words: 'flat grids between the glass', col: 'grid_lite' }, flat13: { name: 'Flat, 13/16"', words: '13/16" flat grids between the glass', col: 'grid_lite_13' },
+  contour: { name: 'Contour, 1"', words: '1" contour grids between the glass', col: 'grid_lite_contour' }, sdl: { name: 'Simulated divided lites, 7/8"', words: '7/8" simulated divided lites', col: 'grid_lite_sdl' }
+};
+var PGT_GLASS_RULES = {
+  SH7700A: { privacy: ['obscure', 'white'] }, SH7600A: { privacy: ['obscure', 'rain'], tintPrivacy: false },
+  SH5500: { privacy: ['obscure', 'white', 'obscure white'] }, SH5400: { privacy: ['obscure'], tintPrivacy: false },
+  PW7620A: { privacy: ['obscure', 'rain'], tintPrivacy: false }
+};
 var PGT_ADDS = {
   frame_a2: { part: 'clear anodized frame' }, tint: { part: 'tinted glass' }, tint_dark: { part: 'dark tinted glass' },
   lowe_max: { part: 'Energy Shield Max low-E' }, lowe_solar: { part: 'SolarControl low-E' }, lowe_gray: { part: 'Gray Energy Shield low-E' },
   obscure: { part: 'obscure glass', limited: true, maxHeight: 104 }, white_inter: { part: 'white interlayer', limited: true }, rain_sqft: { part: 'rain glass', by: 'sqft' },
   argon: { part: 'argon' }, grid: { part: 'flat grids' }, sill4_ft: { part: '4" sill riser', by: 'width_ft' }, sgp: { part: 'SGP glass' },
+  frame_beige: { part: 'beige frame', by: 'ui' }, frame_dark: { part: 'bronze or black frame', by: 'ui' }, frame_two: { part: 'two-color frame', by: 'ui' }, lowe_shield: { part: 'Energy Shield low-E' }, lowe_none: { part: 'no low-E' }, white_sqft: { part: 'white interlayer', by: 'sqft' },
+  grid_lite: { part: 'flat grids', by: 'lite' }, grid_lite_13: { part: '13/16 flat grids', by: 'lite' }, grid_lite_contour: { part: 'contour grids', by: 'lite' }, grid_lite_sdl: { part: 'simulated divided lites', by: 'lite' },
   bettervue: { part: 'BetterVue mesh' }, handle_pvd: { part: 'satin nickel handle' }, key_lock: { part: 'key lock' }, thumb_lock: { part: 'thumb-turn lock' }, thumb_pvd: { part: 'satin nickel thumb-turn lock' }
 };
 function pgtGlass(series, t) {
@@ -579,32 +591,62 @@ function pgtGlass(series, t) {
   var typed = String(t.tintText || '').trim(), color = tint === 'other' ? typed : PGT_TINTS[tint] || tint, obscure = /^obscure/.test(privacy), white = /white$/.test(privacy);
   var look = [tint === 'clear' && (obscure || privacy === 'rain') ? '' : color, obscure ? 'obscure' : privacy === 'rain' ? 'rain' : ''].filter(Boolean).join(' ');
   var made = (mono ? '' : 'insulated ') + (S.impact === true ? 'laminated' : S.impact === false ? 'tempered' : '');
-  var argon = !mono && (vinyl || !!t.argon), grids = t.grid ? 'flat grids between the glass' + (t.gridText ? ' (' + String(t.gridText).trim() + ')' : '') : '';
+  var argon = !mono && (vinyl || !!t.argon), pattern = String(t.gridText || '').trim() || pgtGridWords(series, t);
+  var grids = t.grid ? (PGT_GRIDS[t.grid] || PGT_GRIDS.flat).words + (pattern ? ' (' + pattern + ')' : '') : '';
   var also = [coat ? PGT_COATS[coat] + ' low-e' : '', argon ? 'argon' : '', white ? 'a white interlayer' : '', t.sgp ? 'SGP interlayer' : '', grids].filter(Boolean);
   var list = also.length > 2 ? also.slice(0, -1).join(', ') + ' and ' + also[also.length - 1] : also.join(' and ');
   var words = ([look, made.trim()].filter(Boolean).join(' ') + (list ? ' with ' + list : '') + (mono ? ', not insulated' : '')).replace(/^\w/, function (c) { return c.toUpperCase(); });
   var asks = [];
-  function ask(col, w) { asks.push({ col: mono || vinyl ? '' : col, words: w + (mono && /low|Shield|Control/.test(w) ? ' on mono glass' : '') }); }
+  function ask(col, w) { asks.push({ col: mono ? '' : col, words: w + (mono && /low|Shield|Control/.test(w) ? ' on mono glass' : '') }); }
   if (tint !== 'clear') ask({ gray: 'tint', bronze: 'tint', green: 'tint', azure: 'tint_dark', graylite: 'tint_dark', solarcool: 'tint_dark' }[tint] || '', (color || 'other').toLowerCase() + ' glass');
   if (obscure) { ask('obscure', 'obscure glass'); asks[asks.length - 1].free = tint !== 'clear' && !!S.obscureInTint; }
   if (privacy === 'rain') ask('rain_sqft', 'rain glass');
-  if (white) ask('white_inter', 'a white interlayer');
-  if (coat && (mono || coat !== usual)) ask({ max: 'lowe_max', solar: 'lowe_solar', gray: 'lowe_gray' }[coat] || '', PGT_COATS[coat]);
+  if (white) ask(vinyl ? 'white_sqft' : 'white_inter', 'a white interlayer');
+  if (coat && (mono || coat !== usual)) ask({ shield: 'lowe_shield', max: 'lowe_max', solar: 'lowe_solar', gray: 'lowe_gray' }[coat] || '', PGT_COATS[coat]);
   if (argon && !vinyl) ask('argon', 'argon');
-  if (t.grid) ask('grid', 'flat grids');
+  if (t.grid) ask(S.kind === 'patio door' ? 'grid' : (PGT_GRIDS[t.grid] || PGT_GRIDS.flat).col, S.kind === 'patio door' || t.grid === 'flat' ? 'flat grids' : PGT_ADDS[(PGT_GRIDS[t.grid] || PGT_GRIDS.flat).col].part);
   if (t.sgp) ask('sgp', 'SGP glass');
   return { tint: tint, privacy: privacy, coat: coat, mono: mono, words: words, extra: pgtAnd(asks), asks: asks, untyped: tint === 'other' && !typed };
+}
+function pgtGridLites(series, t) {
+  var a = Math.floor(Number((t || {}).gridAcross)), d = Math.floor(Number((t || {}).gridDown));
+  return a > 0 && d > 0 && a * d > 1 ? a * d * (pgtKind(series) === 'single hung window' && t.gridSash !== 'top' ? 2 : 1) : 0;
+}
+function pgtGridWords(series, t) {
+  if (!pgtGridLites(series, t)) return '';
+  return Number(t.gridAcross) + ' across x ' + Number(t.gridDown) + ' down' + (pgtKind(series) !== 'single hung window' ? '' : t.gridSash === 'top' ? ' in the top sash' : ' in each sash');
+}
+function pgtWont(series, t) {
+  var s = String(series || '').trim().toUpperCase(), rule = PGT_GLASS_RULES[s];
+  if (!rule) return '';
+  var g = pgtGlass(s, t);
+  if (g.mono) return '';
+  if (g.privacy && rule.privacy.indexOf(g.privacy) < 0) return 'ClearQuote doesn\'t offer ' + { rain: 'rain glass', obscure: 'obscure glass', white: 'a white interlayer', 'obscure white': 'obscure glass with a white interlayer' }[g.privacy] + ' on the ' + s;
+  if (g.coat === 'gray') return 'ClearQuote doesn\'t offer Gray Energy Shield on the ' + s;
+  if (g.tint === 'solarcool' && g.coat) return 'Solarcool bronze glass can\'t have low-E on the ' + s + ': pick None under Low-E';
+  if (g.coat === 'solar' && (g.tint !== 'clear' || g.privacy)) return 'SolarControl only goes on clear, see-through glass on the ' + s;
+  if (rule.tintPrivacy === false && g.privacy && g.tint !== 'clear') return 'ClearQuote only makes ' + g.privacy + ' glass in clear on the ' + s;
+  return '';
+}
+function pgtWontAt(series, t, w, h, r) {
+  if (String(series || '').trim().toUpperCase() !== 'PW7620A') return '';
+  var g = pgtGlass(series, t), size = ' at ' + formatInches(w) + ' x ' + formatInches(h);
+  if (g.privacy && /IGT409T4/.test(r.glass_desc)) return 'ClearQuote doesn\'t make ' + g.privacy + ' glass in the 1/4" glass this window needs' + size;
+  if (g.privacy === 'obscure' && (Math.min(w, h) > 73 || Math.max(w, h) > 97)) return 'Obscure glass goes to 73 x 97 on the ' + series;
+  if (/^(azure|graylite|solarcool)$/.test(g.tint) && Math.max(w, h) > 130) return PGT_TINTS[g.tint] + ' glass goes to 130" long on the ' + series;
+  return '';
 }
 function pgtAnd(asks) { return asks.map(function (a) { return a.words; }).join(' and '); }
 function pgtFrameAsks(series, t) {
   t = t || {};
   var frame = t.frame, vinyl = pgtVinyl(series), asks = [];
-  if (frame && frame !== 'white' && (vinyl || frame === 'clear anodized')) asks.push({ col: vinyl ? '' : 'frame_a2', words: 'a ' + frame + ' frame' });
+  if (frame && frame !== 'white' && (vinyl || frame === 'clear anodized')) asks.push({ col: vinyl ? { beige: 'frame_beige', bronze: 'frame_dark', black: 'frame_dark' }[frame] || 'frame_two' : 'frame_a2', words: 'a ' + frame + ' frame' });
   if (!vinyl && pgtKind(series) === 'patio door' && pgtHandleColor(t) === 'satin nickel') asks.push({ col: 'handle_pvd', words: 'a satin nickel handle' });
   if (t.sill4) asks.push({ col: 'sill4_ft', words: 'a 4" sill riser' });
   if (t.keyLock) asks.push({ col: 'key_lock', words: 'a key lock' });
   if (t.thumbLock) asks.push({ col: !vinyl && pgtHandleColor(t) === 'satin nickel' ? 'thumb_pvd' : 'thumb_lock', words: 'a thumb-turn lock' });
-  if (t.boxScreen && t.mesh === 'bettervue') asks.push({ col: 'bettervue', words: 'BetterVue mesh' });
+  var kind = pgtKind(series);
+  if (t.mesh === 'bettervue' && (/door/.test(kind) ? t.boxScreen : /hung|sliding/.test(kind))) asks.push({ col: 'bettervue', words: 'BetterVue mesh' });
   return asks;
 }
 function pgtNotPriced(table, series, t) {
@@ -630,7 +672,7 @@ function pgtHandleColor(t) {
 function pgtHardware(items) {
   if (!items.length) return '';
   var doors = items.filter(function (it) { return pgtKind(it.series) === 'patio door'; });
-  if (!doors.length) return 'Stainless steel package.';
+  if (!doors.length) return 'Stainless steel package' + (items.some(function (it) { return (it.ln.table || {}).mesh === 'bettervue' && /hung|sliding/.test(pgtKind(it.series)); }) ? ', BetterVue screens' : '') + '.';
   function T(it) { return it.ln.table || {}; }
   function having(words, of) {
     var yes = pgtByOpening(doors, function (it) { return of(T(it)) ? 'yes' : 'no'; }), g = yes.filter(function (x) { return x.text === 'yes'; })[0];
@@ -772,7 +814,7 @@ function pgtMeasuredFrame(text, rates, sizesAre) {
   return { size: Math.max(0, Math.min(large - off, small - Math.min(off, Number(rates.get('pgt.rule.field_gap'))))), spread: large - small };
 }
 function pgtListRows(rows) {
-  var num = ['width_min', 'width_max', 'height_min', 'height_max', 'base', 'glass', 'lowe', 'ss_package', 'box_screen', 'glass_t14', 'hd_rail_per_in', 'min_base', 'ui_min', 'ui_max', 'custom_config'].concat(Object.keys(PGT_ADDS));
+  var num = ['width_min', 'width_max', 'height_min', 'height_max', 'base', 'glass', 'lowe', 'ss_package', 'box_screen', 'glass_t14', 'hd_rail_per_in', 'min_base', 'ui_min', 'ui_max', 'custom_config', 'max_sqft', 'min_sqft', 'min_sqft_to', 'glass_min'].concat(Object.keys(PGT_ADDS));
   return (rows || []).filter(function (r) { return r && r.product; }).map(function (r) {
     var o = {};
     Object.keys(r).forEach(function (k) { o[k] = r[k]; });
@@ -806,7 +848,8 @@ function pgtListPrice(table, spec) {
   var size = formatInches(w) + ' x ' + formatInches(h);
   var r = rows.filter(function (x) {
     return x.config === cfg && w > x.width_min - 0.125 + 1e-9 && w <= x.width_max + 1e-9 && h > x.height_min - 0.125 + 1e-9 && h <= x.height_max + 1e-9 &&
-      (!x.ui_max || (w + h > x.ui_min - 0.125 + 1e-9 && w + h <= x.ui_max + 1e-9));
+      (!x.ui_max || (w + h > x.ui_min - 0.125 + 1e-9 && w + h <= x.ui_max + 1e-9)) &&
+      (!x.max_sqft || w * h / 144 <= x.max_sqft + 1e-9);
   })[0];
   if (!r) {
     var its = rows.filter(function (x) { return x.config === cfg && x.base !== null; }), all = function (k, pick) { return formatInches(pick.apply(null, its.map(function (x) { return x[k]; }))); };
@@ -815,16 +858,23 @@ function pgtListPrice(table, spec) {
       (its.length ? ', priced ' + all('width_min', Math.min) + ' to ' + all('width_max', Math.max) + ' wide and ' + all('height_min', Math.min) + ' to ' + all('height_max', Math.max) + ' high' + united : '') };
   }
   if (r.base === null) return { ok: false, msg: series + (cfg ? ' ' + cfg : '') + ' ' + size + ' is not offered in AGM\'s usual config' + (r.note ? ' (' + r.note + ')' : '') };
+  var wont = pgtWont(series, o);
+  wont = wont || pgtWontAt(series, o, w, h, r);
+  if (wont) return { ok: false, msg: wont };
   var glassPicked = pgtGlass(series, o), asks = glassPicked.asks.concat(pgtFrameAsks(series, o));
   var none = asks.filter(function (a) { return !a.col || r[a.col] === null || r[a.col] === undefined || h > (PGT_ADDS[a.col].maxHeight || Infinity); });
   var never = none.filter(function (a) { return PGT_ADDS[a.col] && PGT_ADDS[a.col].limited && rows.some(function (x) { return typeof x[a.col] === 'number'; }); });
   if (o.sgp && glassPicked.privacy && /white/.test(glassPicked.privacy) && !never.length) never = asks.filter(function (a) { return a.col === 'white_inter'; });
   if (never.length) return { ok: false, msg: 'ClearQuote doesn\'t make ' + pgtAnd(never) + ' on ' + series + ' at ' + size + (never.some(function (a) { return a.col === 'white_inter'; }) ? ' (this door ' + (o.sgp ? 'has' : 'needs') + ' SGP glass)' : '') };
   if (none.length) return { ok: false, msg: pgtAnd(none) + ' is not in the price tables for ' + series + (pgtNotPriced(rows, series, o) ? '' : ' at ' + size) };
+  var lites = pgtGridLites(series, o);
+  if (!lites && asks.some(function (a) { return PGT_ADDS[a.col].by === 'lite'; })) return { ok: false, msg: 'grids: enter how many lites across and down' };
   var sq = r.price_by === 'sqft' ? w * h / 144 : 1;
   var parts = [], notes = [];
   function part(name, amt) { parts.push({ part: name, amount: money(amt) }); }
-  var base = r.base * sq;
+  var charged = r.min_sqft && sq <= r.min_sqft_to + 1e-9 ? r.min_sqft : sq;
+  if (charged > sq) notes.push('ClearQuote charges a window this small for ' + r.min_sqft + ' sq ft');
+  var base = r.base * charged;
   if (r.min_base !== null && w >= 14 && h >= 14 && base < r.min_base) { base = r.min_base; notes.push('minimum charge ' + r.min_base); }
   part('base', base);
   var glass = o.glass || 'standard';
@@ -832,10 +882,11 @@ function pgtListPrice(table, spec) {
     if (r.glass_t14 === null) return { ok: false, msg: 'mono glass is not in the price tables for ' + series + ': type the ClearQuote cost' };
     part('mono glass, 1/4 tempered', r.glass_t14 * sq);
   } else {
-    part('glass, ' + r.glass_desc, (r.glass || 0) * sq);
-    if (glassPicked.coat && glassPicked.coat === pgtUsualCoat(series)) part(PGT_COATS[glassPicked.coat] + ' low-E', (r.lowe || 0) * sq);
+    part('glass, ' + r.glass_desc, (r.glass || 0) * sq + (r.glass_min || 0) * Math.max(sq, r.min_sqft || 0));
+    if (glassPicked.coat && glassPicked.coat === pgtUsualCoat(series)) part(PGT_COATS[glassPicked.coat] + ' low-E', (r.lowe || 0) * charged);
+    if (!glassPicked.coat && r.lowe_none) part(PGT_ADDS.lowe_none.part, r.lowe_none);
   }
-  asks.forEach(function (a) { var by = PGT_ADDS[a.col].by; part(PGT_ADDS[a.col].part, (a.free ? 0 : r[a.col]) * (by === 'sqft' ? w * h / 144 : by === 'width_ft' ? w / 12 : 1)); });
+  asks.forEach(function (a) { var by = PGT_ADDS[a.col].by; part(PGT_ADDS[a.col].part, (a.free ? 0 : r[a.col]) * (by === 'sqft' ? w * h / 144 : r.price_by === 'sqft' && a.col !== 'argon' && !by ? (a.col === 'obscure' ? Math.max(sq, r.min_sqft || 0) : charged) : by === 'width_ft' ? w / 12 : by === 'ui' ? w + h : by === 'lite' ? lites : 1)); });
   if (r.ss_package) part(door ? 'stainless rollers' : 'stainless package', r.ss_package);
   if (o.boxScreen && door) {
     if (r.box_screen === null) return { ok: false, msg: 'a box screen is not priced for ' + series };
@@ -1234,7 +1285,7 @@ if (typeof module !== 'undefined') {
   module.exports = { PGT_ENGINE_VERSION: PGT_ENGINE_VERSION, PGT_SERIES: PGT_SERIES, pgtCustomerKey: pgtCustomerKey,
     pricePgt: pricePgt, pricePgtOption: pricePgtOption, pgtDiscount: pgtDiscount, pgtListRows: pgtListRows, pgtListPrice: pgtListPrice,
     pgtLayout: pgtLayout, pgtFrameSize: pgtFrameSize, pgtMeasuredFrame: pgtMeasuredFrame, pgtRoomWords: pgtRoomWords, pgtTakeOff: pgtTakeOff, pgtMullKey: pgtMullKey, pgtMullSize: pgtMullSize, pgtMullWidth: pgtMullWidth, pgtMullRows: pgtMullRows, pgtMullPrice: pgtMullPrice, pgtKind: pgtKind,
-    PGT_TINTS: PGT_TINTS, PGT_COATS: PGT_COATS, PGT_FRAMES: PGT_FRAMES, pgtUsualCoat: pgtUsualCoat, pgtGlass: pgtGlass, pgtFrameAsks: pgtFrameAsks, pgtNotPriced: pgtNotPriced, PGT_PRIVACY: PGT_PRIVACY, PGT_ADDS: PGT_ADDS, pgtHardware: pgtHardware, pgtDoorSetup: pgtDoorSetup, pgtHandleColor: pgtHandleColor, pgtLeadKey: pgtLeadKey, pgtDay: pgtDay };
+    PGT_TINTS: PGT_TINTS, PGT_COATS: PGT_COATS, PGT_FRAMES: PGT_FRAMES, pgtUsualCoat: pgtUsualCoat, pgtGlass: pgtGlass, pgtFrameAsks: pgtFrameAsks, pgtNotPriced: pgtNotPriced, PGT_PRIVACY: PGT_PRIVACY, PGT_ADDS: PGT_ADDS, PGT_GRIDS: PGT_GRIDS, PGT_GLASS_RULES: PGT_GLASS_RULES, pgtGridLites: pgtGridLites, pgtWont: pgtWont, pgtWontAt: pgtWontAt, pgtHardware: pgtHardware, pgtDoorSetup: pgtDoorSetup, pgtHandleColor: pgtHandleColor, pgtLeadKey: pgtLeadKey, pgtDay: pgtDay };
 }
 
 var PGT_COST_CODES = [
@@ -2628,7 +2679,7 @@ function historyPgtState(rows, save, today, size) {
   if (!job || !Array.isArray(job.openings) || !job.openings.length || !Array.isArray(job.options) || !job.options.length)
     throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
   const text = v => v === null || v === undefined ? '' : String(v), caps = v => text(v).trim().toUpperCase(), dim = v => typeof v === 'number' && size ? size(v) : text(v);
-  const glass = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'privacy', 'argon', 'grid', 'gridText', 'sgp', 'frame', 'handle', 'boxScreen', 'screenAdd', 'mesh', 'sill4', 'keyLock', 'thumbLock'], unitId = (i, n) => 'uh' + i + 'n' + n;
+  const glass = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'privacy', 'argon', 'grid', 'gridText', 'gridAcross', 'gridDown', 'gridSash', 'sgp', 'frame', 'handle', 'boxScreen', 'screenAdd', 'mesh', 'sill4', 'keyLock', 'thumbLock'], unitId = (i, n) => 'uh' + i + 'n' + n;
   const c = job.customer || {}, lead = job.leadTime || {}, P = Object.assign({}, job.proposal);
   const openings = job.openings.map((o, i) => {
     const typed = o.measured || {}, opening = typed.width !== undefined || typed.height !== undefined; let n = 0;
@@ -2707,7 +2758,7 @@ const barsOf = () => { const seen = {}; (mullTable || []).forEach(r => { seen[r.
 function barPicked(m) { const b = barsOf().find(x => x.size === pgtMullSize(m.mull)); m.mullWidth = m.mull ? formatInches(pgtMullWidth(m.mull)) : ''; if (b && !b.colors.includes(m.mullColor)) m.mullColor = 'W'; }
 const blankOption = n => ({ key: String(n), series: '', sers: {}, label: '', costs: {}, lists: {}, off: {}, tbl: {}, units: {}, mulls: {}, extras: [], sealant: '', screws: '' });
 const TBL = { lowe: true, boxScreen: false, hdRail: false, glass: 'standard' };
-const GLASS = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'privacy', 'argon', 'grid', 'gridText', 'sgp', 'frame', 'handle', 'boxScreen', 'screenAdd', 'mesh', 'sill4', 'keyLock', 'thumbLock'];
+const GLASS = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'privacy', 'argon', 'grid', 'gridText', 'gridAcross', 'gridDown', 'gridSash', 'sgp', 'frame', 'handle', 'boxScreen', 'screenAdd', 'mesh', 'sill4', 'keyLock', 'thumbLock'];
 const glassIn = t => Object.fromEntries(GLASS.filter(k => t && t[k] !== undefined).map(k => [k, t[k]]));
 const tblOf = (o, i) => isUnit(i) ? Object.assign({}, TBL, glassIn((o.tbl || {})[S.openings.findIndex(x => unitsOf(x).some(u => u.id === i))]), unitOf(o, i).tbl) : Object.assign({}, TBL, (o.tbl || {})[i]);
 const isUnit = ref => String(ref).charAt(0) === 'u';
@@ -2774,7 +2825,7 @@ async function loadLiveRates() {
     const common = sheetRows(vals(c)), pgt = sheetRows(vals(p));
     if (!common.length || !pgt.length) throw new Error('a rates tab came back empty');
     let list = null;
-    try { list = sheetTable(vals(await mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: AGM_SHEETS.pgt, range: "'ClearQuote list'!A1:AZ" }))); } catch (e) {   }
+    try { list = sheetTable(vals(await mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: AGM_SHEETS.pgt, range: "'ClearQuote list'!A1:BZ" }))); } catch (e) {   }
     let mulls = null;
     try { mulls = sheetTable(vals(await mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: AGM_SHEETS.pgt, range: "'ClearQuote mulls'!A1:K" }))); } catch (e) {   }
     mullTable = mulls && mulls.length ? pgtMullRows(mulls) : null;
@@ -3038,31 +3089,46 @@ function renderProduct() {
       <p><button type="button" class="btn primary" data-step="sizes">Next: sizes</button></p>` : ''}`;
 }
 let glassAll = null, glassSays = '';
-const glassOf = (o, i) => { const t = tblOf(o, i), g = pgtGlass(seriesOf(o, i), t); return JSON.stringify([g.tint, t.tintText || '', g.privacy, g.coat, g.mono, t.frame || '', pgtHandleColor(t), !!t.argon, t.grid || '', t.gridText || '', !!t.sill4, !!t.keyLock, !!t.thumbLock, screenOf(t), t.boxScreen ? t.mesh || '' : '']); };
+const glassOf = (o, i) => { const t = tblOf(o, i), g = pgtGlass(seriesOf(o, i), t); return JSON.stringify([g.tint, t.tintText || '', g.privacy, g.coat, g.mono, t.frame || '', pgtHandleColor(t), !!t.argon, t.grid || '', t.gridText || '', t.gridAcross || '', t.gridDown || '', t.gridSash || '', !!t.sill4, !!t.keyLock, !!t.thumbLock, screenOf(t), t.boxScreen || !isDoor(seriesOf(o, i)) ? t.mesh || '' : '']); };
 const screenOf = t => t.boxScreen ? 'in' : t.screenAdd === false ? 'off' : 'add';
 const pricedAs = (o, i) => JSON.stringify((S.openings[i].multi ? unitsOf(S.openings[i]).map(u => [u.id, unitSeries(o, u)]) : [[i, seriesOf(o, i)]]).map(([ref, s]) => {
-  const t = tblOf(o, ref), g = pgtGlass(s, t); return [g.asks, g.coat, g.mono, pgtFrameAsks(s, t), !!t.boxScreen]; }));
+  const t = tblOf(o, ref), g = pgtGlass(s, t); return [g.asks, g.coat, g.mono, pgtFrameAsks(s, t), !!t.boxScreen, t.grid ? pgtGridLites(s, t) : 0]; }));
+const tableGrids = series => !isDoor(series) && (listTable || []).some(r => r.product === series && typeof r.grid_lite === 'number');
+const wonts = (series, k, v) => { const r = PGT_GLASS_RULES[series]; return !!r && (k === 'privacy' ? v !== 'none' && !r.privacy.includes(v) : k === 'coat' && v === 'gray'); };
 const glassSame = o => { const k = S.openings.map((x, i) => i).filter(i => !o.off[i] && seriesOf(o, i)); return k.every(i => glassOf(o, i) === glassOf(o, k[0])); };
 function glassHtml(o, series) {
   const t = tblOf(o, S.op), g = pgtGlass(series, t), impact = seriesInfo(series).impact, vinyl = pgtVinyl(series), door = isDoor(series), many = S.openings.length > 1, typed = (S.proposal.glass || '').trim();
   const chips = (k, list, now) => `<div class="chips" role="group" data-group="${k}">${list.map(([v, name, no]) => `<button type="button" data-glass="${k}.${esc(v)}" aria-pressed="${v === now}" ${no ? 'disabled' : ''}>${esc(name)}</button>`).join('')}</div>`;
   const switches = list => `<div class="chips" role="group">${list.map(([k, name]) => `<button type="button" data-glass="${k}.${t[k] ? '' : 'yes'}" aria-pressed="${!!t[k]}">${esc(name)}</button>`).join('')}</div>`;
   const extra = pgtNotPriced(listTable, series, t), ref = S.openings[S.op].multi ? null : S.op;
-  const has = ref !== null && (o.costs[ref] || o.lists[ref]), more = door && !vinyl, moreOn = t.argon || t.sill4 || t.keyLock || t.thumbLock || t.mesh || t.grid;
+  const has = ref !== null && (o.costs[ref] || o.lists[ref]), win = tableGrids(series), wont = pgtWont(series, t), more = door && !vinyl, moreOn = t.argon || t.sill4 || t.keyLock || t.thumbLock || t.mesh || t.grid;
   return `<h3>4. Glass and frame color</h3>
     ${many ? `<label class="chk"><input type="checkbox" id="glassAll" ${(glassAll === null ? glassSame(o) : glassAll) ? 'checked' : ''}> The same for every opening</label>` : ''}
     <p class="sub">Frame color</p>${chips('frame', PGT_FRAMES[vinyl ? 'vinyl' : 'aluminum'].map(f => [f, f.charAt(0).toUpperCase() + f.slice(1)]), t.frame || '')}
     ${more && t.frame === 'clear anodized' ? `<p class="sub">Handles</p>${chips('handle', [['satin nickel', 'Satin nickel'], ['black', 'Black']], pgtHandleColor(t))}` : ''}
     <p class="sub">Glass color</p>${chips('tint', Object.entries(PGT_TINTS).concat([['other', 'Other']]), g.tint)}
     ${g.tint === 'other' ? `<label class="f" style="max-width:320px;margin-top:8px">Other glass<input id="tintText" value="${esc(t.tintText || '')}" placeholder="As in ClearQuote" autocomplete="off"></label>` : ''}
-    <p class="sub">See-through</p>${chips('privacy', [['none', 'Yes']].concat(Object.entries(PGT_PRIVACY).map(([k, name]) => [k, name, !impact && /white/.test(k)])), g.privacy || 'none')}
-    <p class="sub">Low-E</p>${chips('coat', Object.entries(PGT_COATS).filter(([k]) => !vinyl || /shield|max/.test(k)).map(([k, name]) => [k, name, (g.mono && !(k === 'max' && impact)) || (k === 'gray' && !impact)]).concat([['none', 'None']]), g.coat || 'none')}
+    <p class="sub">See-through</p>${chips('privacy', [['none', 'Yes']].concat(Object.entries(PGT_PRIVACY).map(([k, name]) => [k, name, (!impact && /white/.test(k)) || wonts(series, 'privacy', k)])), g.privacy || 'none')}
+    <p class="sub">Low-E</p>${chips('coat', Object.entries(PGT_COATS).filter(([k]) => !vinyl || /shield|max/.test(k) || (win && k === 'solar')).map(([k, name]) => [k, name, (g.mono && !(k === 'max' && impact)) || (k === 'gray' && !impact) || wonts(series, 'coat', k)]).concat([['none', 'None']]), g.coat || 'none')}
     <p class="sub">Made up as</p>${chips('mono', [['no', 'Insulated'], ['yes', 'Mono (one piece)']], g.mono ? 'yes' : 'no')}
     ${more ? `<details class="other"${moreOn ? ' open' : ''}><summary>Grids, argon, sill and locks</summary>${switches([['grid', 'Flat grids'], ['argon', 'Argon'], ['sill4', '4" sill riser'], ['keyLock', 'Key lock'], ['thumbLock', 'Thumb-turn lock']])}
       ${t.grid ? `<label class="f" style="max-width:320px;margin-top:8px">Grid pattern, each panel<input id="gridText" value="${esc(t.gridText || '')}" placeholder="1 vertical, 2 horizontal" autocomplete="off"></label>` : ''}</details>` : ''}
+    ${win ? gridHtml(series, t, vinyl) : ''}
     <p class="note" role="status">${esc(glassSays)}${glassSays ? '<br>' : ''}On the proposal: ${esc(typed || g.words + '.')}${typed ? ' <b>This was typed on the Proposal tab and stays as typed.</b>' : ''}</p>
-    ${extra && !has ? `<div class="flag yellow cost">The price tables don't have ${esc(extra)} on the ${esc(series)}: type the ClearQuote price on the PGT cost tab.</div>` : ''}
+    ${wont ? `<div class="flag red">${esc(wont)}.</div>` : ''}
+    ${extra && !has && !wont ? `<div class="flag yellow cost">The price tables don't have ${esc(extra)} on the ${esc(series)}: type the ClearQuote price on the PGT cost tab.</div>` : ''}
     ${door ? `<h3>5. Box screen</h3>${chips('screen', [['add', 'Show as an ADD'], ['in', 'In the price'], ['off', 'Leave off']], screenOf(t))}${t.boxScreen && more ? `<div style="margin-top:8px">${chips('mesh', [['none', '1816 charcoal'], ['bettervue', 'BetterVue']], t.mesh || 'none')}</div>` : ''}` : ''}`;
+}
+function gridHtml(series, t, vinyl) {
+  const hung = pgtKind(series) === 'single hung window', kinds = Object.entries(PGT_GRIDS).filter(([k]) => k === 'flat' || vinyl), lites = pgtGridLites(series, t);
+  const box = (k, label) => `<label class="f">${label}<select id="${k}">${['', 1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${String(t[k] || '') === String(n) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+  const chip = (k, v, name, on) => `<button type="button" data-glass="${k}.${v}" aria-pressed="${on}">${esc(name)}</button>`;
+  return `<p class="sub">Grids</p><div class="chips" role="group">${chip('gridKind', 'none', 'None', !t.grid)}${kinds.map(([k, g]) => chip('gridKind', k, g.name, t.grid === k)).join('')}</div>
+    ${t.grid ? `<div class="grid" style="margin-top:8px;max-width:420px">${box('gridAcross', hung ? 'Lites across, each sash' : 'Lites across')}${box('gridDown', hung ? 'Lites down, each sash' : 'Lites down')}</div>
+      ${hung ? `<div class="chips" role="group" style="margin-top:8px">${chip('gridSash', 'both', 'Both sashes', t.gridSash !== 'top')}${chip('gridSash', 'top', 'Top sash only', t.gridSash === 'top')}</div>` : ''}
+      ${lites ? '' : '<p class="note">Pick the lites across and down: 3 across and 2 down is a sash with 2 bars up and 1 bar across.</p>'}` : ''}
+    ${vinyl ? '' : `<p class="sub">Argon</p><div class="chips" role="group"><button type="button" data-glass="argon.${t.argon ? '' : 'yes'}" aria-pressed="${!!t.argon}">Argon</button></div>`}
+    ${hung ? `<p class="sub">Screen</p><div class="chips" role="group">${chip('mesh', 'none', '1816 charcoal', t.mesh !== 'bettervue')}${chip('mesh', 'bettervue', 'BetterVue', t.mesh === 'bettervue')}</div>` : ''}`;
 }
 const SCREEN = ['boxScreen', 'screenAdd', 'mesh'];
 function pickGlass(k, v) {
@@ -3077,6 +3143,9 @@ function pickGlass(k, v) {
     else if (k === 'mono') { cur.glass = v === 'yes' ? 't14' : 'standard'; cur.coat = ''; cur.lowe = true; }
     else if (k === 'screen') { cur.boxScreen = v === 'in'; if (v === 'off') cur.screenAdd = false; else delete cur.screenAdd; }
     else if (k === 'grid') cur.grid = v ? 'flat' : '';
+    else if (k === 'gridKind') cur.grid = v === 'none' ? '' : v;
+    else if (k === 'gridSash') cur.gridSash = v === 'top' ? 'top' : '';
+    else if (k === 'gridAcross' || k === 'gridDown') { cur[k] = v; cur.gridText = ''; }
     else if (['argon', 'sill4', 'keyLock', 'thumbLock'].includes(k)) cur[k] = !!v;
     else if (PGT_FRAMES[pgtVinyl(s) ? 'vinyl' : 'aluminum'].includes(v)) cur.frame = cur.frame === v && i === S.op ? '' : v;
     o.tbl[i] = cur;
@@ -3150,6 +3219,7 @@ document.addEventListener('change', e => {
   else if (e.target.id === 'glassAll') { glassAll = e.target.checked; renderProduct(); }
   else if (e.target.id === 'tintText') renderProduct();
 });
+document.addEventListener('change', e => { if (e.target.id === 'gridAcross' || e.target.id === 'gridDown') { pickGlass(e.target.id, e.target.value); reshaped(); } });
 document.addEventListener('change', e => { if (e.target.id === 'otherSeries') { pickSeries(e.target.value.toUpperCase().trim()); reshaped(); } });
 let photos = [];
 const photoDb = run => new Promise((ok, bad) => {
@@ -3630,7 +3700,7 @@ function usual(series) {
   const r = (listTable || []).find(x => x.product === String(series || '').toUpperCase());
   const door = /door/.test((PGT_SERIES[String(series || '').toUpperCase()] || {}).kind || '');
   if (r && seriesInfo(series).vinyl) return r.glass_desc + ', Energy Shield Max, no grids';
-  return r ? r.glass_desc + ', Energy Shield' + (door ? ', stainless rollers on all panels, no screen' : ', box frame, box screen, double lock') : '';
+  return r ? r.glass_desc + ', Energy Shield' + (door ? ', stainless rollers on all panels, no screen' : ', box frame' + (/hung/.test((PGT_SERIES[series] || {}).kind || '') ? ', box screen, sweep latch' : /picture/.test((PGT_SERIES[series] || {}).kind || '') ? '' : ', box screen, double lock')) : '';
 }
 function shiftMap(m, gone) { const out = {}; Object.keys(m).forEach(k => { const n = +k; if (n < gone) out[n] = m[k]; else if (n > gone) out[n - 1] = m[k]; }); return out; }
 function removeOpening(i) {
