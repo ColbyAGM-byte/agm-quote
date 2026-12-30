@@ -104,7 +104,8 @@ details.more[open]>summary::before{content:"\2013"}
 .step button{width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:20px;line-height:1;cursor:pointer}
 .step button:disabled{opacity:.35;cursor:default}
 select.pick{min-height:48px;width:100%;max-width:420px;margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
-.oth{display:grid;grid-template-columns:minmax(0,1fr) 70px 96px 44px;gap:8px;align-items:end;margin-top:8px}
+.oth{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:end;margin-top:14px}
+.oth label:first-child{grid-column:1/-1}.oth label.f textarea{min-height:48px;resize:none;overflow:hidden}
 .oth .btn,.hw .btn{padding:0;font-size:20px}
 .hw{display:grid;grid-template-columns:minmax(0,1fr) 84px 44px;gap:8px;align-items:center;min-height:56px;padding:4px 0;border-bottom:1px solid var(--line)}
 .hw small{display:block;font-size:13px;color:var(--mute)}
@@ -2600,11 +2601,14 @@ function drawParts() {
   $('parts').innerHTML = `<h2>Parts and hardware</h2>` +
     (mirror || mirrorRows.concat(plates).some(r => n(r.code)) ? `<div class="steps">${mirrorRows.concat(plates.filter(r => n(r.code))).map(line).join('')}</div><select class="pick" id="addPlate" aria-label="Add a cover plate"><option value="">Add a mirror cover plate</option>${plates.filter(r => !n(r.code)).map(r => `<option value="${r.code}">${esc(r.description)}, ${usd(r.price)}</option>`).join('')}</select>` : '') +
     hw.map(r => `<div class="hw"><span>${esc(r.description)}<small>${r.price === null ? 'no price' : usd(r.price) + perOf(r)}</small></span><input data-hq="${esc(r.code)}" value="${esc(S.parts[r.code])}" inputmode="decimal" autocomplete="off" aria-label="${r.unit === 'foot' ? 'How many feet' : r.unit === 'sqft' ? 'How many sq ft' : 'How many'}, ${esc(r.description)}" placeholder="${r.unit === 'foot' ? 'feet' : r.unit === 'sqft' ? 'sq ft' : 'qty'}"><button class="btn" type="button" data-hx="${esc(r.code)}" aria-label="Remove ${esc(r.description)}">&times;</button></div>`).join('') +
-    S.other.map((o, i) => `<div class="oth" data-o="${i}"><label class="f">Item<input data-ok="what" value="${esc(o.what)}" placeholder="Shelf bracket" autocomplete="off"></label><label class="f">Qty<input data-ok="qty" value="${esc(o.qty)}" inputmode="numeric" autocomplete="off"></label><label class="f">Price each<input data-ok="price" value="${esc(o.price)}" inputmode="decimal" autocomplete="off"></label><button class="btn" type="button" data-drop aria-label="Remove this item">&times;</button></div>`).join('') +
+    S.other.map((o, i) => `<div class="oth" data-o="${i}"><label class="f">Item<textarea data-ok="what" rows="1" placeholder="Shelf bracket" autocomplete="off">${esc(o.what)}</textarea></label><label class="f">Qty<input data-ok="qty" value="${esc(o.qty)}" inputmode="numeric" autocomplete="off"></label><label class="f">Price each<input data-ok="price" value="${esc(o.price)}" inputmode="decimal" autocomplete="off"></label><button class="btn" type="button" data-drop aria-label="Remove this item">&times;</button></div>`).join('') +
     (pick.open ? `<div id="hwPick"><input id="hwFind" type="search" value="${esc(pick.find)}" placeholder="Find a part: 9-405, gasket, closer" aria-label="Find a part" autocomplete="off"><div class="chips">${Object.keys(GLASS_PART_GROUPS).map(g => `<button type="button" data-hg="${g}" aria-pressed="${!pick.find && pick.group === g}">${GLASS_PART_GROUPS[g]}</button>`).join('')}</div><div id="hwList"></div></div>` : '') +
     `<div class="acts">${partRows.some(isHardware) ? `<button class="btn sm" type="button" id="hwOpen">${pick.open ? 'Close the list' : '+ Add hardware'}</button>` : ''}<button class="btn sm" type="button" id="addOther">+ Something not on the list</button><button class="btn sm" type="button" id="noGlass" hidden>No glass on this job</button></div>`;
   if (pick.open) hwList();
+  fitWhat();
 }
+function fitWhat() { for (const t of $('parts').querySelectorAll('[data-ok=what]')) { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 2 + 'px'; } }
+addEventListener('resize', fitWhat);
 function editor(p) {
   const stockRows = rows.filter(r => r.kind === 'stock'), kinds = ['ig', 'mono', 'lami'], offered = Object.keys(PRODUCTS).filter(v => v !== 'plastic' || rows.some(isPlastic));
   let h = `<h3>What is it for?</h3><div class="pics">${offered.map(v => `<button type="button" data-set="product" data-v="${v}" aria-pressed="${p.product === v}">${PIC[v]}${PRODUCTS[v]}</button>`).join('')}</div>`;
@@ -2759,7 +2763,10 @@ $('parts').addEventListener('change', e => { if (e.target.id !== 'addPlate' || !
 $('parts').addEventListener('input', e => {
   if (e.target.id === 'hwFind') { pick.find = e.target.value; for (const b of $('parts').querySelectorAll('[data-hg]')) b.setAttribute('aria-pressed', String(!pick.find.trim() && b.dataset.hg === pick.group)); hwList(); return; }
   if (e.target.dataset.hq) { S.parts[e.target.dataset.hq] = e.target.value.trim(); save(); render(); return; }
-  const k = e.target.dataset.ok; if (!k) return; S.other[+e.target.closest('[data-o]').dataset.o][k] = e.target.value; save(); render();
+  const k = e.target.dataset.ok; if (!k) return; S.other[+e.target.closest('[data-o]').dataset.o][k] = k === 'what' ? e.target.value.replace(/\s*\n\s*/g, ' ') : e.target.value; if (k === 'what') fitWhat(); save(); render();
+});
+$('parts').addEventListener('keydown', e => {
+  if (e.target.dataset.ok === 'what' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.closest('[data-o]').querySelector('[data-ok=qty]').select(); }
 });
 $('labor').addEventListener('click', e => {
   const b = e.target.closest('[data-set]'); if (!b) return;
