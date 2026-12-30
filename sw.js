@@ -1,5 +1,5 @@
 
-const CACHE = 'agm-quote-202612292340';
+const CACHE = 'agm-quote-202612300125';
 const SHELL = ['./', 'index.html', 'pgt.html', 'glass.html', 'draw.html', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
