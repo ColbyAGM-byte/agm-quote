@@ -165,6 +165,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mu
 label.f input,label.f select{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 label.f input:focus,label.f select:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 label.f input.bad{border-color:var(--red)}
+label.f input.must{border:2px dashed var(--blue)}
 .qrow{display:flex;gap:8px;align-items:flex-end;margin-top:8px}.qrow label.f{flex:1;max-width:260px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);cursor:pointer}
@@ -775,7 +776,7 @@ function bascoFinish(f) {
 function bascoEstimate(job, rates) {
   var R = function (k) { return rates.get(k); };
   var B = job.basco || {};
-  var out = { ok: false, reasons: [], notes: [], lines: [], total: 0, glass: [] };
+  var out = { ok: false, reasons: [], missing: [], notes: [], lines: [], total: 0, glass: [] };
   var model = bascoModelKey(B.model);
   var M = BASCO_MODELS[model];
   if (!M) { out.reasons.push(model ? 'Basco ' + model + ' isn\'t priced from the list yet' : 'No Basco model entered'); return out; }
@@ -783,10 +784,10 @@ function bascoEstimate(job, rates) {
   var buttW = parseInches(B.buttressWidth);
   if (notched > 1 || (notched && M.layout !== 'DP' && M.layout !== 'DPR')) out.reasons.push('only one notched inline panel, on a door + panel unit, is priced from the list');
   else if (notched && M.kind === 'roda') out.reasons.push('a notched panel on a ' + model + ' isn\'t priced from the list yet');
-  else if (notched && !(buttW > 0)) out.reasons.push('enter the buttress width for the notched panel');
+  else if (notched && !(buttW > 0)) out.missing.push('buttressWidth'), out.reasons.push('enter the buttress width for the notched panel');
   var knee = M.ret ? Math.max(0, parseInches(B.kneeWall) || 0) : 0, kneeAt = function (side) { return B.kneeSide && B.kneeSide !== side ? 0 : knee; };
   if (knee && (M.kind === 'roda' || M.kind === 'rolaire')) out.reasons.push('a ' + model + ' with the return on a knee wall isn\'t priced from the list yet');
-  if (notched === 1 && M.layout === 'DPR' && M.kind !== 'roda' && !(knee > 0)) out.reasons.push('enter the knee wall height: the return sits on it');
+  if (notched === 1 && M.layout === 'DPR' && M.kind !== 'roda' && !(knee > 0)) out.missing.push('kneeWall'), out.reasons.push('enter the knee wall height: the return sits on it');
   var inline = { PDP: 2, DP: 1, DPR: 1, D: 0 }[M.layout] || 0, neo = M.layout === 'ADA';
   if (M.kind === 'hinged' && (+B.panels || 0) !== (neo ? 2 : inline + (M.ret ? 1 : 0))) out.reasons.push('the panel count doesn\'t match a ' + model);
   if (M.kind === 'bypass' && (+B.panels || 0) !== (M.ret ? 1 : 0)) out.reasons.push('the return panel count doesn\'t match a ' + model);
@@ -813,7 +814,7 @@ function bascoEstimate(job, rates) {
     if (fin && !rates.has('basco.hw.' + M.knob + '.' + fin) && !rates.has('basco.hw.' + M.knob + '.other')) out.reasons.push('no list price for the ' + M.knob + ' knob in ' + job.finish);
   }
   var W = parseInches(job.opening && job.opening.width), H = parseInches(job.opening && job.opening.height);
-  if (!(W > 0 && H > 0)) out.reasons.push('enter the opening width and height');
+  if (!(W > 0 && H > 0)) { if (!(W > 0)) out.missing.push('width'); if (!(H > 0)) out.missing.push('height'); out.reasons.push('enter the ' + (W > 0 ? 'height' : H > 0 ? 'opening width' : 'opening width and height')); }
   else if (W + (notched ? buttW || 0 : 0) > M.maxW) out.reasons.push('a ' + model + ' fits openings up to ' + M.maxW + '"');
   else if (M.minW && W < M.minW) out.reasons.push('a ' + model + ' fits openings from ' + M.minW + '"');
   else if (knee >= H) out.reasons.push('the knee wall must be lower than the unit height');
@@ -821,7 +822,7 @@ function bascoEstimate(job, rates) {
   var retW1 = parseInches(B.returnWidth), retR = neo ? parseInches(B.returnWidth2) || retW1 : retW1, retW = retW1 > 0 ? Math.max(retW1, retR) : 0;
   var corner0 = +B.cornerAngle || 0, special = M.ret && /R$/.test(M.layout || '') && corner0 > 0 && corner0 !== 90;
   if (special && M.kind === 'roda') out.reasons.push('a ' + model + ' with a ' + corner0 + '° corner isn\'t priced from the list yet');
-  if (M.ret && !(retW > 0)) out.reasons.push(M.layout === 'ADA' ? 'enter the side panel width (return width)' : 'enter the return width');
+  if (M.ret && !(retW > 0)) out.missing.push('returnWidth'), out.reasons.push(M.layout === 'ADA' ? 'enter the side panel width' : 'enter the return width');
   else if (M.maxRet && retW > M.maxRet) out.reasons.push('a ' + model + ' with a ' + (M.layout === 'ADA' ? 'side panel' : 'return') + ' over ' + M.maxRet + '" isn\'t priced from the list yet');
   else if (M.ret && !M.maxRet && M.kind === 'hinged' && retW > M.maxW) out.reasons.push('a ' + model + ' fits returns up to ' + M.maxW + '"');
   if (M.kind === 'bypass_inline' && retW > 0 && W > 0 && !(retW < W)) out.reasons.push('the fixed panel must be narrower than the opening');
@@ -1066,7 +1067,8 @@ function priceBasco(job, rates) {
     yellow('Priced from Basco\'s price list ($' + est.total.toFixed(2) + '), not a myStro quote: build it in myStro before ordering');
     est.notes.forEach(yellow);
   }
-  if (!(pkg > 0)) red('Enter the Basco myStro "Build Your Door" total for this shower' + (est && est.reasons.length ? ' (no list price: ' + est.reasons.join('; ') + ')' : ''));
+  var todo = est && est.reasons.length && est.reasons.every(function (x) { return /^enter /.test(x); }) ? est.reasons.map(function (x) { return x.slice(6); }).join(', and ') : '';
+  if (!(pkg > 0)) red(todo ? 'Enter ' + todo + ' to price this from Basco\'s list. Or type its myStro "Build Your Door" total' : 'Enter the Basco myStro "Build Your Door" total for this shower' + (est && est.reasons.length ? ' (no list price: ' + est.reasons.join('; ') + ')' : ''));
   var type = job.customerType === 'homeowner' ? 'homeowner' : 'contractor';
   var mk = R('basco.markup.' + type);
   var cost = dollarsUp(pkg);
@@ -1148,7 +1150,7 @@ function priceBasco(job, rates) {
     config: cfg.replace(/\s+/g, ' ').trim(),
     basco: { model: model, kind: kind, panels: panels, notched: notched, hingeSide: B.hingeSide === 'right' ? 'right' : 'left', on: B.on || '',
       quoteRef: B.quoteRef || '', packagePrice: pkg, cost: cost, surcharge: R('basco.metal_surcharge'), metal: metal, markup: mk, hardware: B.hardware || (est && est.hardware) || (rolaire ? 'track & rollers, pull handle' : W > 0 && kind === 'bypass' ? (rotolo ? 'single-sided knob & (1) ' : '(2) ') + +bascoBarSize(W, rates) + '\u201d towel bar' + (rotolo ? '' : 's') : ''),
-      frameless: frameless, fromList: !!(est && est.ok), estimate: est && est.ok ? { lines: est.lines, total: est.total, glass: est.glass } : null },
+      frameless: frameless, fromList: !!(est && est.ok), estimate: est && est.ok ? { lines: est.lines, total: est.total, glass: est.glass } : null, missing: est && !est.ok ? est.missing : [] },
     pieces: pieces,
     glass: { thickness: t, type: (job.glass && job.glass.type) || 'clear', sqft: money(sqft), rate: 0, amount: 0, mixed: !!(est && est.ok && est.mixed) },
     fab: [], fabTotal: 0, glassFabCalc: 0, supplierCheck: 0,
@@ -3878,6 +3880,21 @@ function checkDims() {
     if (bad && !hint) { hint = document.createElement('small'); hint.className = 'hint'; hint.textContent = 'Type it like 57-13/16, 57 13/16 or 1/4'; el.parentElement.append(hint); }
     if (!bad && hint) hint.remove();
   }
+  checkMust();
+}
+const BASCO_BOX = { width: 'width', height: 'height', returnWidth: 'bascoReturn', buttressWidth: 'bascoButtress', kneeWall: 'bascoKnee' };
+function checkMust() {
+  const l = last && !last.error && last.showers[S.active], B = l && l.result.basco, need = B && !l.measured ? (B.missing || []).map(k => BASCO_BOX[k]) : [];
+  for (const k of Object.values(BASCO_BOX)) { const el = $('s_' + k); if (!el) continue; const on = need.includes(k); if (el.dataset.ph == null) el.dataset.ph = el.placeholder; el.classList.toggle('must', on); el.placeholder = on ? 'needed' : el.dataset.ph; }
+}
+function bascoCarry(s) {
+  const ps = s.pieces, at = ps.findIndex(p => p.type === 'door'), door = ps[at], rets = ps.filter(p => +p.ret), L = bascoShape(s.bascoModel);
+  const put = (k, v) => { if (NICE(v) && !NICE(s[k])) s[k] = NICE(v); };
+  if (L === 'ADA') { put('bascoReturn', rets[0] && rets[0].width); if (rets[1] && NICE(rets[1].width) !== NICE(rets[0].width)) put('bascoReturn2', rets[1].width); }
+  else if (rets.length === 1) put('bascoReturn', rets[0].width);
+  if (door && /P/.test(L)) put('bascoDoor', door.width);
+  if (door && /^(DR|ADA)$/.test(L)) put('width', door.width);
+  const step = rets.find(p => p.type === 'step' && p.on !== 'tub'); if (step) put('bascoKnee', step.kneeWall);
 }
 function draw(sh, s) {
   const svg = $('drawing'); if (!svg) return;
@@ -3966,7 +3983,7 @@ function render() {
   const jobLevel = res.checks.filter(c => !res.showers.some(l => c.msg.startsWith(l.label + ': ')));
   let fl = r.checks.concat(jobLevel);
   const unmeasured = r.basco ? !sh.measured : !String(s.width || '').trim() || !String(s.height || '').trim();
-  if (unmeasured) { $('price').textContent = '—'; $('endu').textContent = ''; fl = [{ level: 'yellow', msg: r.basco ? 'Enter the Basco myStro "Build Your Door" total to price this shower.' + ((r.checks.find(c => c.level === 'red' && /no list price/.test(c.msg)) || {}).msg ? ' ' + r.checks.find(c => /no list price/.test(c.msg)).msg.replace(/^.*\(no list price: /, '(No list price: ') : '') : 'Enter the opening width and height to price this shower.' }]; }
+  if (unmeasured) { $('price').textContent = '—'; $('endu').textContent = ''; const stop = r.basco && r.checks.find(c => c.level === 'red' && /"Build Your Door" total/.test(c.msg)); fl = [stop ? { level: noSize(s, sh) ? 'yellow' : 'red', msg: stop.msg } : { level: 'yellow', msg: 'Enter the opening width and height to price this shower.' }]; }
   if (rateSource.diffs.length) fl.push({ level: 'yellow', msg: `Priced with ${rateSource.diffs.length} rate change(s) from Google Sheets; tap "Rates" at the bottom to see them` });
   $('flags').innerHTML = fl.length ? fl.map(c => `<div class="flag ${c.level}">${c.level === 'red' ? 'Stop: ' : c.check === 'trulite' ? '' : 'Check: '}${esc(c.msg)}</div>`).join('')
     : '<div class="flag ok">No flags on this shower.</div>';
@@ -4012,12 +4029,13 @@ function render() {
     const card = document.querySelector('#showerForm .pc.closed[data-open="' + i + '"] .sum'), pc = S.showers[S.active].pieces[i];
     if (card && pc) card.textContent = pieceSummary(pc, p.clamps);
   });
+  checkMust();
   const reds = fl.filter(c => c.level === 'red').length;
   headerFix(jobReds(res).total);
   $('stepBadge').hidden = !reds; $('stepBadge').textContent = reds;
   $('jobSum').textContent = [S.name, jobTitle()].filter(Boolean).join(' · ');
 }
-const noSize = (s, l) => l.result.basco ? !l.measured : !NICE(s.width) || !NICE(s.height);
+const noSize = (s, l) => !(l.result.basco && l.measured) && (!NICE(s.width) || !NICE(s.height));
 function jobReds(res) {
   const red = c => c.level === 'red', each = res.showers.map((l, i) => noSize(S.showers[i], l) ? 0 : l.result.checks.filter(red).length);
   const job = res.checks.filter(c => red(c) && !res.showers.some(l => c.msg.startsWith(l.label + ': '))).length;
@@ -4283,6 +4301,7 @@ document.addEventListener('input', e => {
     if (hv) { const d = readDim(t.value); const side = d && d.side ? d.side : d && d.n > 0 && (s[hv] || 'level') === 'level' ? 'left' : null; if (side) { s[hv] = side; const sel = $('s_' + hv); if (sel) sel.value = side; } }
     if (t.dataset.s === 'bascoModel') { const a = $('bascoAbout'); if (a) a.textContent = bascoAbout(s); }
     if (t.dataset.s === 'label' || t.dataset.s === 'option') renderTabs();
+    if (t.dataset.s === 'slider' && isBasco(s)) bascoCarry(s);
     if (t.dataset.s === 'slider') { if (s.slider === 'saloon') { s.slider = ''; makeSaloon(s); } else if (s.slider === 'panel') { s.slider = ''; makePanelOnly(s); } else addDoorBack(s); save(); renderShower(); }
     if (t.dataset.s === 'bascoKind' || t.dataset.s === 'bascoWall' || t.dataset.s === 'bascoCorner' || t.dataset.s === 'bascoHingeOn' || t.dataset.s === 'bascoPanels' || t.dataset.s === 'bascoNotched') { save(); renderShower(); }
     checkDims();
@@ -5170,8 +5189,8 @@ function useBasco(s, L, model) {
   } else s.bascoSide = flipPick ? 'left' : 'right';
 }
 function useLayout(s, L, model) {
-  const wasGlass = stepByGlass(s), old = s.pieces.find(p => p.type === 'step');
-  s.slider = L.slider || ''; if (L.kind) s.bascoKind = L.kind; if (L.on) useBasco(s, L, model || L.on[0]);
+  const wasGlass = stepByGlass(s), old = s.pieces.find(p => p.type === 'step'), wasBasco = isBasco(s);
+  s.slider = L.slider || ''; if (L.kind) s.bascoKind = L.kind; if (L.on) { useBasco(s, L, model || L.on[0]); if (!wasBasco) bascoCarry(s); }
   if (L.make) {
     const ps = layPieces(L), step = ps.find(p => p.type === 'step');
     if (step && old && (step.on || '') === (old.on || '')) { step.kneeWall = old.kneeWall; step.kneeDraw = old.kneeDraw; }
