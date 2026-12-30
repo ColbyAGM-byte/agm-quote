@@ -790,6 +790,7 @@ function glassTicketText(job, result, parts) {
     var p = job.pieces[i], size = p.kind === 'stock' ? '' : ' ' + formatInches(r.width) + ' X ' + formatInches(r.height) + (r.fab && p.shape === 'oval' ? ' Ellipse' : '');
     out.push((p.place ? p.place.toUpperCase() + '\n' : '') + r.qty + '  ' + (r.row ? r.row.flatglass || r.row.code : '?') + size + '  ' + glassWords(p, r.row) + '  ' + usd(r.each) + ' ea  ' + usd(r.amount));
     if (r.fab && glassIsShape(p)) out.push('   CUT TO PATTERN: SEE DRAWING / TEMPLATE');
+    if (p.kind === 'mirror' && p.onSplash && job.install !== false) out.push('   SITS ON THE BACKSPLASH: CUSTOMER ASKED, NO WARRANTY');
     (r.fab || []).forEach(function (x) { var n = Math.round(x.qty * 100) / 100; out.push('   ' + n + '  ' + (x.flatglass || '?') + '  ' + x.words + (x.unit === 'inch' ? ' (' + n + ' inches)' : '')); });
   });
   var part = function (l) { return glassPartCode(l, parts) + (l.code === 'OTHER' ? ' ' + l.description : ''); };
@@ -2222,10 +2223,20 @@ function glassProposalData(job, priced, parts) {
   return {
     quote: String(job.quoteNumber || ''), day: glassDay(job.date), valid: glassDay(job.date, GLASS_PROP.VALID_DAYS),
     customer: c.name || c.attn || '', attn: c.attn || c.name || '', phone: c.phone || '', email: c.email || '', job_name: job.jobName || '', job_address: job.address || '',
-    items: items, sums: sums, card: card, said: [String(job.scope || '').trim(), !lead ? '' : /^lead/i.test(lead) ? lead : 'Lead time: ' + lead].filter(Boolean),
+    items: items, sums: sums, card: card, said: [String(job.scope || '').trim(), glassSplashNote(job), !lead ? '' : /^lead/i.test(lead) ? lead : 'Lead time: ' + lead].filter(Boolean),
     lead: lead, ordered: !!it.ordered, choice: false,
     prices: [{ key: '0:0', option: 0, all: false, label: install ? 'TOTAL, FURNISHED AND INSTALLED:' : 'TOTAL, FURNISH ONLY:', price: t.sell, deposit: dep.amount ? pgtDepositText(dep) : '' }]
   };
+}
+function glassOnSplash(job) {
+  return job.install === false ? [] : (job.pieces || []).filter(function (p) { return p.kind === 'mirror' && p.onSplash; });
+}
+function glassSplashNote(job) {
+  var on = glassOnSplash(job), mirrors = (job.pieces || []).filter(function (p) { return p.kind === 'mirror'; });
+  if (!on.length) return '';
+  var which = on.length === mirrors.length ? '' : ' (' + on.map(function (p) { return String(p.place || '').trim() || 'item ' + (job.pieces.indexOf(p) + 1); }).join(', ') + ')';
+  var many = on.length > 1 || Number(on[0].qty) > 1;
+  return 'Customer requested mirror' + (many ? 's' : '') + which + ' to sit on backsplash, which voids the ' + (many ? 'mirrors\'' : 'mirror\'s') + ' warranty.';
 }
 function glassProposalChecks(p, built) {
   var errors = [], notes = [];
@@ -2251,7 +2262,7 @@ function glassSavePayload(job, priced, opts) {
       t.materials, t.tax, t.labor, t.sell, it.proposal.priceLine.deposit.amount, it.checks.map(function (k) { return k.level + ': ' + k.msg; }).join('; '), priced.version, opts.rateNote || '', JSON.stringify(keep)]
   };
 }
-if (typeof module !== 'undefined') module.exports = { glassFromTabs: glassFromTabs, glassProposalData: glassProposalData, glassProposalChecks: glassProposalChecks, glassSavePayload: glassSavePayload };
+if (typeof module !== 'undefined') module.exports = { glassFromTabs: glassFromTabs, glassProposalData: glassProposalData, glassSplashNote: glassSplashNote, glassProposalChecks: glassProposalChecks, glassSavePayload: glassSavePayload };
 </script>
 <script>
 
@@ -2565,14 +2576,15 @@ const box = (k, v, label, attr) => `<label class="f">${label}<input data-p="${k}
 const step = (k, n, label, small) => `<div class="step"><span>${label}${small ? `<small>${small}</small>` : ''}</span><span class="n"><button type="button" data-step="${k}" data-by="-1" aria-label="One less, ${esc(label)}" ${n ? '' : 'disabled'}>&minus;</button><b>${n}</b><button type="button" data-step="${k}" data-by="1" aria-label="One more, ${esc(label)}">+</button></span></div>`;
 const more = { corners: false };
 function fabEditor(p) {
-  const f = p.fab, mirror = p.kind === 'mirror', edges = mirror ? ['polish', 'shape', 'seam', 'none'] : ['polish', 'shape', 'seam'];
+  const f = p.fab, mirror = p.kind === 'mirror', edges = ['polish', 'shape', 'seam'].concat(p.edge === 'none' ? ['none'] : []);
   const words = { rc: 'Radius corners', cc: 'Clipped corners', ntc: 'Corner notches', nt: 'Notches in an edge', hls: 'Holes, 1/4 to 1/2', hlm: 'Holes, 5/8 to 7/8', hll: 'Holes, 1 to 2', hlxl: 'Holes, over 2 to 4', co1: 'Single', co2: 'Double', co3: 'Triple', co4: 'Quad', co5: 'Bigger than quad' };
   const steps = ks => `<div class="steps">${ks.map(k => step('fab.' + k, Number(f[k]) || 0, words[k])).join('')}</div>`;
   const corners = ['rc', 'cc', 'ntc', 'nt', 'hls', 'hlm', 'hll', 'hlxl'].filter(k => !(isShape(p) && /^(rc|cc|ntc)$/.test(k))), on = corners.some(k => Number(f[k]) > 0);
   let h = `<h3>Edges</h3><div class="chips">${edges.map(k => chip('edge', k, p.edge === k, p.tempered && k === 'polish' ? 'Polished' : GLASS_EDGES[k])).join('')}</div>`;
   if (!isShape(p) && glassFromObe(p)) h += '<p class="note">OBE polishes all the edges when it rounds the corners.</p>';
   else if (!isShape(p) && (p.edge === 'polish' || p.edge === 'shape')) h += `<h3>Which edges</h3><div class="chips">${Object.keys(GLASS_SIDES).map(k => chip('sides', k, p.sides === k, GLASS_SIDES[k][0][0].toUpperCase() + GLASS_SIDES[k][0].slice(1))).join('')}</div>`;
-  if (mirror) h += `<h3>Outlet and switch cut-outs in this mirror</h3>${steps(['co1', 'co2', 'co3', 'co4', 'co5'])}<div style="margin-top:8px"><label class="k"><input type="checkbox" data-p="safebk" ${f.safebk ? 'checked' : ''}> Safety backing</label></div>`;
+  if (mirror) h += `<h3>Outlet and switch cut-outs in this mirror</h3>${steps(['co1', 'co2', 'co3', 'co4', 'co5'])}<div style="margin-top:8px"><label class="k"><input type="checkbox" data-p="safebk" ${f.safebk ? 'checked' : ''}> Safety backing</label></div>` +
+    (S.install ? `<h3>Backsplash</h3><label class="k"><input type="checkbox" data-p="onSplash" ${p.onSplash ? 'checked' : ''}> Sits right on the backsplash</label><p class="note">Leave this off for 1" above it, our standard. Check it only when the customer asked for it: the proposal then says it voids the mirror's warranty.</p>` : '');
   return h + `<details class="more" data-more="corners" ${on || more.corners ? 'open' : ''}><summary>${isShape(p) ? 'Notches and holes' : 'Corners, notches and holes'}</summary>${steps(corners)}</details>`;
 }
 const pick = { open: false, group: 'roller', find: '' };
@@ -2713,6 +2725,7 @@ $('pieces').addEventListener('input', e => {
   const k = e.target.dataset.p; if (!k) return;
   const p = S.pieces[S.open];
   if (k === 'grids') { p.grids = e.target.checked; settle(p); save(); drawPieces(); render(); return; }
+  if (k === 'onSplash') { p.onSplash = e.target.checked; save(); render(); return; }
   if (k === 'safebk') { p.fab.safebk = e.target.checked; save(); render(); return; }
   if (k === 'gridPick') { const v = e.target.value; p.gridOther = v === 'other'; p.gridColor = p.gridOther ? '' : v; redraw(S.open, v === 'other' ? '#p_gridColor' : '#p_gridPick'); return; }
   if (k === 'gridColor') p.gridOther = true;
@@ -2750,7 +2763,7 @@ $('parts').addEventListener('input', e => {
 });
 $('labor').addEventListener('click', e => {
   const b = e.target.closest('[data-set]'); if (!b) return;
-  S[b.dataset.set] = b.dataset.set === 'install' ? !!b.dataset.v : Number(b.dataset.v); if (b.dataset.set === 'sealant') S.sealSet = true; save(); drawLabor(); render();
+  S[b.dataset.set] = b.dataset.set === 'install' ? !!b.dataset.v : Number(b.dataset.v); if (b.dataset.set === 'sealant') S.sealSet = true; save(); if (b.dataset.set === 'install') drawPieces(); drawLabor(); render();
 });
 $('labor').addEventListener('input', e => { if (e.target.id === 'shopBox') { S.shop = e.target.value; save(); render(); return; } if (e.target.id !== 'hoursOther') return; S.hours = Number(e.target.value) || ''; save(); for (const b of $('labor').querySelectorAll('[data-set=hours]')) b.setAttribute('aria-pressed', 'false'); render(); });
 $('resCard').addEventListener('click', async e => {
