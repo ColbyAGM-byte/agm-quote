@@ -1031,6 +1031,8 @@ function bascoEstimate(job, rates) {
   else if (wall0 && wall0 !== 90) out.notes.push('Door hinged on an angled wall (' + wall0 + '°): check in myStro which hinge fits it');
   var oos = Math.max(0, Math.round(+B.oosCuts || 0));
   if (oos) line('Out-of-square cut' + (oos > 1 ? ' x' + oos : ''), oos * R('basco.oos_cut'));
+  var LL = job.layout || {}, isOut = function (v) { return v != null && v !== '' && parseInches(v) !== 0; };
+  if ((B.oosCuts == null || B.oosCuts === '') && (isOut(LL.leftLean) || isOut(LL.rightLean) || isOut(B.curbOut))) out.notes.push('A wall or the curb is out: pick how many out-of-square cuts Basco makes (Outages). None is in this price');
   if (custom) out.notes.push('Custom height: Basco makes this an XKD');
   out.total = money(out.lines.reduce(function (a, l) { return a + l.amount; }, 0));
   out.ok = true;
@@ -3163,7 +3165,7 @@ function showerFillFromMeasure(rows) {
     if (door && door.wallAngle && +door.wallAngle !== 90) { s.bascoWall = +door.wallAngle === 135 ? '135' : 'x'; if (s.bascoWall === 'x') s.bascoWallDeg = door.wallAngle; }
     if (ret || ends[0]) s.bascoSide = pieces.indexOf(ret || ends[0]) === 0 && pieces.length > 1 ? 'left' : 'right';
     pieces.forEach(function (p) { if (p.ool) tell('curb ' + p.ool + ' low ' + p.oolLow + ' under the ' + (p.ret !== '0' ? 'return' : p.type) + ': goes on the myStro quote'); });
-    if ((s.leftLean || s.rightLean || s.curbOol) && !s.bascoOos) tell('count the out-of-square cuts (Sizes)');
+    if ((s.leftLean || s.rightLean || s.curbOol) && !s.bascoOos) tell('count the out-of-square cuts (Outages)');
   }
 }
 function showerFillFromSchedule(S, r, n) {
@@ -3568,7 +3570,7 @@ function toEngine(s) {
       hingeSide: s.bascoHinge === 'right' ? 'right' : 'left', hingeOn: bascoPickHang(s) && s.bascoHingeOn === 'panel' ? 'panel' : undefined, on: s.bascoOn || 'shower', side: s.bascoSide === 'left' ? 'left' : 'right', glass: s.bascoGlass || undefined, packagePrice: +String(s.bascoPkg || '').replace(/[$,\s]/g, '') || 0,
       quoteRef: String(s.bascoRef || '').trim(), hardware: String(s.bascoHw || '').trim(), blocks: bascoBlocks(s.bascoBlocks),
       doorWidth: blankish(s.bascoDoor) ? undefined : dimN(s.bascoDoor), returnWidth: blankish(s.bascoReturn) ? undefined : dimN(s.bascoReturn),
-      buttressWidth: blankish(s.bascoButtress) ? undefined : dimN(s.bascoButtress), kneeWall: bascoHasReturn(s) && !blankish(s.bascoKnee) ? dimN(s.bascoKnee) : undefined, kneeSide: bascoLay(s) === 'ADA' && !blankish(s.bascoKnee) && s.bascoKneeSide || undefined, oosCuts: +s.bascoOos || 0,
+      buttressWidth: blankish(s.bascoButtress) ? undefined : dimN(s.bascoButtress), kneeWall: bascoHasReturn(s) && !blankish(s.bascoKnee) ? dimN(s.bascoKnee) : undefined, kneeSide: bascoLay(s) === 'ADA' && !blankish(s.bascoKnee) && s.bascoKneeSide || undefined, oosCuts: blankish(s.bascoOos) ? undefined : +s.bascoOos, curbOut: !blankish(s.curbOol) && dimN(s.curbOol) || undefined,
       returnWidth2: bascoLay(s) === 'ADA' && !blankish(s.bascoReturn2) ? dimN(s.bascoReturn2) : undefined,
       cornerAngle: /R$/.test(bascoLay(s)) ? angleOf(s.bascoCorner, s.bascoCornerDeg) : undefined, wallAngle: bascoOnWall(s) ? angleOf(s.bascoWall, s.bascoWallDeg) : undefined };
   }
@@ -3751,7 +3753,6 @@ function bascoCard(s) {
       ${hinged && +s.bascoNotched > 0 ? field('bascoButtress', 'Buttress width (opening = threshold at the floor)', 'data-dim placeholder="6"') : ''}
       ${bascoHasReturn(s) ? field('bascoKnee', hinged && +s.bascoNotched > 0 ? 'Knee wall height (the return sits on it)' : 'Knee wall under the ' + (neo ? 'side panels' : 'return') + ' (blank = none)', 'data-dim placeholder="' + (hinged && +s.bascoNotched > 0 ? 36 : 'none') + '"') +
         (neo && !blankish(s.bascoKnee) ? sel('bascoKneeSide', 'Knee wall is under', [['', 'both side panels'], ['left', 'the left one'], ['right', 'the right one']]) : '') : ''}
-      ${sel('bascoOos', 'Out-of-square cuts', nums(4))}
       ${field('bascoPkg', 'myStro "Build Your Door" total $ (blank = Basco price list)', 'inputmode="decimal" placeholder="556.16"')}
       ${field('bascoRef', 'myStro quote #', 'placeholder="SQJOQ00xxxx-1"')}
     </div>
@@ -3812,10 +3813,13 @@ function renderShower() {
       ${s.leftLeanDir === 'open' ? '<label class="f">Left side<input value="open: no wall" disabled></label>' : field('leftLean', 'Left wall out of plumb', 'data-dim placeholder="0"')}${dir('leftLeanDir', canOpen)}
       ${s.rightLeanDir === 'open' ? '<label class="f">Right side<input value="open: no wall" disabled></label>' : field('rightLean', 'Right wall out of plumb', 'data-dim placeholder="0"')}${dir('rightLeanDir', canOpen)}
     </div>
-    <p class="note">${isBasco(s) ? 'Basco prices its own outages (out-of-square cuts, fillers) in myStro. Here a wall leaning out only widens that side\'s bypass panel for Enduroshield.' : 'Widths are measured at the bottom; a wall leaning out at the top makes the glass wider there.'}</p>
+    <p class="note">${isBasco(s) ? 'The leans go on the drawing. Basco charges them as out-of-square cuts, below.' + (s.bascoKind === 'hinged' ? '' : ' A wall leaning out also widens that side\'s bypass panel for Enduroshield.') : 'Widths are measured at the bottom; a wall leaning out at the top makes the glass wider there.'}</p>
     ${isBasco(s) ? `<h3>Curb</h3>
     <div class="grid">${field('curbOol', (s.bascoKind === 'hinged' ? 'Curb' : 'Curb / tub deck') + ' out of level', 'data-dim placeholder="0"') + lowSel('s_curbLow', 'data-s="curbLow"', 'Curb')}</div>
-    <p class="note">The header line comes from the curb and the two walls. Count each out-of-level or out-of-plumb face as an out-of-square cut (Sizes) when myStro asks for one; fillers go on the myStro quote.</p>`
+    <p class="note">The header line comes from the curb and the two walls.</p>
+    <h3>Out-of-square cuts</h3>
+    <div class="grid"><label class="f">Pieces of glass Basco cuts out of square<select id="s_bascoOos" data-s="bascoOos">${[['', '—'], ['0', 'none'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']].map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label></div>
+    <p class="note">${s.bascoKind === 'hinged' ? 'Count each fixed panel or return against a wall or curb that is out. Leave out the door: myStro didn\'t charge for it on the one quote we have.' : 'Count each panel against a wall or curb that is out.'} Fillers go on the myStro quote.</p>`
     : toCeiling(s) ? `<h3>Ceiling</h3>
     <div class="grid">${field('ceilOol', 'Ceiling out of level', 'data-dim placeholder="0"')}${lowSel('s_ceilLow', 'data-s="ceilLow"', 'Ceiling')}</div>
     <p class="note">Goes on the order drawing.</p>` : ''}
