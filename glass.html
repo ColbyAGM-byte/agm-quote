@@ -240,7 +240,7 @@ body.kpopen .bar{display:none}
       </div>
       <div id="ticketList"></div>
     </div>
-    <details class="other cost" id="signedBox" hidden><summary>Signed on this tablet (<span id="signedN"></span>)</summary><div id="signedList"></div></details>
+    <details class="other cost" id="signedBox" hidden><summary>Signed or paid on this tablet (<span id="signedN"></span>)</summary><div id="signedList"></div></details>
   </details>
   <div class="card">
     <h2>Glass</h2>
@@ -258,7 +258,7 @@ body.kpopen .bar{display:none}
     <div class="flags" id="propCheck"></div>
     <div id="propAct"><div class="acts">
       <button class="btn primary" type="button" id="ppSign">Customer signs</button>
-      <button class="btn primary" type="button" id="ppFinish" hidden>Deposit and email</button>
+      <button class="btn primary" type="button" id="ppFinish">Deposit and email</button>
       <button class="btn" type="button" id="ppView">View PDF</button>
       <button class="btn" type="button" id="mySigBtn" hidden>Set up my signature</button>
     </div></div>
@@ -298,7 +298,10 @@ body.kpopen .bar{display:none}
   <div class="sheetin">
     <div class="row"><h2 id="finH">Deposit and email</h2><button class="btn" id="finClose" type="button">Close</button></div>
     <p class="note" id="finWho"></p>
+    <p class="sub" id="finPickH" hidden>What are they taking?</p>
+    <div id="finPicks" hidden></div>
     <div class="tot" id="finSum"></div>
+    <div id="finNew" hidden><div class="flag yellow">The prices on this job have changed since the deposit was taken.</div><button class="btn" type="button" id="finNewGo">Use the prices as they are now</button></div>
     <div class="card" style="margin-top:14px">
       <h2>Deposit</h2>
       <div class="seg" id="finDep"><button type="button" data-dep="yes">Take a deposit</button><button type="button" data-dep="no">Not now</button></div>
@@ -1173,10 +1176,14 @@ function propPriceGroups(p) {
   var d = propDeposit(p);
   if (d) {
     var pc = d.pct ? ' (' + propPct(d.pct) + ')' : '';
-    var g = [['DEPOSIT REQUIRED' + pc, propMoney(d.amount), d.es ? propMoney(d.es) : null]];
-    if (d.card) g.push(['DEPOSIT BY CREDIT CARD (INCLUDES ' + propPct(d.fee) + ' FEE)', propMoney(d.card), d.esCard ? propMoney(d.esCard) : null]);
+    var g = [], anyEs = d.each.some(function (x) { return x.es; });
+    d.each.forEach(function (x) {
+      var o = x.label ? ', ' + x.label : '';
+      g.push(['DEPOSIT REQUIRED' + pc + o, propMoney(x.amount), x.es ? propMoney(x.es) : null]);
+      if (x.card) g.push(['DEPOSIT BY CREDIT CARD (INCLUDES ' + propPct(d.fee) + ' FEE)' + o, propMoney(x.card), x.esCard ? propMoney(x.esCard) : null]);
+    });
     g.gap = 14;
-    if (d.es) g.header = ['WITHOUT ENDURO SHIELD', 'WITH ENDURO SHIELD'];
+    if (anyEs) g.header = ['WITHOUT ENDURO SHIELD', 'WITH ENDURO SHIELD'];
     groups.push(g);
   }
   return groups;
@@ -1184,20 +1191,28 @@ function propPriceGroups(p) {
 function propPct(x) { return String(Math.round(x * 1000) / 10) + '%'; }
 function propDeposit(p) {
   var d = p.deposit;
-  if (!d || !(Number(d.amount) > 0)) return null;
+  if (!d) return null;
   var r2 = function (x) { return Math.round(x * 100) / 100; };
-  var amount = r2(Number(d.amount)), fee = Number(d.card_fee) || 0, es = Number(d.with_es) > 0 ? r2(Number(d.with_es)) : null;
-  return { amount: amount, pct: d.pct || null, fee: fee, card: fee > 0 ? r2(amount * (1 + fee)) : null,
-    es: es, esCard: es && fee > 0 ? r2(es * (1 + fee)) : null };
+  var fee = Number(d.card_fee) || 0;
+  var each = (d.options || [d]).filter(function (x) { return Number(x.amount) > 0; }).map(function (x) {
+    var amount = r2(Number(x.amount)), es = Number(x.with_es) > 0 ? r2(Number(x.with_es)) : null;
+    return { label: d.options ? x.label || '' : '', amount: amount, card: fee > 0 ? r2(amount * (1 + fee)) : null,
+      es: es, esCard: es && fee > 0 ? r2(es * (1 + fee)) : null };
+  });
+  if (!each.length) return null;
+  return { amount: each[0].amount, pct: d.pct || null, fee: fee, card: each[0].card, es: each[0].es, esCard: each[0].esCard, each: each };
 }
 function propDepositLines(p) {
   var d = propDeposit(p), out = [];
   if (!d) return out;
   var pc = d.pct ? ' (' + propPct(d.pct) + ')' : '', fee = ' (INCLUDES ' + propPct(d.fee) + ' FEE)';
-  out.push({ label: 'DEPOSIT REQUIRED' + pc, amount: d.amount });
-  if (d.card) out.push({ label: 'DEPOSIT BY CREDIT CARD' + fee, amount: d.card });
-  if (d.es) out.push({ label: 'DEPOSIT WITH ENDURO SHIELD' + pc, amount: d.es });
-  if (d.esCard) out.push({ label: 'DEPOSIT WITH ENDURO SHIELD BY CREDIT CARD' + fee, amount: d.esCard });
+  d.each.forEach(function (x) {
+    var o = x.label ? ', ' + x.label : '';
+    out.push({ label: 'DEPOSIT REQUIRED' + pc + o, amount: x.amount });
+    if (x.card) out.push({ label: 'DEPOSIT BY CREDIT CARD' + fee + o, amount: x.card });
+    if (x.es) out.push({ label: 'DEPOSIT WITH ENDURO SHIELD' + pc + o, amount: x.es });
+    if (x.esCard) out.push({ label: 'DEPOSIT WITH ENDURO SHIELD BY CREDIT CARD' + fee + o, amount: x.esCard });
+  });
   return out;
 }
 function propTermsLine(p) {
@@ -1290,8 +1305,9 @@ function buildProposalPdf(p, assets) {
       }
       g.forEach(function (x) {
         var label = x[0], ptxt = x[1], size = 12, base = propB(t, size);
-        T(L, base, label, 'B', size);
-        var start = L + pdfWidth(label + ' ', 'B', size), end = right1 - pdfWidth(' ' + ptxt, 'B', size), dw = pdfWidth('-', 'B', size);
+        var ls = propFitFont(label + ' ', 'B', size, right1 - L - pdfWidth(' ---' + ptxt, 'B', size), 7);
+        T(L, base, label, 'B', ls);
+        var start = L + pdfWidth(label + ' ', 'B', ls), end = right1 - pdfWidth(' ' + ptxt, 'B', size), dw = pdfWidth('-', 'B', size);
         var n = Math.max(3, Math.floor((end - start) / dw));
         pg.text(start, base, new Array(n + 1).join('-'), 'B', size);
         text.push(label + ' ' + ptxt + (x[2] ? ' ' + x[2] : ''));
@@ -2025,7 +2041,7 @@ function pgtPayment(acc, paid, amount, method) {
   return { ok: !error, error: error, amount: a || 0, fee: fee, received: money((a || 0) + fee), before: before, balance: money(left - (a || 0)) };
 }
 function pgtDepositDue(acc, paid) {
-  return Math.max(0, money(acc.total * (acc.pct || 0) - (paid || []).reduce(function (a, x) { return a + x.amount; }, 0)));
+  return Math.max(0, money((acc.ask > 0 ? Math.min(acc.ask, acc.total) : acc.total * (acc.pct || 0)) - (paid || []).reduce(function (a, x) { return a + x.amount; }, 0)));
 }
 function pgtPaidBy(pay) { return pay.method === 'check' ? 'Check' + (pay.check ? ' #' + pay.check : '') : pay.method === 'card' ? 'Credit card' : 'Cash'; }
 function pgtDepositRow(acc, pay) {
@@ -2394,7 +2410,7 @@ function glassSavePayload(job, priced, opts) {
   var it = priced.items[0], t = it.totals, c = job.customer || {}, at = opts.when, two = function (n) { return (n < 10 ? '0' : '') + n; };
   var stamp = at.getFullYear() + '-' + two(at.getMonth() + 1) + '-' + two(at.getDate()) + ' ' + two(at.getHours()) + '.' + two(at.getMinutes()) + '.' + two(at.getSeconds());
   var title = [job.quoteNumber, job.jobName || c.name].filter(Boolean).join(' ').replace(/[\/\\:]/g, '-');
-  var keep = {}; Object.keys(job).forEach(function (k) { if (['signed', 'saved', 'folder', 'open', 'filled', 'past'].indexOf(k) < 0) keep[k] = job[k]; });
+  var keep = {}; Object.keys(job).forEach(function (k) { if (['signed', 'taken', 'saved', 'folder', 'open', 'filled', 'past'].indexOf(k) < 0) keep[k] = job[k]; });
   return {
     folderName: pgtFolderName(job), stamp: stamp, quote: String(job.quoteNumber),
     pdf: opts.pdf ? { name: title + ' Glass proposal ' + stamp + '.pdf', base64Content: opts.pdf } : null,
@@ -2669,7 +2685,7 @@ function historyGlassState(rows, save, today) {
   historySame(rows, save);
   let state; try { state = JSON.parse(rows[0][16]); } catch (e) { state = null; }
   if (!state || !Array.isArray(state.pieces) || !(state.pieces.length || Object.keys(state.parts || {}).length || (state.other || []).length)) throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
-  ['id', 'signed', 'saved', 'filled', 'jobFor', 'folder'].forEach(k => { delete state[k]; });
+  ['id', 'signed', 'taken', 'saved', 'filled', 'jobFor', 'folder'].forEach(k => { delete state[k]; });
   state.pieces.forEach(p => { delete p.gridNote; });
   const id = historyFolderId(save);
   if (id) state.folder = { id, key: [state.quoteNumber, state.jobName].map(x => String(x || '').trim()).join('|') };
@@ -2715,8 +2731,8 @@ try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = nul
 S = Object.assign(newJob(), S || {}); if (!S.pieces.length && !hasParts()) S.pieces = [newPiece()];
 S.pieces = S.pieces.map(p => Object.assign(newPiece(), p));
 if (!S.jobFor && S.customer.name) S.jobFor = String(S.quoteNumber || '').replace(/\D/g, '');
-const KEPT = ['signed', 'saved', 'folder'];
-const SKIPS = { open: 0, signed: 0, saved: 0, folder: 0, jobFor: 0 };
+const KEPT = ['signed', 'taken', 'saved', 'folder'];
+const SKIPS = { open: 0, signed: 0, taken: 0, saved: 0, folder: 0, jobFor: 0 };
 const same = x => JSON.stringify(Object.assign({}, SKIPS, x, SKIPS));
 cur = JSON.stringify(S);
 function save() {
@@ -3178,7 +3194,7 @@ const backend = (() => {
 const gas = window.google && google.script && google.script.run ? { callTool: (server, tool, input) => new Promise((ok, bad) => google.script.run
   .withSuccessHandler(p => ok({ payload: p })).withFailureHandler(e => bad({ code: 'tool_error', message: (e && e.message) || String(e) })).api(tool, input)) } : null;
 const PAGE = {
-  key: 'agm-glass-signed', no: 'GLASS',
+  key: 'agm-glass-signed', no: 'GLASS', who: j => j.jobName || j.customer.name,
   data: () => glassProposalData(jobIn(), priced, extra.parts), pdf: buildGlassProposalPdf, mySign: false, checks: glassProposalChecks, folderName: () => pgtFolderName(S),
   shown: () => $('propBox').open, show: () => { $('propBox').open = true; renderProposal(); $('propBox').scrollIntoView({ block: 'start' }); },
   signExtra: () => ({}), open: j => { S = Object.assign(newJob(), j); save(); boot(); PAGE.show(); return true; }
@@ -3215,7 +3231,7 @@ function renderProposal() {
     : r.errors.map(e => `<div class="flag red">${esc(e)}</div>`).join('') + r.notes.map(e => `<div class="flag yellow">${esc(e)}</div>`).join('') +
       (r.errors.length ? '' : `<div class="flag ok">Ready, ${r.built.pages} page${r.built.pages === 1 ? '' : 's'}${r.signed ? ', signed by ' + esc(r.signed.name) : ''}</div>`);
   $('ppSign').textContent = r && r.signed ? 'Signed ✓ (sign again)' : 'Customer signs';
-  $('ppFinish').hidden = !S.signed;
+  $('ppFinish').hidden = false;
   $('mySigBtn').hidden = PAGE.mySign === false || !!window.AGM_SIGNATURE; $('mySigBtn').textContent = mySignature() ? 'Redo my signature' : 'Set up my signature';
   if (r) paintPages($('propPrev'), r.built.doc);
   return r;
@@ -3310,12 +3326,13 @@ $('sigOk').addEventListener('click', () => {
     closeSheet(); propNote('Your signature is saved on this tablet.'); return;
   }
   if (!name) { say('Type the name under the signature.'); $('sigName').focus(); return; }
-  const now = new Date(), was = S.signed;
+  const now = new Date(), was = S.signed || S.taken;
   S.signed = Object.assign({ hash: JSON.stringify(r.p), sig: img, name, initials: r.p.choice ? $('sigInit').value.trim() || initialsOf(name) : '', picks: r.p.choice ? picks.slice() : [],
     date: now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }),
     when: now.toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }, PAGE.signExtra());
   S.signed.acc = pgtAccepted(r.p, S.signed.picks, rates);
   if (was) ['pays', 'folder', 'email'].forEach(k => { if (was[k] !== undefined) S.signed[k] = was[k]; });
+  delete S.taken;
   keepSigned(was && was.when + '|' + S.quoteNumber); closeSheet(); showSignedJobs(); openFinish();
 });
 $('propClose').addEventListener('click', closeSheet);
@@ -3338,10 +3355,13 @@ $('mySigBtn').addEventListener('click', () => openSheet('me'));
 $('seeProp').addEventListener('click', PAGE.show);
 const SIGNED_JOBS = PAGE.key;
 let finBusy = false;
-const signedKey = j => j.signed.when + '|' + j.quoteNumber;
+const cash = PAGE.money || usd;
+const deal = (j = S) => j.signed || j.taken;
+const dealKept = (j = S) => !!(j.signed || (j.taken && ((j.taken.pays || []).length || (j.taken.pay && j.taken.pay.tried))));
+const signedKey = j => deal(j).when + '|' + j.quoteNumber;
 function signedJobs() { try { return JSON.parse(localStorage.getItem(SIGNED_JOBS) || '[]'); } catch (e) { return []; } }
 function keepSigned(instead) {
-  if (!S.signed) return;
+  if (!dealKept()) return;
   save();
   let list = [JSON.parse(JSON.stringify(S))].concat(signedJobs().filter(x => signedKey(x) !== signedKey(S) && !(instead && signedKey(x) === instead))).slice(0, 25);
   while (list.length) { try { localStorage.setItem(SIGNED_JOBS, JSON.stringify(list)); return; } catch (e) { list.pop(); } }
@@ -3349,88 +3369,147 @@ function keepSigned(instead) {
 function showSignedJobs() {
   const list = signedJobs(); $('signedBox').hidden = !list.length;
   $('signedN').textContent = list.length;
-  $('signedList').innerHTML = list.map((j, i) => { const g = j.signed, paid = ((g.pays || []).reduce((a, x) => a + x.amount, 0));
-    return `<button type="button" class="pick" data-signed="${i}"><span>${esc([j.quoteNumber, j.jobName || j.customer.name].filter(Boolean).join(' '))}<small>${esc(g.when)}${paid ? ', deposit ' + usd(paid) : ', no deposit yet'}</small></span></button>`; }).join('');
+  $('signedList').innerHTML = list.map((j, i) => { const g = deal(j), paid = ((g.pays || []).reduce((a, x) => a + x.amount, 0));
+    return `<button type="button" class="pick" data-signed="${i}"><span>${esc([j.quoteNumber, PAGE.who(j)].filter(Boolean).join(' '))}<small>${j.signed ? 'Signed ' : ''}${esc(g.when)}${paid ? ', deposit ' + cash(paid) : ', no deposit yet'}</small></span></button>`; }).join('');
 }
 $('signedBox').addEventListener('toggle', showSignedJobs);
 $('signedList').addEventListener('click', e => {
   const b = e.target.closest('[data-signed]'), key = b && signedJobs()[+b.dataset.signed]; if (!key) return;
-  if (!S.signed && (S.quoteNumber || S.customer.name) && !sure(b)) { setTimeout(showSignedJobs, 4100); return; }
-  if (S.signed) keepSigned();
+  if (!dealKept() && (S.quoteNumber || PAGE.who(S)) && !sure(b)) { setTimeout(showSignedJobs, 4100); return; }
+  keepSigned();
   const j = signedJobs().find(x => signedKey(x) === signedKey(key));
   if (PAGE.open(j)) openFinish();
 });
 const finSay = (t, bad) => { const m = $('finMsg'); m.textContent = t; m.style.color = bad ? 'var(--red)' : ''; };
 const goodEmail = t => /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(t);
-function finPay() { const g = S.signed, d = g.pay; return d ? Object.assign({}, d, pgtPayment(g.acc, g.pays, d.amountText, d.method)) : null; }
+function finPay() {
+  const g = deal(), d = g.pay; if (!d) return null;
+  const pay = Object.assign({}, d, pgtPayment(g.acc, g.pays, d.amountText, d.method)), stop = finStop(g);
+  return stop ? Object.assign(pay, { ok: false, error: stop }) : pay;
+}
+function finStop(g) {
+  if (!finPicks(g)) return '';
+  const loose = pgtLooseAdd(g.offer.prices, g.picks);
+  return !g.picks.length ? 'Tap what they are taking first.' : loose ? 'Tap the price that "' + loose + '" goes with, too.' : '';
+}
+const finPicks = g => !!(g.offer && g.offer.choice && (!g.sig || PAGE.pickHere));
+const pricesOf = o => o.prices.map(x => [x.key, x.label, x.price]);
+const finRates = () => PAGE.rates ? PAGE.rates() : rates, finOffer = r => PAGE.offer ? PAGE.offer(r.p) : r.p;
+function finAccept(g, picks, o) {
+  if (o) g.offer = JSON.parse(JSON.stringify({ quote: o.quote, job_name: o.job_name, job_address: o.job_address, attn: o.attn, choice: o.choice, prices: o.prices }));
+  g.picks = picks.filter(k => g.offer.prices.some(x => x.key === k));
+  g.acc = Object.assign(pgtAccepted(g.offer, g.picks, finRates()), { ask: PAGE.ask ? PAGE.ask() : 0 });
+}
 function openFinish() {
-  const g = S.signed; if (!g) return;
-  if (!g.acc) { const r = propNow(); if (!r || !r.signed) { propNote('The proposal changed after it was signed. Have them sign again first.', true); return; } g.acc = pgtAccepted(r.p, g.picks, rates); }
+  let g = deal();
+  const r = propNow();
+  if (!g) {
+    if (!r) { propNote('Fix the red items on the price first.', true); return; }
+    if (!PAGE.who(S)) { propNote('Type the customer\'s name in the Job box first.', true); return; }
+    g = S.taken = { when: new Date().toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }), name: PAGE.name ? PAGE.name() : S.customer.attn || S.customer.name };
+  }
   g.pays = g.pays || [];
-  if (g.email === undefined) g.email = String(S.customer.email || '').trim();
+  if ((!g.sig || PAGE.pickHere) && r && (!g.offer || (!g.pays.length && !(g.pay && g.pay.tried)))) {
+    const o = finOffer(r), typed = g.offer && g.pay && Number(g.pay.amountText) !== finDue(g);
+    finAccept(g, g.picks || (PAGE.first ? PAGE.first(o) : []), o);
+    if (g.pay && !typed) g.pay.amountText = finDue(g).toFixed(2);
+  }
+  if (!g.acc) { if (!r || !r.signed) { propNote('The proposal changed after it was signed. Have them sign again first.', true); return; } g.acc = pgtAccepted(r.p, g.picks, finRates()); }
+  if (g.email === undefined || (!g.sig && !g.email)) g.email = String(PAGE.email ? PAGE.email() : S.customer.email || '').trim();
   $('fin').hidden = false; document.body.style.overflow = 'hidden'; $('fin').scrollTop = 0;
   $('finTo').value = g.email; $('finMail').checked = g.mail !== false; finSay(''); $('finLinks').innerHTML = '';
   $('finAmount').value = g.pay ? g.pay.amountText : ''; $('finCheck').value = g.pay ? g.pay.check || '' : '';
+  if (!g.sig && !g.pay && !g.pays.length && g.acc.total > 0) finStart();
+  if (g.pay && !g.pay.tried) Object.assign(g.pay, finStamp());
   renderFinish();
 }
-function closeFinish() { if (finBusy) return; $('fin').hidden = true; document.body.style.overflow = ''; keepSigned(); renderProposal(); showSignedJobs(); }
+function finNewer(g) {
+  if (g.sig || !g.offer || !g.pays.length) return null;
+  const r = propNow(); if (!r) return null;
+  const o = finOffer(r);
+  return JSON.stringify(pricesOf(o)) === JSON.stringify(pricesOf(g.offer)) ? null : o;
+}
+function closeFinish() { if (finBusy) return; $('fin').hidden = true; document.body.style.overflow = $('prop').hidden ? '' : 'hidden';
+  if (S.taken && !dealKept() && !(S.taken.pay && S.taken.pay.method)) { delete S.taken; save(); }
+  keepSigned(); if (PAGE.closed) PAGE.closed(); else renderProposal(); showSignedJobs(); }
 function renderFinish() {
-  const g = S.signed, acc = g.acc, pay = finPay(), mail = $('finMail').checked;
-  $('finWho').textContent = 'Signed by ' + g.name + ', ' + g.when;
-  $('finSum').innerHTML = acc.lines.map(x => `<div><span>${esc(x.label)}</span><b>${usd(x.price)}</b></div>`).join('') + (acc.lines.length > 1 ? `<div class="sum"><span>Total</span><b>${usd(acc.total)}</b></div>` : '') +
-    g.pays.map(x => `<div><span>Paid ${esc(x.date)}, ${esc(pgtPaidBy(x))}, receipt ${esc(x.no)}</span><b>${usd(x.amount)}</b></div>`).join('');
+  const g = deal(), acc = g.acc, pay = finPay(), mail = $('finMail').checked, pick = finPicks(g), newer = finNewer(g);
+  $('finWho').textContent = g.sig ? 'Signed by ' + g.name + ', ' + g.when : 'Not signed on this tablet, so the receipt goes by itself.';
+  $('finPickH').hidden = !pick; $('finPicks').hidden = !pick;
+  if (pick) $('finPicks').innerHTML = g.offer.prices.map(x => `<button type="button" class="pick" data-take="${esc(x.key)}" aria-pressed="${g.picks.includes(x.key)}"${pay && pay.tried ? ' disabled' : ''}><span>${esc(x.label.replace(/:$/, ''))}</span><b>${cash(x.price)}</b></button>`).join('');
+  $('finNew').hidden = !newer;
+  $('finSum').innerHTML = acc.lines.map(x => `<div><span>${esc(x.label)}</span><b>${cash(x.price)}</b></div>`).join('') + (acc.lines.length > 1 ? `<div class="sum"><span>Total</span><b>${cash(acc.total)}</b></div>` : '') +
+    g.pays.map(x => `<div><span>Paid ${esc(x.date)}, ${esc(pgtPaidBy(x))}, receipt ${esc(x.no)}</span><b>${cash(x.amount)}</b></div>`).join('');
   const left = pgtPayment(acc, g.pays, 0, '').balance;
   $('finDep').querySelectorAll('[data-dep]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.dep === 'yes') === !!pay)));
   $('finDep').querySelector('[data-dep=yes]').disabled = left <= 0; $('finPay').hidden = !pay;
   const tried = !!(pay && pay.tried); ['finAmount', 'finCheck'].forEach(k => { $(k).disabled = tried; });
   $('finHow').querySelectorAll('button').forEach(b => { b.disabled = tried; }); $('finDep').querySelector('[data-dep=no]').disabled = !!(pay && pay.saved);
+  $('finDep').hidden = !g.sig && !g.pays.length;
+  $('finDep').closest('.card').hidden = $('finDep').hidden && !pay;
   if (pay) {
     $('finHow').querySelectorAll('[data-how]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.how === pay.method)));
     $('finCheckF').hidden = pay.method !== 'check';
-    $('finMath').innerHTML = !pay.ok ? `<p class="note">${esc(pay.error)}</p>` : `<div class="tot">${pay.fee ? `<div><span>Credit card fee</span><b>${usd(pay.fee)}</b></div>` : ''}<div class="sum"><span>They pay now</span><b>${usd(pay.received)}</b></div><div><span>Balance due upon completion</span><b>${usd(pay.balance)}</b></div></div>`;
+    $('finMath').innerHTML = !pay.ok ? `<p class="note">${esc(pay.error)}</p>` : `<div class="tot">${pay.fee ? `<div><span>Credit card fee</span><b>${cash(pay.fee)}</b></div>` : ''}<div class="sum"><span>They pay now</span><b>${cash(pay.received)}</b></div><div><span>Balance due upon completion</span><b>${cash(pay.balance)}</b></div></div>`;
     if (pay.ok) paintPages($('finPages'), buildPgtReceiptPdf(acc, pay, { logo: AGM_LOGO }).doc);
   }
   $('finPages').hidden = !(pay && pay.ok); $('finRec').hidden = $('finPages').hidden;
-  const what = [g.lastTo === g.email && pay ? '' : 'the signed proposal', pay ? 'the receipt' : ''].filter(Boolean).join(' and ');
-  $('finToF').hidden = !mail; $('finWhat').textContent = mail ? 'One email with ' + what + ', from your AGM account. It goes out as soon as you tap Send.' : '';
-  $('finGo').textContent = finBusy ? 'Working…' : mail ? 'Send to ' + (g.email || 'the customer') : pay ? 'Save signed copy and receipt' : 'Save signed copy';
-  $('finGo').disabled = finBusy;
+  const what = [!g.sig || (g.lastTo === g.email && pay) ? '' : 'the signed proposal', pay ? 'the receipt' : ''].filter(Boolean).join(' and ');
+  $('finToF').hidden = !mail; $('finWhat').textContent = !mail ? '' : !what ? (g.pays.length ? '' : finStop(g)) : 'One email with ' + what + ', from your AGM account. It goes out as soon as you tap Send.';
+  $('finGo').textContent = finBusy ? 'Working…' : mail ? 'Send to ' + (g.email || 'the customer') : !g.sig ? 'Save receipt' : pay ? 'Save signed copy and receipt' : 'Save signed copy';
+  $('finGo').disabled = finBusy || (!g.sig && !pay);
 }
+const finStamp = () => { const now = new Date(); return { date: now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+  when: now.toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) }; };
+function finStart() {
+  const g = deal();
+  g.pay = Object.assign({ no: (g.acc.quote || PAGE.no) + '-' + (g.pays.length + 1), amountText: finDue(g).toFixed(2), method: '', check: '' }, finStamp());
+  $('finAmount').value = g.pay.amountText; $('finCheck').value = '';
+}
+function finTake(picks, offer) {
+  const g = deal(), typed = g.pay && Number(g.pay.amountText) !== finDue(g);
+  finAccept(g, picks, offer);
+  if (g.pay && !typed) $('finAmount').value = g.pay.amountText = finDue(g).toFixed(2);
+  else if (!g.sig && !g.pay && !g.pays.length && g.acc.total > 0) finStart();
+  save(); finSay(''); renderFinish();
+}
+const finDue = g => pgtDepositDue(g.acc, g.pays) || Math.max(0, pgtPayment(g.acc, g.pays, 0, '').balance);
+$('finPicks').addEventListener('click', e => { const b = e.target.closest('[data-take]'), g = deal(); if (b && !finBusy) finTake(pgtPick(g.offer.prices, g.picks, b.dataset.take)); });
+$('finNewGo').addEventListener('click', () => { const g = deal(), o = finNewer(g); if (o && !finBusy && !(g.pay && g.pay.tried)) finTake(g.picks, o); });
 $('finDep').addEventListener('click', e => {
-  const b = e.target.closest('[data-dep]'), g = S.signed; if (!b || finBusy) return;
-  if (b.dataset.dep === 'yes' && !g.pay) {
-    const now = new Date(), due = pgtDepositDue(g.acc, g.pays) || pgtPayment(g.acc, g.pays, 0, '').balance;
-    g.pay = { no: (g.acc.quote || PAGE.no) + '-' + (g.pays.length + 1), amountText: due.toFixed(2), method: '', check: '', date: now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
-      when: now.toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) };
-    $('finAmount').value = g.pay.amountText; $('finCheck').value = '';
-  } else if (b.dataset.dep === 'no') g.pay = null;
+  const b = e.target.closest('[data-dep]'), g = deal(); if (!b || finBusy) return;
+  if (b.dataset.dep === 'yes' && !g.pay) finStart();
+  else if (b.dataset.dep === 'no') g.pay = null;
   save(); finSay(''); renderFinish();
 });
-$('finHow').addEventListener('click', e => { const b = e.target.closest('[data-how]'); if (!b || finBusy) return; S.signed.pay.method = b.dataset.how; save(); finSay(''); renderFinish(); });
-$('finAmount').addEventListener('input', e => { S.signed.pay.amountText = e.target.value; save(); renderFinish(); });
-$('finCheck').addEventListener('input', e => { S.signed.pay.check = e.target.value.trim(); save(); renderFinish(); });
-$('finTo').addEventListener('input', e => { S.signed.email = e.target.value.trim(); save(); renderFinish(); });
-$('finMail').addEventListener('change', e => { S.signed.mail = e.target.checked; save(); renderFinish(); });
+$('finHow').addEventListener('click', e => { const b = e.target.closest('[data-how]'); if (!b || finBusy) return; deal().pay.method = b.dataset.how; save(); finSay(''); renderFinish(); });
+$('finAmount').addEventListener('input', e => { deal().pay.amountText = e.target.value; save(); renderFinish(); });
+$('finCheck').addEventListener('input', e => { deal().pay.check = e.target.value.trim(); save(); renderFinish(); });
+$('finTo').addEventListener('input', e => { deal().email = e.target.value.trim(); save(); renderFinish(); });
+$('finMail').addEventListener('change', e => { deal().mail = e.target.checked; save(); renderFinish(); });
 $('finClose').addEventListener('click', closeFinish);
 $('ppFinish').addEventListener('click', openFinish);
 $('finGo').addEventListener('click', async () => {
-  const job = S, g = S.signed, pay = finPay(), mail = $('finMail').checked;
-  if (finBusy) return;
+  const job = S, g = deal(), pay = finPay(), mail = $('finMail').checked;
+  if (finBusy || (!g.sig && !pay)) return;
+  if (finStop(g)) { finSay(finStop(g), true); return; }
   if (pay && !pay.ok) { finSay(pay.error, true); return; }
   if (mail && !goodEmail(g.email)) { finSay('Type the customer\'s email address.', true); $('finTo').focus(); return; }
   if (!mcp) { finSay('Sending needs the AGM Quote app (the link from your email).', true); return; }
-  const f = g.file ? null : propPdf();
-  if (!g.file && !(f && f.signed)) { finSay('The proposal changed after it was signed, so the signed copy can\'t be made. Have them sign again.', true); return; }
-  const rec = pay && buildPgtReceiptPdf(g.acc, pay, { logo: AGM_LOGO }).doc.base64(), base = [S.quoteNumber, S.jobName || S.customer.name].filter(Boolean).join(' ').replace(/[\/\\:]/g, '-');
-  const input = { folderName: PAGE.folderName(), folderId: g.folder || folderIdFor(), quote: g.acc.quote, job: g.acc.job, name: g.name,
-    signed: g.file ? { fileId: g.file } : { name: f.name, base64Content: f.b64 },
+  const f = g.file || !g.sig ? null : propPdf();
+  if (g.sig && !g.file && !(f && f.signed)) { finSay('The proposal changed after it was signed, so the signed copy can\'t be made. Have them sign again.', true); return; }
+  const rec = pay && buildPgtReceiptPdf(g.acc, pay, { logo: AGM_LOGO }).doc.base64(), base = [S.quoteNumber, PAGE.who(S)].filter(Boolean).join(' ').replace(/[\/\\:]/g, '-');
+  const input = { folderName: PAGE.folderName(), folderId: g.folder || folderIdFor(), quote: g.acc.quote, job: g.acc.job || g.acc.address, name: g.name,
+    signed: !g.sig ? null : g.file ? { fileId: g.file } : { name: f.name, base64Content: f.b64 },
     receipt: pay ? { name: base + ' Deposit receipt ' + pay.no + ' ' + pay.when.replace(/[\/:]/g, '.').replace(/,/g, '') + '.pdf', base64Content: rec } : null,
-    deposit: pay ? { row: pgtDepositRow(g.acc, pay), received: usd(pay.received), balance: usd(pay.balance) } : null,
-    email: mail ? { to: g.email, signed: !(g.lastTo === g.email && pay), id: [g.acc.quote, g.when, g.email, pay ? pay.no + ' ' + pay.when + ' ' + pay.received : 'signed', g.sends || 0].join('|') } : null };
+    deposit: pay ? { row: pgtDepositRow(g.acc, pay), received: cash(pay.received), balance: cash(pay.balance) } : null,
+    email: mail ? { to: g.email, signed: !!g.sig && !(g.lastTo === g.email && pay), id: [g.acc.quote, g.when, g.email, pay ? pay.no + ' ' + pay.when + ' ' + pay.received : 'signed', g.sends || 0].join('|') } : null };
   finBusy = true; renderFinish(); finSay(mail ? 'Saving and sending…' : 'Saving…');
   try {
-    const r = (await mcp.callTool('Apps Script', 'pgt_finish', input)).payload;
-    g.file = r.signed.id; g.folder = r.folder.id;
+    if (PAGE.findFolder && !input.folderId) input.folderId = await PAGE.findFolder();
+    const r = (await mcp.callTool('Apps Script', PAGE.tool || 'pgt_finish', input)).payload;
+    if (r.signed) g.file = r.signed.id;
+    g.folder = r.folder.id;
     const failed = mail && !r.emailed;
     if (pay && failed) Object.assign(g.pay, { tried: true, saved: true });
     else if (pay) { g.pays.push(pay); g.pay = null; }
@@ -3439,13 +3518,13 @@ $('finGo').addEventListener('click', async () => {
     keepSigned();
     const a = (o, t) => o && /^https:/.test(o.viewUrl) ? `<a href="${esc(o.viewUrl)}" target="_blank" rel="noopener">${t}</a>` : '';
     $('finLinks').innerHTML = a(r.signed, 'Signed copy') + a(r.receipt, 'Receipt') + a(r.folder, 'Job folder');
-    finSay((mail ? 'Sent to ' + g.email + '. ' : '') + (pay ? 'Deposit of ' + usd(pay.amount) + ' recorded and the receipt is' : 'The signed copy is') + ' in the job folder.');
+    finSay((mail ? 'Sent to ' + g.email + '. ' : '') + (pay ? 'Deposit of ' + cash(pay.amount) + ' recorded and the receipt is' : 'The signed copy is') + ' in the job folder.');
     if (failed) finSay('Saved in the job folder, but the email did not go: ' + (r.emailError || 'Google refused it') + '. Check the address and tap Send again.', true);
     $('finMail').checked = g.mail = failed;
   } catch (e) {
     const lost = e && e.code === 'server_unavailable';
     if (pay && lost) { g.pay.tried = true; save(); }
-    finSay((lost ? 'No answer from Google (' + e.message + '). ' : 'Not finished: ' + ((e && e.message) || e) + '. ') + 'Everything typed is kept on this tablet. Tap the button again with signal; nothing is recorded or sent twice.', true);
+    finSay((lost ? 'No answer from Google (' + e.message + '). ' : 'Not finished: ' + (/Unknown action|No signed proposal/.test(e && e.message) ? 'this needs the new AGM Quote script version' : (e && e.message) || e) + '. ') + 'Everything typed is kept on this tablet. Tap the button again with signal; nothing is recorded or sent twice.', true);
   }
   finBusy = false; renderFinish();
 });
@@ -3616,7 +3695,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('past')
 let ratesReady = null;
 const PAST = {
   kind: 'glass', loses: () => '',
-  unsaved: () => !S.signed && same(S) !== savedKey && !carryHere().blank,
+  unsaved: () => !dealKept() && same(S) !== savedKey && !carryHere().blank,
   async load(got, sv) {
     if (!rates) await ratesReady;
     if (!rates) throw new Error('The prices did not load. Close Past jobs and try again with signal.');
@@ -3624,7 +3703,7 @@ const PAST = {
     const r = priceGlass(jobIn(state), rates, table, extra), reds = uniq(r.checks.filter(c => c.level === 'red').map(c => c.msg));
     return { state, now: [{ total: reds.length ? 0 : r.items[0].totals.sell }], notes: [
       reds.length ? `<div class="flag red cost">Not priced today: ${reds.map(esc).join('; ')}</div>` : '',
-      signedJobs().some(j => j.quoteNumber === state.quoteNumber) ? '<p class="note">This quote was signed on this tablet. For its deposit or receipt, open it under "Signed on this tablet" in the Job box; from here it opens unsigned.</p>' : ''] };
+      signedJobs().some(j => j.quoteNumber === state.quoteNumber) ? '<p class="note">This quote was signed or paid on this tablet. For its deposit or receipt, open it under "Signed or paid on this tablet" in the Job box; from here it opens without them.</p>' : ''] };
   },
   open(state) { keepSigned(); S = state; S.jobFor = digitsOf(S.quoteNumber); more.corners = false; $('jobBox').open = false; save(); boot(); savedKey = same(S); }
 };
