@@ -245,6 +245,9 @@ label.pt{margin-top:10px}
 .pjd td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}.pjd td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pjd th{font-size:13px;font-weight:500;color:var(--mute);text-align:right;padding:4px}.pjd th:first-child{text-align:left}
 .pjd .acts2{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pjd .acts2 a{line-height:28px}
+#ticketBox{margin-top:16px}#ticketBox>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:16px}
+#ticketBox>summary::-webkit-details-marker{display:none}#ticketBox>summary::after{content:'\25BE';margin-left:auto;font-size:18px}#ticketBox[open]>summary::after{content:'\25B4'}
+#ticketN{padding:2px 10px;border:1px solid currentColor;border-radius:99px;color:var(--blue);font-size:14px;white-space:nowrap}
 #j_ticketNote{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;line-height:1.4}
 #ticketList .on{padding:10px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--line);margin:10px 0;overflow-wrap:anywhere}
 #tkBox{margin-top:14px}#tkBox>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
@@ -317,9 +320,8 @@ label.pt{margin-top:10px}
     </div>
     <h3>Customer type</h3>
     <div class="seg" data-seg="customerType"><button type="button" data-v="contractor">Contractor</button><button type="button" data-v="homeowner">Homeowner</button><button type="button" data-v="home-contractor">Homeowner at contractor price</button></div>
-    <div class="cost" style="margin-top:16px">
-      <b>Wrong on the ticket?</b>
-      <p class="note" style="margin:4px 0 10px">Fix the customer or address above and the office sheet lists it. Use these for the rest.</p>
+    <details class="cost" id="ticketBox"><summary>Wrong on the ticket?<span id="ticketN" hidden></span></summary>
+      <p class="note" style="margin:10px 0">Fix the customer or address above and the office sheet lists it. Use these for the rest.</p>
       <div class="grid">
         <label class="f">Right customer type<select id="j_ticketType"></select></label>
         <label class="f" data-firm>Company or designer name<input id="j_ticketCompany" autocomplete="off"></label>
@@ -327,7 +329,7 @@ label.pt{margin-top:10px}
         <label class="f" style="grid-column:1/-1">Other ticket changes<textarea id="j_ticketNote" style="min-height:48px;resize:none;overflow:hidden" rows="1"></textarea></label>
       </div>
       <div id="ticketList"></div>
-    </div>
+    </details>
     <div class="grid" style="margin-top:12px"><label class="f">Measure photos<input id="photos" type="file" accept="image/*" multiple></label></div>
     <p class="note" id="photoMsg"></p>
     <p class="note" id="folderLine"></p>
@@ -5014,11 +5016,15 @@ const TICKET = {
 };
 const OFFICE = 'agm-office-email', TK_BOXES = ['ticketType', 'ticketCompany', 'ticketContact', 'ticketNote'], tkDigits = v => String(v || '').replace(/\D/g, '');
 $('j_ticketType').innerHTML = '<option value="">Right on the ticket</option>' + TICKET_TYPES.map(t => `<option>${t}</option>`).join('');
-const ticketBoxes = () => TK_BOXES.forEach(k => { $('j_' + k).value = S[k] || ''; });
+let tkQuote = '';
+function ticketBoxes() {
+  TK_BOXES.forEach(k => { $('j_' + k).value = S[k] || ''; });
+  if (tkDigits(S.quoteNumber) !== tkQuote) { tkQuote = tkDigits(S.quoteNumber); $('ticketBox').open = false; }
+}
 TK_BOXES.forEach(k => $('j_' + k).addEventListener('input', e => { S[k] = e.target.value; save(); drawTicket(); }));
 const tkFit = t => { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 2 + 'px'; };
 function tkFitAll() { tkFit($('j_ticketNote')); document.querySelectorAll('#tkLines textarea').forEach(tkFit); }
-$('jobBox').addEventListener('toggle', tkFitAll); window.addEventListener('resize', tkFitAll); if ($('tkBox')) $('tkBox').addEventListener('toggle', tkFitAll);
+$('jobBox').addEventListener('toggle', tkFitAll); $('ticketBox').addEventListener('toggle', tkFitAll); window.addEventListener('resize', tkFitAll); if ($('tkBox')) $('tkBox').addEventListener('toggle', tkFitAll);
 function ticketLookedUp(r, n, from) {
   S.ticket = r.found && r.from !== 'folder' ? { n, name: r.customer || '', phone: r.phone || '', email: r.email || '', jobName: r.job || '', address: r.address || '' } : null;
   if (from) { TK_BOXES.forEach(k => { S[k] = ''; }); delete S.tk; }
@@ -5029,6 +5035,7 @@ function drawTicket() {
   $('ticketList').innerHTML = (x.length ? '<div class="on">On the office sheet:<br>' + x.map(q => esc(ticketSays(q))).join('<br>') + '</div>' : '') +
     (firm ? '<p class="note">' + (S.ticketCompany || x.some(q => q.what === 'Customer') ? '' : 'Type the company or designer name so the office can enter it. ') + 'The proposal is made out to whoever is in the Customer box above.</p>' : '') +
     (n && !(S.ticket && S.ticket.n === n) ? '<p class="note">No look-up from the schedule for this quote #, so a corrected name or address isn\'t listed by itself. Type it under Other ticket changes.</p>' : '');
+  $('ticketN').hidden = !x.length; $('ticketN').textContent = x.length + (x.length === 1 ? ' change' : ' changes');
   $('ticketSaid').hidden = !x.length; $('ticketSaid').textContent = x.length + (x.length === 1 ? ' ticket change goes' : ' ticket changes go') + ' to the office: ' + x.map(q => q.what === 'Also' ? 'other' : q.what.toLowerCase()).join(', ') + '.';
   if ($('tkLines')) drawTicketLines();
   tkFit($('j_ticketNote'));
