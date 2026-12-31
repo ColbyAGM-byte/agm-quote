@@ -222,6 +222,15 @@ body.kpopen .bar{display:none}
       <label class="f">Discount off materials, %<input id="j_discount" inputmode="decimal" autocomplete="off"></label>
     </div>
     <div style="margin-top:8px"><label class="k"><input type="checkbox" id="j_account"> Has an account (no deposit)</label><label class="k"><input type="checkbox" id="j_taxExempt"> Tax exempt</label></div>
+    <div class="cost" style="margin-top:16px">
+      <b>Wrong on the ticket?</b>
+      <p class="note" style="margin:4px 0 10px">Fix the customer or address above and the office sheet lists it. Use these for the rest.</p>
+      <div class="grid">
+        <label class="f">Right customer type<select id="j_ticketType"></select></label>
+        <label class="f" style="grid-column:1/-1">Other ticket changes<textarea id="j_ticketNote" style="min-height:48px;resize:none;overflow:hidden" rows="1"></textarea></label>
+      </div>
+      <div id="ticketList"></div>
+    </div>
     <details class="other cost" id="signedBox" hidden><summary>Signed on this tablet (<span id="signedN"></span>)</summary><div id="signedList"></div></details>
   </details>
   <div class="card">
@@ -254,6 +263,7 @@ body.kpopen .bar{display:none}
     <p class="note" style="margin-top:0">Save puts the proposal PDF and the FlatGlass sheet in the job folder under 01 ESTIMATES &gt; General glass and logs the quote. The emails are Gmail drafts with the PDF; nothing is sent.</p>
     <div class="acts"><button class="btn" type="button" id="seeProp">See the proposal</button><button class="btn primary" type="button" id="saveBtn">Save to Drive</button><button class="btn" type="button" id="draftBtn">Gmail draft with PDF</button></div>
     <div class="qrow cost" style="margin:14px 0 4px;flex-wrap:wrap"><label class="f" style="flex:1 1 230px;max-width:none">Office email, kept on this device<input id="officeTo" type="email" multiple autocomplete="off" placeholder="Who types it into FlatGlass"></label><button class="btn" type="button" id="officeBtn">Email to office</button></div>
+    <p class="note cost" id="ticketSaid" style="margin:4px 0 8px" hidden></p>
     <div id="saveMsg"></div>
   </div>
 </section>
@@ -2266,6 +2276,20 @@ function glassSavePayload(job, priced, opts) {
   };
 }
 if (typeof module !== 'undefined') module.exports = { glassFromTabs: glassFromTabs, glassProposalData: glassProposalData, glassSplashNote: glassSplashNote, glassProposalChecks: glassProposalChecks, glassSavePayload: glassSavePayload };
+var GLASS_TICKET_TYPES = ['Homeowner', 'Contractor', 'Interior designer', 'Property manager'];
+function glassTicketChanges(job) {
+  var out = [], c = job.customer || {}, t = job.ticket, digits = function (v) { return String(v || '').replace(/\D/g, ''); }, clean = function (v) { return String(v || '').replace(/\s+/g, ' ').trim(); };
+  var plain = function (v) { return clean(v).toLowerCase().replace(/[.,#]/g, ' ').replace(/\s+/g, ' ').trim(); }, phone = function (v) { return digits(v).replace(/^1(?=\d{10}$)/, ''); };
+  if (t && t.n && t.n === digits(job.quoteNumber)) [['Customer', c.name, t.name, plain], ['Phone', c.phone, t.phone, phone], ['Email', c.email, t.email, plain], ['Job name', job.jobName, t.jobName, plain], ['Address', job.address, t.address, plain]].forEach(function (x) {
+    if (clean(x[1]) && x[3](x[1]) !== x[3](x[2])) out.push({ what: x[0], now: clean(x[1]), was: clean(x[2]) });
+  });
+  if (clean(job.ticketType)) out.push({ what: 'Customer type', now: clean(job.ticketType), was: '' });
+  if (clean(job.ticketNote)) out.push({ what: 'Also', now: clean(job.ticketNote), was: '' });
+  return out;
+}
+function glassTicketSays(x) {
+  return x.what + ': ' + x.now + (x.was ? ' (was ' + x.was + ')' : /^(Also|Customer type)$/.test(x.what) ? '' : ' (add it if the ticket has none)');
+}
 function glassEntryData(job, priced, parts) {
   var it = priced.items[0], c = job.customer || {}, install = job.install !== false, t = it.totals, L = it.labor, rows = [];
   var cap = function (s) { s = String(s || '').trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -2285,7 +2309,7 @@ function glassEntryData(job, priced, parts) {
     quote: String(job.quoteNumber || ''), day: glassDay(job.date), type: install ? 'FURNISH AND INSTALL' : 'FURNISH ONLY', exempt: !!job.taxExempt,
     customer: [c.name || c.attn || '', c.attn && c.attn !== c.name ? 'Attn: ' + c.attn : '', c.phone, c.email].filter(Boolean), site: [job.jobName, job.address].filter(Boolean),
     said: [String(job.scope || '').trim(), String(job.lead || '').trim() ? 'Lead time: ' + String(job.lead).trim().replace(/^lead time:?\s*/i, '') : ''].filter(Boolean),
-    rows: rows, backing: L.backing || 0, anyHand: rows.some(function (r) { return r.hand; }),
+    changes: glassTicketChanges(job), rows: rows, backing: L.backing || 0, anyHand: rows.some(function (r) { return r.hand; }),
     sums: [['Subtotal', glassCents(t.materials + L.shop)], ['Labor', labor], [job.taxExempt ? 'Tax (exempt)' : 'Tax', t.tax], ['Total', t.sell]]
   };
 }
@@ -2315,6 +2339,17 @@ function glassEntryPages(d, count) {
   [[L + 8, 'CUSTOMER', who], [314, 'JOB', site]].forEach(function (c) { T(c[0], top + 12, c[1], 'HR', 8, C.GREY); c[2].forEach(function (s, i) { T(c[0], top + 26 + i * 13, s, i ? 'HR' : 'HB', 10); }); });
   top += tall + 12;
   var X = { tick: 42, qty: 84, code: 94, w: 236, h: 294, words: 306, each: 514, total: 570 }, WIDE = 150;
+  if (d.changes.length) {
+    var ch = d.changes.map(function (x) { return { x: x, now: glassWrap(x.now, 'HB', 10.5, R - 158), was: x.was ? glassWrap('was: ' + x.was, 'HR', 9.5, R - 158) : /^(Also|Customer type)$/.test(x.what) ? [] : ['add it if the ticket has none'] }; });
+    var high = 26 + ch.reduce(function (a, q) { return a + q.now.length * 13 + q.was.length * 12 + 5; }, 0);
+    fill(L, top, R, top + high, HAND); box(L, top, R, top + high, 1); T(L + 8, top + 15, 'CHANGE ON THE TICKET FIRST', 'HB', 10.5, AMBER);
+    var cy = top + 32;
+    ch.forEach(function (q) {
+      box(X.tick, cy - 9, X.tick + 10, cy + 1, .9); T(L + 24, cy, q.x.what, 'HR', 10);
+      q.now.forEach(function (s) { T(150, cy, s, 'HB', 10.5); cy += 13; }); q.was.forEach(function (s) { T(150, cy - 1, s, 'HR', 9.5, C.GREY); cy += 12; }); cy += 5;
+    });
+    top += high + 12;
+  }
   function head() {
     fill(L, top, R, top + 20, C.NAVY);
     [[X.code, 'Code'], [X.words, 'What it is']].forEach(function (c) { T(c[0], top + 14, c[1], 'HB', 10, C.WHITE); });
@@ -2355,7 +2390,7 @@ function glassEntryPages(d, count) {
   box(MX, top, R, top + d.sums.length * 21);
   return { doc: doc, pages: page, text: text };
 }
-if (typeof module !== 'undefined') module.exports = { glassEntryData: glassEntryData, buildGlassEntryPdf: buildGlassEntryPdf };
+if (typeof module !== 'undefined') module.exports = { glassTicketChanges: glassTicketChanges, glassTicketSays: glassTicketSays, glassEntryData: glassEntryData, buildGlassEntryPdf: buildGlassEntryPdf };
 </script>
 <script>
 
@@ -2586,7 +2621,7 @@ async function loadLiveRates() {
   }
 }
 const newPiece = () => ({ place: '', product: 'window', kind: 'ig', glass: 'CL', tempered: false, thickness: '1/8', impact: false, lami: '5/16', oa: '', grids: false, gridH: '', gridV: '', gridColor: '', stock: '', qty: 1, width: '', height: '', price: '', shape: 'rect', edge: 'polish', sides: '4', fab: {}, fabPrice: '', obeShape: '' });
-const newJob = () => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), quoteNumber: '', date: today(), customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', lead: '', scope: '', discount: '', account: false, taxExempt: false, pieces: [newPiece()], open: 0, install: true, men: 2, hours: '', shop: '', sealant: 1, sealSet: false, parts: {}, masticSet: false, other: [] });
+const newJob = () => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), quoteNumber: '', date: today(), customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', lead: '', scope: '', discount: '', account: false, taxExempt: false, ticket: null, ticketType: '', ticketNote: '', pieces: [newPiece()], open: 0, install: true, men: 2, hours: '', shop: '', sealant: 1, sealSet: false, parts: {}, masticSet: false, other: [] });
 let S = null, hist = [], cur, histAt = 0;
 const hasParts = () => Object.keys(S.parts).length > 0 || S.other.length > 0;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
@@ -2765,9 +2800,18 @@ function render() {
   $('jobSum').textContent = [S.quoteNumber, S.customer.name].filter(Boolean).join(' · ');
   headerJob(S.quoteNumber, S.customer.name); headerFix(reds.length);
   $('ratesLine').textContent = 'Prices: ' + rateNote + '. Price list ' + rates.get('glass.price_list_date') + ', OBE price sheet ' + rates.get('glass.obe.price_date') + ', CGP price sheet ' + rates.get('glass.cgp.price_date') + '. Sell prices only.';
-  $('saveBtn').disabled = $('draftBtn').disabled = $('officeBtn').disabled = !r.ok; proposalChanged();
+  $('saveBtn').disabled = $('draftBtn').disabled = $('officeBtn').disabled = !r.ok; proposalChanged(); drawTicket();
 }
-const JOB = ['quoteNumber', 'date', 'jobName', 'address', 'discount', 'lead', 'scope'], WHO = ['name', 'attn', 'phone', 'email'], BOXES = ['account', 'taxExempt'];
+function fitNote() { const t = $('j_ticketNote'); t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 2 + 'px'; }
+$('jobBox').addEventListener('toggle', fitNote); window.addEventListener('resize', fitNote);
+function drawTicket() {
+  const x = glassTicketChanges(S), n = digitsOf(S.quoteNumber); fitNote();
+  $('ticketList').innerHTML = (x.length ? '<div class="msg">On the office sheet:<br>' + x.map(q => esc(glassTicketSays(q))).join('<br>') + '</div>' : '') +
+    (n && !(S.ticket && S.ticket.n === n) ? '<p class="note">No look-up from the schedule for this quote #, so a corrected name or address isn\'t listed by itself. Type it under Other ticket changes.</p>' : '');
+  $('ticketSaid').hidden = !x.length; $('ticketSaid').textContent = x.length + (x.length === 1 ? ' ticket change goes' : ' ticket changes go') + ' to the office: ' + x.map(q => q.what === 'Also' ? 'other' : q.what.toLowerCase()).join(', ') + '.';
+}
+const JOB = ['quoteNumber', 'date', 'jobName', 'address', 'discount', 'lead', 'scope', 'ticketType', 'ticketNote'], WHO = ['name', 'attn', 'phone', 'email'], BOXES = ['account', 'taxExempt'];
+$('j_ticketType').innerHTML = '<option value="">Right on the ticket</option>' + GLASS_TICKET_TYPES.map(t => `<option>${t}</option>`).join('');
 function jobBoxes() { JOB.forEach(k => { $('j_' + k).value = S[k]; }); WHO.forEach(k => { $('c_' + k).value = S.customer[k]; }); BOXES.forEach(k => { $('j_' + k).checked = S[k]; }); }
 function draw() { jobBoxes(); if (!rates) return; drawPieces(); drawLabor(); render(); }
 JOB.forEach(k => $('j_' + k).addEventListener('input', e => { S[k] = e.target.value; save(); render(); }));
@@ -3308,11 +3352,12 @@ $('officeBtn').addEventListener('click', async () => {
   if (!String(S.quoteNumber || '').trim()) { note('Enter the quote number first.', true); return; }
   const to = $('officeTo').value.split(/[,;\s]+/).filter(Boolean), bad = to.find(x => !/^[^@<>"]+@[^@<>"]+\.[^@<>".]+$/.test(x)), btn = $('officeBtn');
   if (bad) { note(esc(bad) + ' isn\'t an email address.', true); $('officeTo').focus(); return; }
+  const wrong = glassTicketChanges(S);
   const who = S.jobName || S.customer.name, name = [S.quoteNumber, who].filter(Boolean).join(' ').replace(/[\/\\:]/g, '-') + ' FlatGlass sheet.pdf';
   btn.disabled = true;
   try {
-    await mcp.callTool('Gmail', 'create_draft', { to, subject: 'For FlatGlass: quote ' + S.quoteNumber + (who ? ' – ' + who : ''),
-      body: 'Please enter the attached quote in FlatGlass. The total should come to ' + usd(priced.items[0].totals.sell) + '.\n\nThank you',
+    await mcp.callTool('Gmail', 'create_draft', { to, subject: 'For FlatGlass: quote ' + S.quoteNumber + (wrong.length ? ', ticket changes' : '') + (who ? ' – ' + who : ''),
+      body: (wrong.length ? 'Please change these on the ticket first:\n' + wrong.map(q => '- ' + glassTicketSays(q)).join('\n') + '\n\n' : '') + 'Please enter the attached quote in FlatGlass. The total should come to ' + usd(priced.items[0].totals.sell) + '.\n\nThank you',
       attachments: [{ content: entrySheet(), filename: name, mimeType: 'application/pdf' }] });
     note('Gmail draft for the office saved with the FlatGlass sheet. Open Gmail to check and send it.' + (to.length ? '' : ' Add who it goes to.'));
   } catch (e) { note('No draft: ' + esc((e && e.message) || e), true); }
@@ -3330,7 +3375,9 @@ async function lookupQuote(auto) {
   try {
     const r = (await mcp.callTool('AGM', 'job_lookup', { n })).payload || {}; if (stale()) return;
     histAt = 0;
-    const got = pgtFillFromSchedule(S, r, n); save(); jobBoxes(); if (rates) render();
+    S.ticket = r.found && r.from !== 'folder' ? { n, name: r.customer || '', phone: r.phone || '', email: r.email || '', jobName: pgtJobName(r.job), address: r.address || '' } : null;
+    const got = pgtFillFromSchedule(S, r, n); if (got.from) S.ticketType = S.ticketNote = '';
+    save(); jobBoxes(); if (rates) render();
     if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.noFolder ? ' and has no job folder' : '') + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.' + (got.from ? ' The customer boxes may still be ' + got.from + '\'s: check them.' : ''); return; }
     const folder = r.from === 'folder';
     msg.textContent = (got.filled.length ? 'Filled ' + got.filled.join(', ') + ' from ' + (folder ? 'the job folder' : 'the schedule') : (folder ? 'Job folder found' : 'On the schedule') + '; nothing blank to fill') + ' (' + r.title + (r.date ? ', ' + r.date : '') + ').' +
