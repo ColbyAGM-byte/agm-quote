@@ -515,53 +515,79 @@ if (typeof module !== 'undefined') {
 var PGT_ENGINE_VERSION = '0.5.0';
 var PGT_SERIES = {
   SGD770: { impact: true, kind: 'patio door' }, SGD770NS: { impact: true, kind: 'patio door' },
-  SGD780: { impact: true, kind: 'patio door' }, FD160: { impact: true, kind: 'French door' },
+  SGD780: { impact: true, kind: 'patio door', gone: true }, FD160: { impact: true, kind: 'French door', argon: true },
   SH7700A: { impact: true, kind: 'single hung window' }, HR7710A: { impact: true, kind: 'sliding window' },
   PW7720A: { impact: true, kind: 'picture window' }, AR7720A: { impact: true, kind: 'architectural window' },
+  AR5520: { impact: true, kind: 'architectural window', vinyl: true }, AR5540: { impact: true, kind: 'architectural window', vinyl: true },
+  AR5420: { impact: false, kind: 'architectural window', vinyl: true }, AR5440: { impact: false, kind: 'architectural window', vinyl: true },
   CA740: { impact: true, kind: 'casement window' }, AW740: { impact: true, kind: 'projected window' },
-  SGD670: { impact: false, kind: 'patio door', obscureInTint: true }, SGD680: { impact: false, kind: 'patio door' },
+  SGD670: { impact: false, kind: 'patio door' }, SGD680: { impact: false, kind: 'patio door', gone: true },
   SH7600A: { impact: false, kind: 'single hung window' }, HR7610A: { impact: false, kind: 'sliding window' },
   PW7620A: { impact: false, kind: 'picture window' }, AR7620A: { impact: false, kind: 'architectural window' },
   CA640: { impact: false, kind: 'casement window' }, AW640: { impact: false, kind: 'projected window' },
   SGD5570: { impact: true, kind: 'patio door', vinyl: true }, SGD5570NS: { impact: true, kind: 'patio door', vinyl: true },
   PW5540: { impact: true, kind: 'picture window', vinyl: true }, PW5440: { impact: false, kind: 'picture window', vinyl: true },
+  PW5520: { impact: true, kind: 'picture window', vinyl: true }, PW5420: { impact: false, kind: 'picture window', vinyl: true },
   HR5510: { impact: true, kind: 'sliding window', vinyl: true }, HR5410: { impact: false, kind: 'sliding window', vinyl: true },
+  FD5555: { impact: true, kind: 'French door', vinyl: true }, FD5455: { impact: false, kind: 'French door', vinyl: true },
   SH5500: { impact: true, kind: 'single hung window', vinyl: true }, SH5400: { impact: false, kind: 'single hung window', vinyl: true },
+  DH5560: { impact: true, kind: 'double hung window', vinyl: true }, DH5460: { impact: false, kind: 'double hung window', vinyl: true },
+  CA5540: { impact: true, kind: 'casement window', vinyl: true }, CA5440: { impact: false, kind: 'casement window', vinyl: true },
+  AW5540: { impact: true, kind: 'projected window', vinyl: true }, AW5440: { impact: false, kind: 'projected window', vinyl: true },
   SGD5470: { impact: false, kind: 'patio door', vinyl: true }, SGD5470NS: { impact: false, kind: 'patio door', vinyl: true }
 };
 var PGT_LAYOUTS = {
   'patio door': ['XO', 'OX', 'OXO', 'XXO', 'OXX', 'XOX', 'OXXO'],
-  'sliding window': ['XO', 'OX', 'XOX']
+  'sliding window': ['XO', 'OX', 'XOX'],
+  'French door': ['X', 'XX']
 };
+var PGT_SHAPES = {
+  HC: 'half circle', QC: 'quarter circle', FC: 'full circle', AR: 'arch', HAR: 'half arch', EB: 'eyebrow', HEB: 'half eyebrow', FN: 'fan', HFN: 'half fan',
+  OV: 'oval', EL: 'elliptical', HEL: 'half elliptical', HD: 'hot dog', HHD: 'half hot dog', GT: 'gothic', OC: 'octagon', HX: 'hexagon', TI: 'triangle',
+  PP: 'peak pentagon', TZ: 'trapezoid', '5TZ': 'five-sided trapezoid'
+};
+PGT_LAYOUTS['architectural window'] = Object.keys(PGT_SHAPES);
+function pgtShape(series, config) { return pgtKind(series) === 'architectural window' ? PGT_SHAPES[pgtConfig(config)] || '' : ''; }
+function pgtRowConfig(configs, cfg) { return configs.indexOf(cfg) >= 0 ? cfg : configs.filter(function (c) { return c.split('+').indexOf(cfg) >= 0; })[0] || cfg; }
+function pgtShapeHeight(config, w, h) { return config === 'HC' ? w / 2 : /^(QC|FC|OC|HX)$/.test(config) ? w : h; }
 function pgtConfig(v) { return String(v || '').replace(/\s/g, '').toUpperCase().replace(/0/g, 'O'); }
 function pgtPricedAs(config) { return { OX: 'XO', OXX: 'XXO' }[config] || config; }
 function pgtLayoutPriced(table, series, config) {
   var s = String(series || '').trim().toUpperCase(), rows = (table || []).filter(function (r) { return r.product === s; }), c = pgtPricedAs(pgtConfig(config));
-  return rows.length ? rows.some(function (r) { return r.config === c; }) : null;
+  return rows.length ? rows.some(function (r) { return r.config === c || r.config.split('+').indexOf(c) >= 0; }) : null;
 }
 var PGT_SIZES = {
   SGD770: { 2: { w: [43, 120], h: [78, 120], fits: [[96, 120], [120, 96]] }, 3: { w: [65.75, 181.25], h: [78, 120], fits: [[145.25, 120], [181.25, 96]] }, 4: { w: [85.375, 239.375], h: [78, 120], fits: [[191.375, 120], [239.375, 96]] } },
   SGD770NS: { 2: { w: [49.125, 144], h: [78, 144], fits: [[122.125, 144], [126, 126], [144, 120]], sqft: 115 }, 3: { w: [76.375, 218.625], h: [78, 144], fits: [[185.75, 144], [187.25, 126], [218.625, 120]], sqft: 174.5 },
     4: { w: [97.625, 287.375], h: [78, 144], fits: [[243.5, 144], [245.375, 126], [287.375, 120]], sqft: 229.6 } },
-  SGD670: { 2: { w: [43, 120], h: [30, 120], fits: [[102, 120], [120, 96]] }, 3: { w: [65.75, 181.25], h: [30, 120], fits: [[151.25, 120], [181.25, 96]] }, 4: { w: [85.375, 239.375], h: [30, 120] } },
+  SGD670: { 2: { w: [43, 120], h: [30, 120], fits: [[102, 120], [120, 96]] }, 3: { w: [65.75, 181.25], h: [30, 120], fits: [[151.25, 120], [181.25, 96]] }, 4: { w: [85.375, 239.375], h: [30, 120], fits: [[191.375, 120], [239.375, 96]] } },
   SGD5570NS: { 2: { w: [40.875, 122.125], h: [30, 120] }, 3: { w: [61.375, 183.5], h: [30, 120] }, 4: { w: [78.5, 241.25], h: [30, 120] } },
   SGD5470NS: { 2: { w: [40.875, 122.125], h: [30, 120], fits: [[98.125, 120], [122.125, 96]] }, 3: { w: [61.375, 183.5], h: [30, 120], fits: [[147.5, 120], [183.5, 96]] }, 4: { w: [78.5, 241.25], h: [30, 120], fits: [[193.25, 120], [241.25, 96]] } },
   SGD5570: { 2: { w: [43.125, 120], h: [78, 120] }, 3: { w: [66.5, 181.875], h: [78, 120] }, 4: { w: [85.125, 239.125], h: [78, 120] } },
-  SGD5470: { 2: { w: [43.125, 120], h: [30, 120] }, 3: { w: [66.5, 181.875], h: [30, 120] }, 4: { w: [85.125, 239.125], h: [30, 120] } },
+  SGD5470: { 2: { w: [43.125, 120], h: [30, 120], fits: [[96, 120], [120, 96]] }, 3: { w: [66.5, 181.875], h: [30, 120], fits: [[145.875, 120], [181.875, 96]] }, 4: { w: [85.125, 239.125], h: [30, 120], fits: [[191.125, 120], [239.125, 96]] } },
   SGD780: null, SGD680: null,
   FD160: { 1: { w: [20, 42], h: [72, 96] }, 2: { w: [36, 81.5], h: [72, 96] } },
+  FD5555: { 1: { w: [20, 38.8125], h: [74, 96] }, 2: { w: [36, 76], h: [74, 96] } }, FD5455: { 1: { w: [20, 38.8125], h: [74, 96] }, 2: { w: [36, 76], h: [74, 96] } },
   SH7700A: { '': { w: [13.5, 52.125], h: [23.75, 83] } }, SH7600A: { '': { w: [13.5, 52.125], h: [23.75, 83], small: true } },
   SH5500: { '': { w: [16.25, 52.125], h: [23.5, 84] } }, SH5400: { '': { w: [16.25, 52.125], h: [23.5, 84], small: true } },
+  DH5560: { '': { w: [16.25, 52.125], h: [23.5, 84] } }, DH5460: { '': { w: [16.25, 52.125], h: [23.5, 84], small: true } },
   HR7710A: { 2: { w: [18.75, 73], h: [13.625, 62], small: true } }, HR7610A: { 2: { w: [18.75, 73], h: [13.625, 75], small: true } },
   HR5510: { 2: { w: [25.5, 75], h: [16.25, 72], sqft: 36.75, small: true } }, HR5410: { 2: { w: [25.5, 75], h: [16.25, 72], small: true } },
   PW7720A: { '': { w: [9, 108], h: [9, 109.5], fits: [[54, 109.5], [60, 100], [72, 84], [84, 72], [108, 56]], small: true } },
   PW7620A: { '': { w: [9, 144], h: [10, 144], sqft: 50 } },
   PW5540: { '': { w: [12.5, 96], h: [12.5, 96], fits: [[60, 96], [72, 84], [84, 72], [96, 63]], small: true } },
   PW5440: { '': { w: [12.5, 120], h: [12.5, 120], fits: [[60, 120], [63, 96], [96, 63], [120, 60]], sqft: 49.2, small: true } },
+  PW5520: { '': { w: [10, 96], h: [10, 96], fits: [[63, 96], [72, 84], [84, 72], [96, 63]], small: true } }, PW5420: { '': { w: [10, 120], h: [10, 120], fits: [[60, 112.25], [63, 96], [96, 63], [120, 56.125]], sqft: 46.7, small: true } },
+  CA5540: { 1: { w: [17, 36], h: [20, 84] } }, CA5440: { 1: { w: [17, 40], h: [20, 84] } },
+  AW5540: { '': { w: [21.25, 60], h: [16, 42] } }, AW5440: { '': { w: [21.25, 60], h: [16, 42] } },
   CA740: { 1: { w: [18.5, 37], h: [17, 84], fits: [[33.5, 84], [37, 76]] } }, CA640: { 1: { w: [18.5, 37], h: [17, 84], fits: [[33.5, 84], [37, 76]] } },
-  AW740: { '': { w: [22.5, 60], h: [17, 84], fits: [[27.875, 84], [46, 50], [60, 39]] } }, AW640: { '': { w: [22.5, 60], h: [17, 84], fits: [[27.875, 84], [46, 50], [60, 39]] } },
+  AW740: { '': { w: [22.5, 60], h: [17, 84], fits: [[27.875, 84], [30.75, 76], [32, 72], [34, 67], [37, 63], [46, 50.625], [60, 39]] } }, AW640: { '': { w: [22.5, 60], h: [17, 84], fits: [[27.875, 84], [30.75, 76], [32, 72], [34, 67], [37, 63], [46, 50.625], [60, 39]] } },
   AR7720A: { '': { w: [14.5, 78.75], shapes: 'depends on the shape: half circles go to 110" wide, fans and ellipses to 109", most other shapes to 78-3/4"' } },
-  AR7620A: { '': { w: [14.5, 145], shapes: 'depends on the shape: full circles go to 60" wide, octagons to 72", ellipses to 136", most other shapes to 145"' } }
+  AR7620A: { '': { w: [14.5, 145], shapes: 'depends on the shape: full circles go to 60" wide, octagons to 72", ellipses to 136", most other shapes to 145"' } },
+  AR5520: { '': { w: [10, 96], shapes: 'depends on the shape: most go to 96" wide, full circles to 63", quarter circles, octagons and hexagons to 72", width plus height up to 156"' } },
+  AR5540: { '': { w: [12.5, 96], shapes: 'depends on the shape: arches, fans, full and half circles are 48" to 96" wide, octagons, hexagons and triangles 24" to 72", width plus height up to 156"' } },
+  AR5420: { '': { w: [10, 120], shapes: 'depends on the shape: half circles go to 112" wide, full and quarter circles, octagons and hexagons to 63", most other shapes to 120"' } },
+  AR5440: { '': { w: [12.5, 120], shapes: 'depends on the shape: arches, fans, full and half circles start at 48" wide; half circles go to 118", full and quarter circles, octagons and hexagons to 63", most other shapes to 120"' } }
 };
 function pgtSizes(series, config) {
   var S = PGT_SIZES[String(series || '').trim().toUpperCase()];
@@ -615,11 +641,12 @@ function pgtRoomWords(room) { return String(room || '').replace(/\S+/g, function
 function pgtKind(series) {
   var s = String(series || '').trim().toUpperCase();
   if (PGT_SERIES[s]) return PGT_SERIES[s].kind;
-  var by = { SGD: 'patio door', FD: 'French door', SH: 'single hung window', HR: 'sliding window', PW: 'picture window',
+  var by = { SGD: 'patio door', FD: 'French door', SH: 'single hung window', DH: 'double hung window', HR: 'sliding window', PW: 'picture window',
     AR: 'architectural window', CA: 'casement window', AW: 'projected window' };
-  var m = s.match(/^(SGD|FD|SH|HR|PW|AR|CA|AW)\d/);
+  var m = s.match(/^(SGD|FD|SH|DH|HR|PW|AR|CA|AW)\d/);
   return m ? by[m[1]] : 'unit';
 }
+function pgtSeriesList(mine) { return Object.keys(PGT_SERIES).filter(function (s) { return !PGT_SERIES[s].gone || (mine || []).indexOf(s) >= 0; }); }
 function pgtMullSize(size) {
   return String(size || '').trim().toLowerCase().split('x').map(function (p) { return p.trim() !== '' && !isNaN(Number(p)) ? String(Number(p)) : p.trim(); }).join('x');
 }
@@ -659,11 +686,22 @@ var PGT_GRIDS = {
 var PGT_GLASS_RULES = {
   SH7700A: { privacy: ['obscure', 'white'] }, SH7600A: { privacy: ['obscure', 'rain'], tintPrivacy: false },
   SH5500: { privacy: ['obscure', 'white', 'obscure white'] }, SH5400: { privacy: ['obscure'], tintPrivacy: false },
+  DH5560: { privacy: ['obscure', 'white', 'obscure white'] }, DH5460: { privacy: ['obscure'], tintPrivacy: false },
   PW7620A: { privacy: ['obscure', 'rain'], tintPrivacy: false },
+  AR5520: { privacy: ['obscure', 'white', 'obscure white'] }, AR5540: { privacy: ['obscure', 'white', 'obscure white'] }, AR5420: { privacy: ['obscure'], tintPrivacy: false }, AR5440: { privacy: ['obscure', 'rain'], tintPrivacy: false },
+  AR7720A: { privacy: ['obscure', 'rain', 'white'], gray: true, tintRain: false }, AR7620A: { privacy: ['obscure', 'rain'], tintPrivacy: false },
   HR7710A: { privacy: ['obscure', 'white'] }, HR7610A: { privacy: ['obscure', 'rain'], tintPrivacy: false },
   HR5510: { privacy: ['obscure', 'white', 'obscure white'] }, HR5410: { privacy: ['obscure'], tintPrivacy: false },
   PW7720A: { privacy: ['obscure', 'rain', 'white'], gray: true, tintRain: false }, PW5540: { privacy: ['obscure', 'rain', 'white', 'obscure white'], gray: true, tintRain: false },
-  PW5440: { privacy: ['obscure', 'rain'], tintPrivacy: false }
+  PW5440: { privacy: ['obscure', 'rain'], tintPrivacy: false }, PW5520: { privacy: ['obscure', 'white', 'obscure white'] }, PW5420: { privacy: ['obscure', 'rain'], tintPrivacy: false },
+  CA5540: { privacy: ['obscure', 'white', 'obscure white'] }, CA5440: { privacy: ['obscure'], tintPrivacy: false },
+  AW5540: { privacy: ['obscure', 'white', 'obscure white'] }, AW5440: { privacy: ['obscure'], tintPrivacy: false },
+  CA740: { privacy: ['obscure', 'white', 'obscure white'] }, CA640: { privacy: ['obscure', 'rain'], tintPrivacy: false },
+  AW740: { privacy: ['obscure', 'white', 'obscure white'] }, AW640: { privacy: ['obscure', 'rain'], tintPrivacy: false },
+  SGD5570NS: { privacy: ['obscure', 'rain', 'white', 'obscure white'], gray: true, tintRain: false }, SGD5470NS: { privacy: ['obscure', 'rain'], tintRain: false, tintPrivacy: 'no low-E' },
+  SGD670: { privacy: ['obscure', 'rain'], tintRain: false, tintPrivacy: 'no low-E' },
+  SGD5570: { privacy: ['obscure', 'rain', 'white', 'obscure white'], gray: true, tintRain: false }, SGD5470: { privacy: ['obscure', 'rain'], tintRain: false, tintPrivacy: 'no low-E' },
+  FD160: { privacy: ['rain', 'white'], gray: true }, FD5555: { privacy: ['obscure', 'white', 'obscure white'], gray: true }, FD5455: { privacy: ['obscure'], tintPrivacy: 'no low-E' }
 };
 var PGT_ADDS = {
   frame_a2: { part: 'clear anodized frame' }, tint: { part: 'tinted glass' }, tint_dark: { part: 'dark tinted glass' },
@@ -672,8 +710,13 @@ var PGT_ADDS = {
   argon: { part: 'argon' }, grid: { part: 'flat grids' }, sill4_ft: { part: '4" sill riser', by: 'width_ft' }, sgp: { part: 'SGP glass' },
   frame_beige: { part: 'beige frame', by: 'ui' }, frame_dark: { part: 'bronze or black frame', by: 'ui' }, frame_two: { part: 'two-color frame', by: 'ui' }, lowe_shield: { part: 'Energy Shield low-E' }, lowe_none: { part: 'no low-E' }, white_sqft: { part: 'white interlayer', by: 'sqft' },
   grid_lite: { part: 'flat grids', by: 'lite' }, grid_lite_13: { part: '13/16 flat grids', by: 'lite' }, grid_lite_contour: { part: 'contour grids', by: 'lite' }, grid_lite_sdl: { part: 'simulated divided lites', by: 'lite' },
-  bettervue: { part: 'BetterVue mesh' }, handle_pvd: { part: 'satin nickel handle' }, key_lock: { part: 'key lock' }, thumb_lock: { part: 'thumb-turn lock' }, thumb_pvd: { part: 'satin nickel thumb-turn lock' }
+  bettervue: { part: 'BetterVue mesh' }, handle_pvd: { part: 'satin nickel handle' }, key_lock: { part: 'key lock' }, thumb_lock: { part: 'thumb-turn lock' }, thumb_pvd: { part: 'satin nickel thumb-turn lock' },
+  lever_copper: { part: 'Copper Creek lever in place of Baldwin' }, lever_100: { part: 'Series 100 lever' }, lever_contemporary: { part: 'contemporary handle' }
 };
+var PGT_LEVERS = {
+  FD160: { '': 'Baldwin', copper: 'Copper Creek' }, FD5555: { '': 'Series 800', '100': 'Series 100', contemporary: 'Contemporary' }, FD5455: { '': 'Series 800', '100': 'Series 100', contemporary: 'Contemporary' }
+};
+function pgtLever(series, t) { var L = PGT_LEVERS[String(series || '').trim().toUpperCase()] || {}, k = (t || {}).lever || ''; return L[k] ? k : ''; }
 function pgtGlass(series, t) {
   t = t || {};
   var S = PGT_SERIES[String(series || '').trim().toUpperCase()] || {}, mono = t.glass === 't14', usual = pgtUsualCoat(series), vinyl = pgtVinyl(series);
@@ -682,7 +725,7 @@ function pgtGlass(series, t) {
   var typed = String(t.tintText || '').trim(), color = tint === 'other' ? typed : PGT_TINTS[tint] || tint, obscure = /^obscure/.test(privacy), white = /white$/.test(privacy);
   var look = [tint === 'clear' && (obscure || privacy === 'rain') ? '' : color, obscure ? 'obscure' : privacy === 'rain' ? 'rain' : ''].filter(Boolean).join(' ');
   var made = (mono ? '' : 'insulated ') + (S.impact === true ? 'laminated' : S.impact === false ? 'tempered' : '');
-  var argon = !mono && (vinyl || !!t.argon), pattern = String(t.gridText || '').trim() || pgtGridWords(series, t);
+  var always = !!S.argon && !!coat, argon = !mono && (vinyl || always || !!t.argon), pattern = String(t.gridText || '').trim() || pgtGridWords(series, t);
   var grids = t.grid ? (PGT_GRIDS[t.grid] || PGT_GRIDS.flat).words + (pattern ? ' (' + pattern + ')' : '') : '';
   var also = [coat ? PGT_COATS[coat] + ' low-e' : '', argon ? 'argon' : '', white ? 'a white interlayer' : '', t.sgp ? 'SGP interlayer' : '', grids].filter(Boolean);
   var list = also.length > 2 ? also.slice(0, -1).join(', ') + ' and ' + also[also.length - 1] : also.join(' and ');
@@ -690,24 +733,25 @@ function pgtGlass(series, t) {
   var asks = [];
   function ask(col, w) { asks.push({ col: mono ? '' : col, words: w + (mono && /low|Shield|Control/.test(w) ? ' on mono glass' : '') }); }
   if (tint !== 'clear') ask({ gray: 'tint', bronze: 'tint', green: 'tint', azure: 'tint_dark', graylite: 'tint_dark', solarcool: 'tint_dark' }[tint] || '', (color || 'other').toLowerCase() + ' glass');
-  if (obscure) { ask('obscure', 'obscure glass'); asks[asks.length - 1].free = tint !== 'clear' && !!S.obscureInTint; }
+  if (obscure) ask('obscure', 'obscure glass');
   if (privacy === 'rain') ask('rain_sqft', 'rain glass');
   if (white) ask(vinyl ? 'white_sqft' : 'white_inter', 'a white interlayer');
   if (coat && (mono || coat !== usual)) ask({ shield: 'lowe_shield', max: 'lowe_max', solar: 'lowe_solar', gray: 'lowe_gray' }[coat] || '', PGT_COATS[coat]);
-  if (argon && !vinyl) ask('argon', 'argon');
-  if (t.grid) ask(S.kind === 'patio door' ? 'grid' : (PGT_GRIDS[t.grid] || PGT_GRIDS.flat).col, S.kind === 'patio door' || t.grid === 'flat' ? 'flat grids' : PGT_ADDS[(PGT_GRIDS[t.grid] || PGT_GRIDS.flat).col].part);
+  if (argon && !vinyl && !always) ask('argon', 'argon');
+  if (t.grid) { var G = PGT_GRIDS[t.grid] || PGT_GRIDS.flat, byPanel = S.kind === 'patio door' && !vinyl; ask(byPanel ? 'grid' : G.col, byPanel || t.grid === 'flat' ? 'flat grids' : PGT_ADDS[G.col].part); }
   if (t.sgp) ask('sgp', 'SGP glass');
   return { tint: tint, privacy: privacy, coat: coat, mono: mono, words: words, extra: pgtAnd(asks), asks: asks, untyped: tint === 'other' && !typed };
 }
-function pgtGridLites(series, t) {
+function pgtGridLites(series, t, config) {
   var a = Math.floor(Number((t || {}).gridAcross)), d = Math.floor(Number((t || {}).gridDown));
   var kind = pgtKind(series);
-  return a > 0 && d > 0 && a * d > 1 ? a * d * (kind === 'sliding window' || (kind === 'single hung window' && t.gridSash !== 'top') ? 2 : 1) : 0;
+  if (/door/.test(kind)) return a > 0 && d > 0 && a * d > 1 ? a * d * Math.max(1, pgtConfig(config).replace(/[^XOF]/g, '').length) : 0;
+  return a > 0 && d > 0 && a * d > 1 ? a * d * (kind === 'sliding window' || (/hung/.test(kind) && t.gridSash !== 'top') ? 2 : 1) : 0;
 }
 function pgtGridWords(series, t) {
   if (!pgtGridLites(series, t)) return '';
   var kind = pgtKind(series);
-  return Number(t.gridAcross) + ' across x ' + Number(t.gridDown) + ' down' + (kind === 'sliding window' ? ' in each panel' : kind !== 'single hung window' ? '' : t.gridSash === 'top' ? ' in the top sash' : ' in each sash');
+  return Number(t.gridAcross) + ' across x ' + Number(t.gridDown) + ' down' + (kind === 'sliding window' || kind === 'patio door' ? ' in each panel' : kind === 'French door' ? ' in each door' : !/hung/.test(kind) ? '' : t.gridSash === 'top' ? ' in the top sash' : ' in each sash');
 }
 function pgtWont(series, t) {
   var s = String(series || '').trim().toUpperCase(), rule = PGT_GLASS_RULES[s];
@@ -721,16 +765,21 @@ function pgtWont(series, t) {
   if (g.coat === 'solar' && (g.tint !== 'clear' || g.privacy)) return 'SolarControl only goes on clear, see-through glass on the ' + s;
   if (rule.tintRain === false && g.privacy === 'rain' && g.tint !== 'clear') return 'ClearQuote only makes rain glass in clear on the ' + s;
   if (rule.tintPrivacy === false && g.privacy && g.tint !== 'clear') return 'ClearQuote only makes ' + g.privacy + ' glass in clear on the ' + s;
+  if (rule.tintPrivacy === 'no low-E' && g.privacy && g.tint !== 'clear' && g.coat) return 'ClearQuote only makes ' + g.privacy + ' glass on a tint without low-E on the ' + s + ': pick None under Low-E, or clear glass';
   return '';
 }
 function pgtWontAt(series, t, w, h, r) {
   var s = String(series || '').trim().toUpperCase();
   var dark = /^(azure|graylite|solarcool)$/.test(pgtGlass(s, t).tint);
-  if (pgtKind(s) === 'patio door') return dark && h > 137 ? PGT_TINTS[pgtGlass(s, t).tint] + ' glass goes to 137" high on the ' + s : '';
-  if (pgtKind(s) !== 'picture window') return '';
+  if (pgtKind(s) === 'patio door') {
+    if (dark && h > 137) return PGT_TINTS[pgtGlass(s, t).tint] + ' glass goes to 137" high on the ' + s;
+    return pgtVinyl(s) && /white/.test(pgtGlass(s, t).privacy) && ((t || {}).sgp || /SGP/.test(r.glass_desc)) ? 'ClearQuote doesn\'t make a white interlayer on ' + s + ' at ' + formatInches(w) + ' x ' + formatInches(h) + ' (this door ' + ((t || {}).sgp ? 'has' : 'needs') + ' SGP glass)' : '';
+  }
+  if (!/picture|architectural/.test(pgtKind(s))) return '';
   var g = pgtGlass(s, t), size = ' at ' + formatInches(w) + ' x ' + formatInches(h), small = Math.min(w, h), long = Math.max(w, h);
   if (g.privacy && /IGT409T4/.test(r.glass_desc)) return 'ClearQuote doesn\'t make ' + g.privacy + ' glass in the 1/4" glass this window needs' + size;
-  if (/^obscure/.test(g.privacy) && s === 'PW5440' && long > 99) return 'Obscure glass goes to 99" long on the ' + s;
+  if (/^obscure/.test(g.privacy) && /^PW54/.test(s) && long > (s === 'PW5440' ? 99 : 96)) return 'Obscure glass goes to ' + (s === 'PW5440' ? 99 : 96) + '" long on the ' + s;
+  if (/^obscure/.test(g.privacy) && /^AR54/.test(s) && (small > 72 || long > 96)) return 'Obscure glass goes to 72 x 96 on the ' + s;
   if (/^obscure/.test(g.privacy) && /^PW7/.test(s) && (small > 73 || long > 97)) return 'Obscure glass goes to 73 x 97 on the ' + s;
   if (/white/.test(g.privacy) && /SGP/.test(r.glass_desc)) return 'ClearQuote doesn\'t make a white interlayer in the SGP glass this window needs' + size;
   if (/white/.test(g.privacy) && s === 'PW7720A' && small > 58) return 'A white interlayer goes to 58" on the short side on the ' + s;
@@ -741,13 +790,15 @@ function pgtAnd(asks) { return asks.map(function (a) { return a.words; }).join('
 function pgtFrameAsks(series, t) {
   t = t || {};
   var frame = t.frame, vinyl = pgtVinyl(series), asks = [];
-  if (frame && frame !== 'white' && (vinyl || frame === 'clear anodized')) asks.push({ col: vinyl ? { beige: 'frame_beige', bronze: 'frame_dark', black: 'frame_dark' }[frame] || 'frame_two' : 'frame_a2', words: 'a ' + frame + ' frame' });
+  if (frame && frame !== 'white' && (vinyl || frame === 'clear anodized')) asks.push({ col: vinyl ? { beige: 'frame_beige', bronze: 'frame_dark', black: 'frame_dark' }[frame] || (/ \/ /.test(frame) ? 'frame_two' : '') : 'frame_a2', words: 'a ' + frame + ' frame' });
   if (!vinyl && pgtKind(series) === 'patio door' && pgtHandleColor(t) === 'satin nickel') asks.push({ col: 'handle_pvd', words: 'a satin nickel handle' });
-  if (t.sill4) asks.push({ col: 'sill4_ft', words: 'a 4" sill riser' });
-  if (t.keyLock) asks.push({ col: 'key_lock', words: 'a key lock' });
-  if (t.thumbLock) asks.push({ col: !vinyl && pgtHandleColor(t) === 'satin nickel' ? 'thumb_pvd' : 'thumb_lock', words: 'a thumb-turn lock' });
+  var slides = pgtKind(series) === 'patio door';
+  if (t.sill4 && slides) asks.push({ col: 'sill4_ft', words: 'a 4" sill riser' });
+  if (pgtLever(series, t)) asks.push({ col: 'lever_' + pgtLever(series, t), words: PGT_ADDS['lever_' + pgtLever(series, t)].part });
+  if (t.keyLock && slides) asks.push({ col: 'key_lock', words: 'a key lock' });
+  if (t.thumbLock && slides) asks.push({ col: !vinyl && pgtHandleColor(t) === 'satin nickel' ? 'thumb_pvd' : 'thumb_lock', words: 'a thumb-turn lock' });
   var kind = pgtKind(series);
-  if (t.mesh === 'bettervue' && (/door/.test(kind) ? t.boxScreen : /hung|sliding/.test(kind))) asks.push({ col: 'bettervue', words: 'BetterVue mesh' });
+  if (t.mesh === 'bettervue' && (/door/.test(kind) ? t.boxScreen : /hung|sliding|casement|projected/.test(kind))) asks.push({ col: 'bettervue', words: 'BetterVue mesh' });
   return asks;
 }
 function pgtNotPriced(table, series, t) {
@@ -772,8 +823,14 @@ function pgtHandleColor(t) {
 }
 function pgtHardware(items) {
   if (!items.length) return '';
+  var swing = items.filter(function (it) { return pgtKind(it.series) === 'French door'; });
+  if (swing.length) {
+    var kinds = pgtByOpening(swing, function (it) { var k = pgtLever(it.series, it.ln.table); return { copper: 'Copper Creek lever handles', '100': 'Series 100 lever handles', contemporary: 'contemporary handles' }[k] || 'lever handles'; });
+    var levers = 'atin nickel ' + kinds.map(function (g) { return g.text + (kinds.length > 1 ? ' on ' + g.names.map(pgtRoomWords).join(' & ') : ''); }).join(', ') + ' inside & out', others = items.filter(function (it) { return swing.indexOf(it) < 0; });
+    return others.length ? pgtHardware(others) + ' French doors have s' + levers + '.' : 'S' + levers + '.';
+  }
   var doors = items.filter(function (it) { return pgtKind(it.series) === 'patio door'; });
-  if (!doors.length) return 'Stainless steel package' + (items.some(function (it) { return (it.ln.table || {}).mesh === 'bettervue' && /hung|sliding/.test(pgtKind(it.series)); }) ? ', BetterVue screens' : '') + '.';
+  if (!doors.length) return 'Stainless steel package' + (items.some(function (it) { return (it.ln.table || {}).mesh === 'bettervue' && /hung|sliding|casement|projected/.test(pgtKind(it.series)); }) ? ', BetterVue screens' : '') + '.';
   function T(it) { return it.ln.table || {}; }
   function having(words, of) {
     var yes = pgtByOpening(doors, function (it) { return of(T(it)) ? 'yes' : 'no'; }), g = yes.filter(function (x) { return x.text === 'yes'; })[0];
@@ -793,7 +850,7 @@ function pgtDoorSetup(series, t) {
     'anchor group B', t.boxScreen ? 'box screen' + (t.mesh === 'bettervue' ? ', BetterVue mesh' : ', 1816 charcoal mesh') : 'no screen'].join('; ');
 }
 function pgtLeadKey(series) {
-  var by = { 'patio door': 'sliding_door', 'French door': 'french_door', 'single hung window': 'single_hung', 'sliding window': 'sliding_window',
+  var by = { 'patio door': 'sliding_door', 'French door': 'french_door', 'single hung window': 'single_hung', 'double hung window': 'single_hung', 'sliding window': 'sliding_window',
     'picture window': 'picture_window', 'casement window': 'casement', 'projected window': 'casement', 'architectural window': 'architectural' }[pgtKind(series)];
   return by ? 'pgt.lead_time.' + (pgtVinyl(series) ? 'vinyl.' : 'aluminum.') + by : '';
 }
@@ -915,7 +972,7 @@ function pgtMeasuredFrame(text, rates, sizesAre) {
   return { size: Math.max(0, Math.min(large - off, small - Math.min(off, Number(rates.get('pgt.rule.field_gap'))))), spread: large - small };
 }
 function pgtListRows(rows) {
-  var num = ['width_min', 'width_max', 'height_min', 'height_max', 'base', 'glass', 'lowe', 'ss_package', 'box_screen', 'glass_t14', 'hd_rail_per_in', 'min_base', 'ui_min', 'ui_max', 'custom_config', 'max_sqft', 'min_sqft', 'min_sqft_to', 'glass_min'].concat(Object.keys(PGT_ADDS));
+  var num = ['width_min', 'width_max', 'height_min', 'height_max', 'base', 'glass', 'lowe', 'ss_package', 'box_screen', 'glass_t14', 'hd_rail_per_in', 'min_base', 'ui_min', 'ui_max', 'custom_config', 'max_sqft', 'min_sqft', 'min_sqft_to', 'glass_min', 'lite_less_w', 'lite_less_h'].concat(Object.keys(PGT_ADDS));
   return (rows || []).filter(function (r) { return r && r.product; }).map(function (r) {
     var o = {};
     Object.keys(r).forEach(function (k) { o[k] = r[k]; });
@@ -942,10 +999,13 @@ function pgtListPrice(table, spec) {
   var configs = Array.from(new Set(rows.map(function (r) { return r.config; })));
   var cfg = String(spec.config || '').replace(/[\s-]/g, '').toUpperCase();
   cfg = pgtPricedAs(cfg);
+  var named = cfg;
+  if (S.vinyl && pgtShape(series, cfg)) h = pgtShapeHeight(cfg, w, h);
+  cfg = pgtRowConfig(configs, cfg);
   if (configs.length === 1 && configs[0] === '') cfg = '';
   else if (!cfg && configs.length === 1) cfg = configs[0];
   else if (!cfg) return { ok: false, msg: 'enter the config (' + configs.join(', ') + ')' };
-  else if (configs.indexOf(cfg) < 0) return { ok: false, msg: series + ' ' + cfg + ' is not in the price tables (' + configs.join(', ') + ')' };
+  else if (configs.indexOf(cfg) < 0) return { ok: false, msg: series + ' ' + named + ' is not in the price tables (' + configs.join(', ') + ')' };
   var size = formatInches(w) + ' x ' + formatInches(h);
   var r = rows.filter(function (x) {
     return x.config === cfg && w > x.width_min - 0.125 + 1e-9 && w <= x.width_max + 1e-9 && h > x.height_min - 0.125 + 1e-9 && h <= x.height_max + 1e-9 &&
@@ -955,21 +1015,23 @@ function pgtListPrice(table, spec) {
   if (!r) {
     var its = rows.filter(function (x) { return x.config === cfg && x.base !== null; }), all = function (k, pick) { return formatInches(pick.apply(null, its.map(function (x) { return x[k]; }))); };
     var united = its.length && its.every(function (x) { return x.ui_max; }) ? ', width plus height up to ' + all('ui_max', Math.max) : '';
-    return { ok: false, outside: true, msg: series + (cfg ? ' ' + cfg : '') + ' ' + size + ' is outside the price tables. ' + series + ' is a ' + pgtKind(series) +
+    return { ok: false, outside: true, msg: series + (cfg ? ' ' + named : '') + ' ' + size + ' is outside the price tables. ' + series + ' is a ' + pgtKind(series) +
       (its.length ? ', priced ' + all('width_min', Math.min) + ' to ' + all('width_max', Math.max) + ' wide and ' + all('height_min', Math.min) + ' to ' + all('height_max', Math.max) + ' high' + united : '') +
-      (pgtSizeWrong(pgtSizes(series, cfg), w, h) ? '. ClearQuote makes it ' + pgtSizeWords(pgtSizes(series, cfg)) : '') };
+      (pgtSizeWrong(pgtSizes(series, named), w, h) ? '. ClearQuote makes it ' + pgtSizeWords(pgtSizes(series, named)) : '') };
   }
-  if (r.base === null) return { ok: false, msg: series + (cfg ? ' ' + cfg : '') + ' ' + size + ' is not offered in AGM\'s usual config' + (r.note ? ' (' + r.note + ')' : '') };
+  if (r.base === null) return { ok: false, msg: series + (cfg ? ' ' + named : '') + ' ' + size + ' is not offered in AGM\'s usual config' + (r.note ? ' (' + r.note + ')' : '') };
   var wont = pgtWont(series, o);
   wont = wont || pgtWontAt(series, o, w, h, r);
   if (wont) return { ok: false, msg: wont };
   var glassPicked = pgtGlass(series, o), asks = glassPicked.asks.concat(pgtFrameAsks(series, o));
-  var none = asks.filter(function (a) { return !a.col || r[a.col] === null || r[a.col] === undefined || h > (PGT_ADDS[a.col].maxHeight || Infinity); });
+  var made = r.lite_less_w ? pgtMadeGlass(table, r, glassPicked, o, w, h) : null;
+  if (made) asks = asks.filter(function (a) { return /^(rain_sqft|grid|frame|lever)/.test(a.col) || !a.col; });
+  var none = asks.filter(function (a) { return !a.col || r[a.col] === null || r[a.col] === undefined || h > (PGT_ADDS[a.col].maxHeight || Infinity) - (pgtVinyl(series) ? 2 : 0); });
   var never = none.filter(function (a) { return PGT_ADDS[a.col] && PGT_ADDS[a.col].limited && rows.some(function (x) { return typeof x[a.col] === 'number'; }); });
   if (o.sgp && glassPicked.privacy && /white/.test(glassPicked.privacy) && !never.length) never = asks.filter(function (a) { return a.col === 'white_inter'; });
   if (never.length) return { ok: false, msg: 'ClearQuote doesn\'t make ' + pgtAnd(never) + ' on ' + series + ' at ' + size + (never.some(function (a) { return a.col === 'white_inter'; }) ? ' (this ' + (door ? 'door' : 'window') + ' ' + (o.sgp ? 'has' : 'needs') + ' SGP glass)' : '') };
   if (none.length) return { ok: false, msg: pgtAnd(none) + ' is not in the price tables for ' + series + (pgtNotPriced(rows, series, o) ? '' : ' at ' + size) };
-  var lites = pgtGridLites(series, o);
+  var lites = pgtGridLites(series, o, cfg);
   if (!lites && asks.some(function (a) { return PGT_ADDS[a.col].by === 'lite'; })) return { ok: false, msg: 'grids: enter how many lites across and down' };
   var sq = r.price_by === 'sqft' ? w * h / 144 : 1;
   var parts = [], notes = [];
@@ -980,15 +1042,20 @@ function pgtListPrice(table, spec) {
   if (r.min_base !== null && w >= 14 && h >= 14 && base < r.min_base) { base = r.min_base; notes.push('minimum charge ' + r.min_base); }
   part('base', base);
   var glass = o.glass || 'standard';
-  if (glass === 't14') {
+  if (made) {
+    part('glass, ' + r.glass_desc, made.amount);
+    if (glassPicked.coat === 'solar') part(PGT_ADDS.lowe_solar.part, r.lowe_solar * w * h / 144);
+    if (made.custom) notes.push('ClearQuote charges this glass as made to order');
+  } else if (glass === 't14') {
     if (r.glass_t14 === null) return { ok: false, msg: 'mono glass is not in the price tables for ' + series + ': type the ClearQuote cost' };
     part('mono glass, 1/4 tempered', r.glass_t14 * sq);
   } else {
     part('glass, ' + r.glass_desc, (r.glass || 0) * sq + (r.glass_min || 0) * Math.max(sq, r.min_sqft || 0));
     if (glassPicked.coat && glassPicked.coat === pgtUsualCoat(series)) part(PGT_COATS[glassPicked.coat] + ' low-E', (r.lowe || 0) * charged);
     if (!glassPicked.coat && r.lowe_none) part(PGT_ADDS.lowe_none.part, r.lowe_none);
+    if (!glassPicked.coat && r.lowe_none_ui) part(PGT_ADDS.lowe_none.part, -Math.round(-r.lowe_none_ui * (w + h)));
   }
-  asks.forEach(function (a) { var by = PGT_ADDS[a.col].by; part(PGT_ADDS[a.col].part, (a.free ? 0 : r[a.col]) * (by === 'sqft' ? w * h / 144 : r.price_by === 'sqft' && a.col !== 'argon' && !by ? (/^(obscure|white_inter)$/.test(a.col) ? Math.max(sq, r.min_sqft || 0) : charged) : by === 'width_ft' ? w / 12 : by === 'ui' ? w + h : by === 'lite' ? lites : 1)); });
+  asks.forEach(function (a) { var by = PGT_ADDS[a.col].by; part(PGT_ADDS[a.col].part, r[a.col] * (by === 'sqft' ? w * h / 144 : r.price_by === 'sqft' && a.col !== 'argon' && !by ? (/^(obscure|white_inter)$/.test(a.col) ? Math.max(sq, r.min_sqft || 0) : charged) : by === 'width_ft' ? w / 12 : by === 'ui' ? w + h : by === 'lite' ? lites : 1)); });
   if (r.ss_package) part(door ? 'stainless rollers' : 'stainless package', r.ss_package);
   if (o.boxScreen && door) {
     if (r.box_screen === null) return rows.some(function (x) { return x.box_screen !== null; }) ? { ok: false, noScreen: true, msg: 'ClearQuote doesn\'t make a box screen for a ' + series + ' this big (' + size + ')' } : { ok: false, msg: 'a box screen is not priced for ' + series };
@@ -1003,6 +1070,14 @@ function pgtListPrice(table, spec) {
   if (r.note && !/sub-band/.test(r.note)) notes.push(r.note);
   var list = money(parts.reduce(function (a, p) { return a + p.amount; }, 0));
   return { ok: true, list: list, parts: parts, notes: notes, row: r, config: cfg };
+}
+function pgtMadeGlass(table, r, g, t, w, h) {
+  var rows = table.filter(function (x) { return x.product === r.product + ' GLASS'; }), leaves = r.config.length;
+  var key = [g.tint, g.coat || 'none'].concat(g.privacy ? [g.privacy] : [], t.sgp ? ['sgp'] : []).join('+').toUpperCase();
+  var own = rows.filter(function (x) { return x.config === key; })[0], made = rows.filter(function (x) { return x.config === 'CUSTOM'; })[0];
+  var feet = Math.ceil((w - r.lite_less_w) / leaves * (h - r.lite_less_h) / 144 - 1e-9);
+  if (own) return { amount: money(own.base * feet) * leaves, custom: false };
+  return made ? { amount: money(made.base * feet * leaves + made.glass + (g.coat ? made.lowe : 0)), custom: true } : null;
 }
 function pricePgtOption(job, opt, rates, list, mulls) {
   var checks = [];
@@ -1287,7 +1362,7 @@ function pgtProposal(job, opt, ops, rates, red, yellow, seriesText) {
     var each = used.map(function (o) {
       var i = (job.openings || []).indexOf(o);
       return (used.length > 1 ? (o.room || 'Opening') + ': ' : (kind.charAt(0).toUpperCase() + kind.slice(1) + ' to be ')) +
-        'approx. {size' + (i + 1) + '}' + (o.config ? ', ' + o.config : '');
+        'approx. {size' + (i + 1) + '}' + pgtSaysConfig(ops[used.indexOf(o)].items[0], o.config);
     });
     scope = 'Remove & dispose of existing, furnish and install (' + n + ') ' + (S ? (S.impact ? 'hurricane impact rated ' : 'non-impact rated ') : '') +
       kind + (n > 1 ? 's' : '') + (rooms.length ? ' in ' + Array.from(new Set(rooms)).join(' & ') : '') + '. ' + each.join('; ') + '.';
@@ -1328,7 +1403,7 @@ function pgtProposal(job, opt, ops, rates, red, yellow, seriesText) {
   var what = function (op) { return op.lay.multi ? 'OPENING' : op.items[0] && /window/.test(pgtKind(op.items[0].series)) ? 'WINDOW' : 'DOOR'; };
   var typedLabel = P.price_label ? String(P.price_label).trim().replace(/:$/, '').toUpperCase() : '';
   var names = ops.map(function (op) {
-    var room = String(op.o.room || 'PATIO').toUpperCase();
+    var room = String(op.o.room || (op.items[0] && pgtKind(op.items[0].series) === 'French door' ? 'FRENCH' : 'PATIO')).toUpperCase();
     return /\b(DOORS?|WINDOWS?|OPENINGS?)\b/.test(room) ? room : room + ' ' + what(op);
   });
   var eachLabels = names.map(function (nm, i) {
@@ -1339,6 +1414,9 @@ function pgtProposal(job, opt, ops, rates, red, yellow, seriesText) {
     sizes: sizes, headLabel: typedLabel || names[0] || 'PATIO DOOR', eachLabels: eachLabels,
     allLabel: typedLabel || (n === 2 ? 'BOTH ' : 'ALL ' + n + ' ') + (whats.length === 1 ? whats[0] : 'OPENING') + 'S',
     optionLabel: (job.options || []).length > 1 ? ', OPTION ' + (opt.key || '') + ' - ' + (opt.label || 'PGT ' + seriesText) : '' });
+}
+function pgtSaysConfig(it, config) {
+  return !config ? '' : ', ' + (it && pgtKind(it.series) === 'French door' && /^X{1,2}$/.test(pgtConfig(config)) ? (pgtConfig(config) === 'X' ? 'single door' : 'pair of doors') : it && pgtShape(it.series, config) || config);
 }
 function pgtPartsWording(job, ops) {
   function many(n, what) { return '(' + n + ') ' + what + (n > 1 ? 's' : ''); }
@@ -1354,9 +1432,9 @@ function pgtPartsWording(job, ops) {
   var count = tally(all.map(function (it) { return { text: kindOf(it), n: it.qty }; })).map(function (x) { return many(x.n, x.text); }).join(' & ');
   var each = ops.map(function (op) {
     var name = op.o.room || 'Opening', size = 'approx. {size' + ((job.openings || []).indexOf(op.o) + 1) + '}';
-    if (!op.lay.multi) return name + ': ' + size + (op.o.config ? ', ' + op.o.config : '');
+    if (!op.lay.multi) return name + ': ' + size + pgtSaysConfig(op.items[0], op.o.config);
     var units = op.items.filter(function (it) { return !it.mull; }).map(function (it) {
-      return { group: op.lay.units[it.unit].group, text: pgtKind(it.series) + (/X/i.test(it.config) ? ' ' + it.config.toUpperCase() : ''), n: 1 };
+      return { group: op.lay.units[it.unit].group, text: pgtKind(it.series) + (pgtShape(it.series, it.config) ? ', ' + pgtShape(it.series, it.config) : /X/i.test(it.config) ? ' ' + it.config.toUpperCase() : ''), n: 1 };
     });
     var groups = [];
     units.forEach(function (u) { (groups[u.group] = groups[u.group] || []).push(u); });
@@ -1390,9 +1468,9 @@ function pricePgt(job, rates, list, mulls) {
   };
 }
 if (typeof module !== 'undefined') {
-  module.exports = { PGT_ENGINE_VERSION: PGT_ENGINE_VERSION, PGT_SERIES: PGT_SERIES, pgtCustomerKey: pgtCustomerKey,
+  module.exports = { PGT_ENGINE_VERSION: PGT_ENGINE_VERSION, PGT_SERIES: PGT_SERIES, PGT_SHAPES: PGT_SHAPES, pgtShape: pgtShape, pgtCustomerKey: pgtCustomerKey,
     pricePgt: pricePgt, pricePgtOption: pricePgtOption, pgtDiscount: pgtDiscount, pgtListRows: pgtListRows, pgtListPrice: pgtListPrice,
-    pgtLayout: pgtLayout, pgtFrameSize: pgtFrameSize, pgtMeasuredFrame: pgtMeasuredFrame, pgtRoomWords: pgtRoomWords, pgtTakeOff: pgtTakeOff, pgtMullKey: pgtMullKey, pgtMullSize: pgtMullSize, pgtMullWidth: pgtMullWidth, pgtMullRows: pgtMullRows, pgtMullPrice: pgtMullPrice, pgtKind: pgtKind,
+    pgtLayout: pgtLayout, pgtFrameSize: pgtFrameSize, pgtMeasuredFrame: pgtMeasuredFrame, pgtRoomWords: pgtRoomWords, pgtTakeOff: pgtTakeOff, pgtMullKey: pgtMullKey, pgtMullSize: pgtMullSize, pgtMullWidth: pgtMullWidth, pgtMullRows: pgtMullRows, pgtMullPrice: pgtMullPrice, pgtKind: pgtKind, pgtSeriesList: pgtSeriesList,
     PGT_TINTS: PGT_TINTS, PGT_COATS: PGT_COATS, PGT_FRAMES: PGT_FRAMES, pgtUsualCoat: pgtUsualCoat, pgtGlass: pgtGlass, pgtFrameAsks: pgtFrameAsks, pgtNotPriced: pgtNotPriced, PGT_PRIVACY: PGT_PRIVACY, PGT_ADDS: PGT_ADDS, PGT_GRIDS: PGT_GRIDS, PGT_GLASS_RULES: PGT_GLASS_RULES, PGT_SIZES: PGT_SIZES, pgtSizes: pgtSizes, pgtSizeWords: pgtSizeWords, pgtSizeLines: pgtSizeLines, pgtSizeWrong: pgtSizeWrong, pgtGridLites: pgtGridLites, pgtWont: pgtWont, pgtWontAt: pgtWontAt, pgtHardware: pgtHardware, pgtDoorSetup: pgtDoorSetup, pgtHandleColor: pgtHandleColor, pgtLeadKey: pgtLeadKey, pgtDay: pgtDay };
 }
 
@@ -1511,8 +1589,9 @@ function pgtSheetInputs(job, opt, item, rates) {
 var PGT_TMK = { tab: 'TMK breakdown', firstRow: 47, maxRows: 24 };
 function pgtPanels(series, config) {
   var S = PGT_SERIES[String(series || '').toUpperCase()], kind = S ? S.kind : 'patio door';
+  if (kind === 'architectural window') return 1;
   var m = String(config || '').toUpperCase().replace(/[^A-Z]/g, '').match(/^[XOFP]+/);
-  return m ? m[0].length : /patio|French|sliding|single hung/.test(kind) ? 2 : 1;
+  return m ? m[0].length : /patio|French|sliding|hung/.test(kind) ? 2 : 1;
 }
 function pgtTmkTemplate() {
   var g = pgtGrid(7), put = g.put, _, r, a = PGT_TMK.firstRow, z = a + PGT_TMK.maxRows - 1, tot = z + 1;
@@ -2966,7 +3045,7 @@ function historyPgtState(rows, save, today, size) {
   if (!job || !Array.isArray(job.openings) || !job.openings.length || !Array.isArray(job.options) || !job.options.length)
     throw new Error('This save has no sizes in the quotes log, so it can\'t be reopened. Its job folder has the estimate.');
   const text = v => v === null || v === undefined ? '' : String(v), caps = v => text(v).trim().toUpperCase(), dim = v => typeof v === 'number' && size ? size(v) : text(v);
-  const glass = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'privacy', 'argon', 'grid', 'gridText', 'gridAcross', 'gridDown', 'gridSash', 'sgp', 'frame', 'handle', 'boxScreen', 'screenAdd', 'mesh', 'sill4', 'keyLock', 'thumbLock'], unitId = (i, n) => 'uh' + i + 'n' + n;
+  const glass = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'privacy', 'argon', 'grid', 'gridText', 'gridAcross', 'gridDown', 'gridSash', 'sgp', 'frame', 'handle', 'lever', 'boxScreen', 'screenAdd', 'mesh', 'sill4', 'keyLock', 'thumbLock'], unitId = (i, n) => 'uh' + i + 'n' + n;
   const c = job.customer || {}, lead = job.leadTime || {}, P = Object.assign({}, job.proposal);
   const openings = job.openings.map((o, i) => {
     const typed = o.measured || {}, opening = typed.width !== undefined || typed.height !== undefined; let n = 0;
@@ -3045,7 +3124,7 @@ const barsOf = () => { const seen = {}; (mullTable || []).forEach(r => { seen[r.
 function barPicked(m) { const b = barsOf().find(x => x.size === pgtMullSize(m.mull)); m.mullWidth = m.mull ? formatInches(pgtMullWidth(m.mull)) : ''; if (b && !b.colors.includes(m.mullColor)) m.mullColor = 'W'; }
 const blankOption = n => ({ key: String(n), series: '', sers: {}, label: '', costs: {}, lists: {}, off: {}, tbl: {}, units: {}, mulls: {}, extras: [], sealant: '', screws: '' });
 const TBL = { lowe: true, boxScreen: false, hdRail: false, glass: 'standard' };
-const GLASS = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'privacy', 'argon', 'grid', 'gridText', 'gridAcross', 'gridDown', 'gridSash', 'sgp', 'frame', 'handle', 'boxScreen', 'screenAdd', 'mesh', 'sill4', 'keyLock', 'thumbLock'];
+const GLASS = ['glass', 'lowe', 'coat', 'tint', 'tintText', 'privacy', 'argon', 'grid', 'gridText', 'gridAcross', 'gridDown', 'gridSash', 'sgp', 'frame', 'handle', 'lever', 'boxScreen', 'screenAdd', 'mesh', 'sill4', 'keyLock', 'thumbLock'];
 const glassIn = t => Object.fromEntries(GLASS.filter(k => t && t[k] !== undefined).map(k => [k, t[k]]));
 const tblOf = (o, i) => isUnit(i) ? Object.assign({}, TBL, glassIn((o.tbl || {})[S.openings.findIndex(x => unitsOf(x).some(u => u.id === i))]), unitOf(o, i).tbl) : Object.assign({}, TBL, (o.tbl || {})[i]);
 const isUnit = ref => String(ref).charAt(0) === 'u';
@@ -3099,10 +3178,12 @@ function undo() {
   if (same) { bindJobValues(); setStep(S.step); reshaped(); $('qMsg').textContent = Q_HINT; } else boot();
   headerUndo(hist.length);
 }
+const packList = list => list && list.length ? { cols: Object.keys(list[0]), rows: list.map(o => Object.values(o)) } : null;
+const unpackList = p => Array.isArray(p) ? p : p.rows.map(v => { const o = {}; p.cols.forEach((k, i) => { o[k] = v[i]; }); return o; });
 let rates = null, rateNote = '', listTable = null, mullTable = null, ratesReady = null;
 function ratesFrom(common, pgt) { return makeRates(common).merge(makeRates(pgt)); }
 if (window.AGM_PGT_RATES) { rates = ratesFrom(AGM_PGT_RATES.common, AGM_PGT_RATES.pgt); listTable = pgtListRows(AGM_PGT_RATES.list || []); mullTable = pgtMullRows(AGM_PGT_RATES.mulls || []); rateNote = 'built-in ' + AGM_PGT_RATES.asOf; }
-else { try { const s = JSON.parse(localStorage.getItem(LIVEKEY) || 'null'); if (s) { rates = ratesFrom(s.common, s.pgt); listTable = s.list ? pgtListRows(s.list) : null; mullTable = s.mulls ? pgtMullRows(s.mulls) : null; rateNote = 'saved Sheets ' + s.at; } } catch (e) {   } }
+else { try { const s = JSON.parse(localStorage.getItem(LIVEKEY) || 'null'); if (s) { rates = ratesFrom(s.common, s.pgt); listTable = s.list ? pgtListRows(unpackList(s.list)) : null; mullTable = s.mulls ? pgtMullRows(s.mulls) : null; rateNote = 'saved Sheets ' + s.at; } } catch (e) {   } }
 const sheetRows = rows => (rows || []).slice(1).filter(r => r && r[0]).map(r => ({ key: r[0], value: sheetNum(r[3]), status: r[5] || 'Confirmed' }));
 const sheetTable = rows => { const h = (rows || [])[0] || []; return (rows || []).slice(1).filter(r => r && r[0]).map(r => { const o = {}; h.forEach((k, i) => { o[k] = sheetNum(r[i] == null ? '' : r[i]); }); return o; }); };
 async function loadLiveRates() {
@@ -3117,7 +3198,7 @@ async function loadLiveRates() {
     try { mulls = sheetTable(vals(await mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: AGM_SHEETS.pgt, range: "'ClearQuote mulls'!A1:K" }))); } catch (e) {   }
     mullTable = mulls && mulls.length ? pgtMullRows(mulls) : null;
     rates = ratesFrom(common, pgt); listTable = list && list.length ? pgtListRows(list) : null; rateNote = 'Sheets ' + new Date().toLocaleDateString();
-    try { localStorage.setItem(LIVEKEY, JSON.stringify({ at: new Date().toLocaleDateString(), common, pgt, list, mulls })); } catch (e) {   }
+    try { localStorage.setItem(LIVEKEY, JSON.stringify({ at: new Date().toLocaleDateString(), common, pgt, list: packList(list), mulls })); } catch (e) {   }
   } catch (e) { if (!rates) note('Could not load the rates: ' + ((e && e.message) || e), true); }
   reshaped();
 }
@@ -3282,24 +3363,43 @@ const TEMPLATES = {
     ...PGT_LAYOUTS['patio door'].map(LAYOUT),
     { id: 'tr', name: 'Transom over door', rows: [['F'], ['XO']] }, { id: 'sr', name: 'Door, window on the right', rows: [['XO', 'F']] },
     { id: 'sl', name: 'Door, window on the left', rows: [['F', 'XO']] }],
+  'French door': PGT_LAYOUTS['French door'].map(c => Object.assign(LAYOUT(c), { name: c === 'X' ? 'Single door' : 'Pair of doors' })),
   'sliding window': PGT_LAYOUTS['sliding window'].map(LAYOUT),
+  'architectural window': PGT_LAYOUTS['architectural window'].map(c => Object.assign(LAYOUT(c), { name: PGT_SHAPES[c].charAt(0).toUpperCase() + PGT_SHAPES[c].slice(1) })),
   'picture window': [
     FIXED, { id: 'f2', name: 'Two side by side', rows: [['F', 'F']] }, { id: 'f3', name: 'Three side by side', rows: [['F', 'F', 'F']] },
     { id: 'v2', name: 'One over one', rows: [['F'], ['F']] }]
 };
 const templatesFor = series => TEMPLATES[pgtKind(series)] || [Object.assign({}, FIXED, { name: 'One ' + pgtKind(series) })];
 const shapeOf = o => o.multi ? o.multi.dir + ':' + o.multi.groups.map(g => g.map(u => isDoorUnit(u) ? 'XO' : pgtConfig(u.config).replace(/^O$/, 'F')).join(',')).join('/') : pgtConfig(o.config);
-const isDoorUnit = u => /X/.test(pgtConfig(u.config));
+const isDoorUnit = u => /X/.test(pgtConfig(u.config)) && !PGT_SHAPES[pgtConfig(u.config)];
 const doorIn = o => pgtConfig((unitsOf(o).find(isDoorUnit) || {}).config);
 const shapeOfT = t => t.rows ? 'rows:' + t.rows.map(g => g.join(',')).join('/') : t.config;
-const isWindowKind = series => !/^(patio door|sliding window)$/.test(pgtKind(series));
+const isWindowKind = series => !/^(patio door|French door|sliding window)$/.test(pgtKind(series));
 const pickedTemplate = (o, series) => templatesFor(series).find(t => shapeOfT(t) === shapeOf(o)) || null;
+function shapePath(code, x, y, w, h) {
+  const n = v => Math.round(v * 10) / 10, P = pts => 'M' + pts.map(([a, b]) => n(x + a * w) + ' ' + n(y + b * h)).join('L') + 'Z';
+  const M = (a, b) => 'M' + n(x + a * w) + ' ' + n(y + b * h), L = (a, b) => 'L' + n(x + a * w) + ' ' + n(y + b * h), A = (rx, ry, a, b) => `A${n(rx * w)} ${n(ry * h)} 0 0 1 ${n(x + a * w)} ${n(y + b * h)}`;
+  const oval = M(0, .5) + A(.5, .5, .5, 0) + A(.5, .5, 1, .5) + A(.5, .5, .5, 1) + A(.5, .5, 0, .5) + 'Z', pill = M(.3, 0) + L(.7, 0) + A(.3, .5, 1, .5) + A(.3, .5, .7, 1) + L(.3, 1) + A(.3, .5, 0, .5) + A(.3, .5, .3, 0) + 'Z';
+  return { HC: M(0, 1) + A(.5, 1, .5, 0) + A(.5, 1, 1, 1) + 'Z', QC: M(0, 1) + A(1, 1, 1, 0) + L(1, 1) + 'Z', FC: oval, OV: oval, EL: M(0, 1) + A(.5, 1, .5, 0) + A(.5, 1, 1, 1) + 'Z', HEL: M(0, 1) + A(1, 1, 1, 0) + L(1, 1) + 'Z',
+    AR: M(0, 1) + L(0, .45) + A(.5, .45, .5, 0) + A(.5, .45, 1, .45) + L(1, 1) + 'Z', HAR: M(0, 1) + L(0, .6) + A(1, .6, 1, 0) + L(1, 1) + 'Z',
+    EB: M(0, 1) + L(0, .3) + `Q${n(x + w / 2)} ${n(y - h * .3)} ${n(x + w)} ${n(y + h * .3)}` + L(1, 1) + 'Z', HEB: M(0, 1) + L(0, .35) + `Q${n(x + w * .5)} ${n(y)} ${n(x + w)} ${n(y)}` + L(1, 1) + 'Z',
+    FN: M(0, 1) + `Q${n(x + w / 2)} ${n(y - h)} ${n(x + w)} ${n(y + h)}Z`, HFN: M(0, 1) + `Q${n(x + w * .5)} ${n(y)} ${n(x + w)} ${n(y)}` + L(1, 1) + 'Z', HD: pill, HHD: M(0, 1) + A(.4, 1, .4, 0) + L(1, 0) + L(1, 1) + 'Z',
+    GT: M(0, 1) + L(0, .5) + `Q${n(x + w * .08)} ${n(y + h * .15)} ${n(x + w / 2)} ${n(y)}Q${n(x + w * .92)} ${n(y + h * .15)} ${n(x + w)} ${n(y + h * .5)}` + L(1, 1) + 'Z',
+    OC: P([[.29, 0], [.71, 0], [1, .29], [1, .71], [.71, 1], [.29, 1], [0, .71], [0, .29]]), HX: P([[.25, 0], [.75, 0], [1, .5], [.75, 1], [.25, 1], [0, .5]]), TI: P([[.5, 0], [1, 1], [0, 1]]),
+    PP: P([[.5, 0], [1, .4], [1, 1], [0, 1], [0, .4]]), TZ: P([[0, .4], [1, 0], [1, 1], [0, 1]]), '5TZ': P([[0, .45], [.5, 0], [1, 0], [1, 1], [0, 1]]) }[code] || P([[0, 0], [1, 0], [1, 1], [0, 1]]);
+}
 function paneSvg(series, config, x, y, w, h) {
   const r = v => Math.round(v * 10) / 10, kind = pgtKind(series), letters = (config || '').toUpperCase().replace(/[^XOF]/g, '').split('');
   const pane = (px, py, pw, ph) => `<rect x="${r(px)}" y="${r(py)}" width="${r(pw)}" height="${r(ph)}" fill="var(--glass)" stroke="var(--blue)" stroke-width="1.5"/>`;
-  if (kind === 'single hung window') return pane(x, y, w, h / 2) + pane(x, y + h / 2, w, h / 2) + `<path d="M${r(x + w / 2)} ${r(y + h * .86)}v${r(-h * .2)}m-4 5 4-5 4 5" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+  if (/hung/.test(kind)) return pane(x, y, w, h / 2) + pane(x, y + h / 2, w, h / 2) + `<path d="M${r(x + w / 2)} ${r(y + h * .86)}v${r(-h * .2)}m-4 5 4-5 4 5${kind === 'double hung window' ? `M${r(x + w / 2)} ${r(y + h * .14)}v${r(h * .2)}m-4 -5 4 5 4 -5` : ''}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
   if (kind === 'casement window' || kind === 'projected window') return pane(x, y, w, h) + `<path d="${kind === 'casement window' ? `M${r(x + w)} ${r(y)}L${r(x)} ${r(y + h / 2)}L${r(x + w)} ${r(y + h)}` : `M${r(x)} ${r(y + h)}L${r(x + w / 2)} ${r(y)}L${r(x + w)} ${r(y + h)}`}" fill="none" stroke="var(--mute)" stroke-dasharray="4 3"/>`;
+  if (kind === 'architectural window') return `<path d="${shapePath(pgtConfig(config), x, y, w, h)}" fill="var(--glass)" stroke="var(--blue)" stroke-width="1.5" stroke-linejoin="round"/>`;
   const list = letters.length ? letters : ['F'], pw = w / list.length;
+  if (kind === 'French door') return list.map((c, i) => {
+    const px = x + i * pw, hinge = i < list.length / 2 ? px : px + pw, open = i < list.length / 2 ? px + pw : px;
+    return pane(px, y, pw, h) + `<path d="M${r(open)} ${r(y)}L${r(hinge)} ${r(y + h / 2)}L${r(open)} ${r(y + h)}" fill="none" stroke="var(--mute)" stroke-dasharray="4 3"/>`;
+  }).join('');
   return list.map((c, i) => {
     const px = x + i * pw, cx = px + pw / 2, cy = y + h * .3, a = Math.min(9, pw * .28);
     if (c !== 'X') return pane(px, y, pw, h);
@@ -3321,14 +3421,16 @@ function templatePic(t, series, doorCfg) {
   return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}</svg>`;
 }
 const layoutsFor = series => PGT_LAYOUTS[series ? pgtKind(series) : 'patio door'] || [];
-const byPanels = list => [2, 3, 4].map(n => ({ n, list: list.filter(c => c.length === n) })).filter(g => g.list.length);
+const byPanels = list => [1, 2, 3, 4].map(n => ({ n, list: list.filter(c => c.length === n) })).filter(g => g.list.length);
+const isFrench = series => pgtKind(series) === 'French door';
+const panelsWord = (n, series) => isFrench(series) ? (n === 1 ? 'Single door' : 'Pair of doors') : n + ' panels';
 const typedPrice = (series, c) => pgtLayoutPriced(listTable, series, c) === false;
 function laysHtml(x, series, now) {
   const all = templatesFor(series), door = x.multi && now ? doorIn(x) : '';
   const pics = list => `<div class="lays">${list.map(t => `<button type="button" data-tpl="${t.id}" aria-pressed="${t === now}">${templatePic(t, series, door)}<span>${esc(t.name)}</span>${t.config && typedPrice(series, t.config) ? '<small>type the ClearQuote price</small>' : ''}</button>`).join('')}</div>`;
-  if (!layoutsFor(series).length) return pics(all);
+  if (!layoutsFor(series).length || pgtKind(series) === 'architectural window') return pics(all);
   const rows = all.filter(t => t.rows);
-  return byPanels(layoutsFor(series)).map(g => `<p class="sub">${g.n} panels</p>${pics(all.filter(t => g.list.includes(t.config)))}`).join('') +
+  return byPanels(layoutsFor(series)).map(g => `${isFrench(series) ? '' : `<p class="sub">${g.n} panels</p>`}${pics(all.filter(t => g.list.includes(t.config)))}`).join('') +
     (rows.length ? `<p class="sub">Door with a window</p>${pics(rows)}` : '') +
     (door ? `<p class="sub">The door in it</p><div class="seg" role="group" aria-label="Layout of the door">${layoutsFor(series).map(c => `<button type="button" data-doorin="${c}" aria-pressed="${c === door}">${c}</button>`).join('')}</div>` : '');
 }
@@ -3339,7 +3441,7 @@ function configHtml(at, ref, label, series) {
   const layouts = list.length ? list : PGT_LAYOUTS['patio door'], known = c === '' ? !at.other : layouts.includes(c) || (unit && /^[FO]$/.test(c));
   const opt = (v, t, on) => `<option value="${v}" ${on ? 'selected' : ''}>${t}</option>`;
   return `<label class="f">${label}<select data-cfg="${ref}">${known && c === '' ? opt('', 'Pick', true) : ''}${unit ? opt('F', 'Fixed', known && /^[FO]$/.test(c)) : ''}
-    ${byPanels(layouts).map(g => `<optgroup label="${g.n} panels">${g.list.map(v => opt(v, v + (typedPrice(series, v) ? ' (type the ClearQuote price)' : ''), known && v === c)).join('')}</optgroup>`).join('')}
+    ${pgtKind(series) === 'architectural window' ? list.map(v => opt(v, PGT_SHAPES[v].charAt(0).toUpperCase() + PGT_SHAPES[v].slice(1) + (typedPrice(series, v) ? ' (type the ClearQuote price)' : ''), v === c)).join('') : byPanels(layouts).map(g => `<optgroup label="${panelsWord(g.n, series)}">${g.list.map(v => opt(v, v + (typedPrice(series, v) ? ' (type the ClearQuote price)' : ''), known && v === c)).join('')}</optgroup>`).join('')}
     ${opt('?', 'Other', !known)}</select></label>` + (known ? '' : box(label + ', typed', 'XXXX'));
 }
 const cfgAt = ref => { const [i, g, n] = ref.split('.'); return g === undefined ? S.openings[+i] : S.openings[+i].multi.groups[+g][+n]; };
@@ -3367,7 +3469,7 @@ function renderProduct() {
   if (!(S.op < S.openings.length)) S.op = 0;
   const o = S.options[S.active], x = S.openings[S.op], series = seriesOf(o, S.op);
   const mat = matPick || (series ? (pgtVinyl(series) ? 'vinyl' : 'aluminum') : '');
-  const cards = impact => Object.keys(PGT_SERIES).filter(s => !!PGT_SERIES[s].vinyl === (mat === 'vinyl') && PGT_SERIES[s].impact === impact)
+  const cards = impact => pgtSeriesList([series]).filter(s => !!PGT_SERIES[s].vinyl === (mat === 'vinyl') && PGT_SERIES[s].impact === impact)
     .map(s => `<button type="button" data-series="${s}" aria-pressed="${s === series}"><b>${s}</b><span>${esc(kindName(PGT_SERIES[s].kind))}</span>${sizeRange(s).map(t => `<small>${esc(t)}</small>`).join('')}${listTable && !inTable(s) ? '<small>type the ClearQuote price</small>' : ''}</button>`).join('');
   const now = pickedTemplate(x, series), used = S.options.length > 1 ? ' Every option shares it.' : '';
   $('product').innerHTML = `
@@ -3380,7 +3482,7 @@ function renderProduct() {
       <p class="sub">Non-impact</p><div class="series">${cards(false)}</div>
       <details class="other"${series && !PGT_SERIES[series] ? ' open' : ''}><summary>Another series</summary><label class="f">Series<input id="otherSeries" value="${esc(series && !PGT_SERIES[series] ? series : '')}" autocomplete="off" placeholder="As in ClearQuote"></label></details>` : ''}
     ${series && !matPick ? `<h3>3. ${/door/i.test(pgtKind(series)) ? 'Door' : 'Window'} layout</h3>
-      <p class="note" style="margin:0">Seen from outside. X slides, O is fixed.${used}</p>
+      <p class="note" style="margin:0">Seen from outside. ${isFrench(series) ? 'X is a door that opens, XX is a pair.' : 'X slides, O is fixed.'}${used}</p>
       ${laysHtml(x, series, now)}
       ${!now && (x.config || x.multi) ? `<p class="note">This opening has its own layout (${esc(shapeText(x, series))}), set on the Sizes tab. Picking a picture replaces it.</p>` : ''}
       ${sizesHtml(series)}
@@ -3388,46 +3490,48 @@ function renderProduct() {
       <p><button type="button" class="btn primary" data-step="sizes">Next: sizes</button></p>` : ''}`;
 }
 let glassAll = null, glassSays = '';
-const glassOf = (o, i) => { const t = tblOf(o, i), g = pgtGlass(seriesOf(o, i), t); return JSON.stringify([g.tint, t.tintText || '', g.privacy, g.coat, g.mono, t.frame || '', pgtHandleColor(t), !!t.argon, t.grid || '', t.gridText || '', t.gridAcross || '', t.gridDown || '', t.gridSash || '', !!t.sill4, !!t.keyLock, !!t.thumbLock, screenOf(t), t.boxScreen || !isDoor(seriesOf(o, i)) ? t.mesh || '' : '']); };
+const glassOf = (o, i) => { const t = tblOf(o, i), g = pgtGlass(seriesOf(o, i), t); return JSON.stringify([g.tint, t.tintText || '', g.privacy, g.coat, g.mono, t.frame || '', pgtHandleColor(t), pgtLever(seriesOf(o, i), t), !!t.argon, t.grid || '', t.gridText || '', t.gridAcross || '', t.gridDown || '', t.gridSash || '', !!t.sill4, !!t.keyLock, !!t.thumbLock, screenOf(t), t.boxScreen || !isDoor(seriesOf(o, i)) ? t.mesh || '' : '']); };
 const screenOf = t => t.boxScreen ? 'in' : t.screenAdd === false ? 'off' : 'add';
 const pricedAs = (o, i) => JSON.stringify((S.openings[i].multi ? unitsOf(S.openings[i]).map(u => [u.id, unitSeries(o, u)]) : [[i, seriesOf(o, i)]]).map(([ref, s]) => {
   const t = tblOf(o, ref), g = pgtGlass(s, t); return [g.asks, g.coat, g.mono, pgtFrameAsks(s, t), !!t.boxScreen, t.grid ? pgtGridLites(s, t) : 0]; }));
-const tableGrids = series => !isDoor(series) && (listTable || []).some(r => r.product === series && typeof r.grid_lite === 'number');
-const wonts = (series, k, v) => { const r = PGT_GLASS_RULES[series]; return !!r && (k === 'privacy' ? v !== 'none' && !r.privacy.includes(v) : k === 'coat' && v === 'gray'); };
+const tableGrids = series => (listTable || []).some(r => r.product === series && typeof r.grid_lite === 'number');
+const wonts = (series, k, v) => { const r = PGT_GLASS_RULES[series]; return !!r && (k === 'privacy' ? v !== 'none' && !r.privacy.includes(v) : k === 'coat' && v === 'gray' && !r.gray); };
 const glassSame = o => { const k = S.openings.map((x, i) => i).filter(i => !o.off[i] && seriesOf(o, i)); return k.every(i => glassOf(o, i) === glassOf(o, k[0])); };
 function glassHtml(o, series) {
-  const t = tblOf(o, S.op), g = pgtGlass(series, t), impact = seriesInfo(series).impact, vinyl = pgtVinyl(series), door = isDoor(series), many = S.openings.length > 1, typed = (S.proposal.glass || '').trim();
+  const t = tblOf(o, S.op), g = pgtGlass(series, t), impact = seriesInfo(series).impact, vinyl = pgtVinyl(series), door = pgtKind(series) === 'patio door', levers = PGT_LEVERS[series], many = S.openings.length > 1, typed = (S.proposal.glass || '').trim();
   const chips = (k, list, now) => `<div class="chips" role="group" data-group="${k}">${list.map(([v, name, no]) => `<button type="button" data-glass="${k}.${esc(v)}" aria-pressed="${v === now}" ${no ? 'disabled' : ''}>${esc(name)}</button>`).join('')}</div>`;
   const switches = list => `<div class="chips" role="group">${list.map(([k, name]) => `<button type="button" data-glass="${k}.${t[k] ? '' : 'yes'}" aria-pressed="${!!t[k]}">${esc(name)}</button>`).join('')}</div>`;
   const extra = pgtNotPriced(listTable, series, t), ref = S.openings[S.op].multi ? null : S.op;
-  const has = ref !== null && (o.costs[ref] || o.lists[ref]), win = tableGrids(series), wont = pgtWont(series, t), more = door && !vinyl, moreOn = t.argon || t.sill4 || t.keyLock || t.thumbLock || t.mesh || t.grid;
+  const has = ref !== null && (o.costs[ref] || o.lists[ref]), win = tableGrids(series), wont = pgtWont(series, t), more = door && !win, moreOn = t.argon || t.sill4 || t.keyLock || t.thumbLock || t.mesh || t.grid;
   return `<h3>4. Glass and frame color</h3>
     ${many ? `<label class="chk"><input type="checkbox" id="glassAll" ${(glassAll === null ? glassSame(o) : glassAll) ? 'checked' : ''}> The same for every opening</label>` : ''}
     <p class="sub">Frame color</p>${chips('frame', PGT_FRAMES[vinyl ? 'vinyl' : 'aluminum'].map(f => [f, f.charAt(0).toUpperCase() + f.slice(1)]), t.frame || '')}
     ${more && t.frame === 'clear anodized' ? `<p class="sub">Handles</p>${chips('handle', [['satin nickel', 'Satin nickel'], ['black', 'Black']], pgtHandleColor(t))}` : ''}
+    ${levers ? `<p class="sub">Lever handles</p>${chips('lever', Object.entries(levers).sort((a, b) => a[0].length - b[0].length).map(([k, name]) => [k || 'usual', name]), pgtLever(series, t) || 'usual')}` : ''}
     <p class="sub">Glass color</p>${chips('tint', Object.entries(PGT_TINTS).concat([['other', 'Other']]), g.tint)}
     ${g.tint === 'other' ? `<label class="f" style="max-width:320px;margin-top:8px">Other glass<input id="tintText" value="${esc(t.tintText || '')}" placeholder="As in ClearQuote" autocomplete="off"></label>` : ''}
     <p class="sub">See-through</p>${chips('privacy', [['none', 'Yes']].concat(Object.entries(PGT_PRIVACY).map(([k, name]) => [k, name, (!impact && /white/.test(k)) || wonts(series, 'privacy', k)])), g.privacy || 'none')}
-    <p class="sub">Low-E</p>${chips('coat', Object.entries(PGT_COATS).filter(([k]) => !vinyl || /shield|max/.test(k) || (win && k === 'solar')).map(([k, name]) => [k, name, (g.mono && !(k === 'max' && impact)) || (k === 'gray' && !impact) || wonts(series, 'coat', k)]).concat([['none', 'None']]), g.coat || 'none')}
+    <p class="sub">Low-E</p>${chips('coat', Object.entries(PGT_COATS).filter(([k]) => !vinyl || /shield|max/.test(k) || (win && (k === 'solar' || !wonts(series, 'coat', k)))).map(([k, name]) => [k, name, (g.mono && !(k === 'max' && impact)) || (k === 'gray' && !impact) || wonts(series, 'coat', k)]).concat([['none', 'None']]), g.coat || 'none')}
     <p class="sub">Made up as</p>${chips('mono', [['no', 'Insulated'], ['yes', 'Mono (one piece)']], g.mono ? 'yes' : 'no')}
     ${more ? `<details class="other"${moreOn ? ' open' : ''}><summary>Grids, argon, sill and locks</summary>${switches([['grid', 'Flat grids'], ['argon', 'Argon'], ['sill4', '4" sill riser'], ['keyLock', 'Key lock'], ['thumbLock', 'Thumb-turn lock']])}
       ${t.grid ? `<label class="f" style="max-width:320px;margin-top:8px">Grid pattern, each panel<input id="gridText" value="${esc(t.gridText || '')}" placeholder="1 vertical, 2 horizontal" autocomplete="off"></label>` : ''}</details>` : ''}
     ${win ? gridHtml(series, t, vinyl) : ''}
+    ${win && door ? `<p class="sub">Locks</p>${switches([['keyLock', 'Key lock'], ['thumbLock', 'Thumb-turn lock']])}` : ''}
     <p class="note" role="status">${esc(glassSays)}${glassSays ? '<br>' : ''}On the proposal: ${esc(typed || g.words + '.')}${typed ? ' <b>This was typed on the Proposal tab and stays as typed.</b>' : ''}</p>
     ${wont ? `<div class="flag red">${esc(wont)}.</div>` : ''}
     ${extra && !has && !wont ? `<div class="flag yellow cost">The price tables don't have ${esc(extra)} on the ${esc(series)}: type the ClearQuote price on the PGT cost tab.</div>` : ''}
-    ${door ? `<h3>5. Box screen</h3>${chips('screen', [['add', 'Show as an ADD'], ['in', 'In the price'], ['off', 'Leave off']], screenOf(t))}${t.boxScreen && more ? `<div style="margin-top:8px">${chips('mesh', [['none', '1816 charcoal'], ['bettervue', 'BetterVue']], t.mesh || 'none')}</div>` : ''}` : ''}`;
+    ${door ? `<h3>5. Box screen</h3>${chips('screen', [['add', 'Show as an ADD'], ['in', 'In the price'], ['off', 'Leave off']], screenOf(t))}${t.boxScreen && (more || win) ? `<div style="margin-top:8px">${chips('mesh', [['none', '1816 charcoal'], ['bettervue', 'BetterVue']], t.mesh || 'none')}</div>` : ''}` : ''}`;
 }
 function gridHtml(series, t, vinyl) {
-  const hung = pgtKind(series) === 'single hung window', slides = pgtKind(series) === 'sliding window', each = hung ? ', each sash' : slides ? ', each panel' : '', kinds = Object.entries(PGT_GRIDS).filter(([k]) => k === 'flat' || vinyl), lites = pgtGridLites(series, t);
+  const hung = /hung/.test(pgtKind(series)), slides = pgtKind(series) === 'sliding window', french = pgtKind(series) === 'French door', each = hung ? ', each sash' : french ? ', each door' : slides || isDoor(series) ? ', each panel' : '', kinds = Object.entries(PGT_GRIDS).filter(([k]) => k === 'flat' || vinyl), lites = pgtGridLites(series, t);
   const box = (k, label) => `<label class="f">${label}<select id="${k}">${['', 1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${String(t[k] || '') === String(n) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
   const chip = (k, v, name, on) => `<button type="button" data-glass="${k}.${v}" aria-pressed="${on}">${esc(name)}</button>`;
   return `<p class="sub">Grids</p><div class="chips" role="group">${chip('gridKind', 'none', 'None', !t.grid)}${kinds.map(([k, g]) => chip('gridKind', k, g.name, t.grid === k)).join('')}</div>
     ${t.grid ? `<div class="grid" style="margin-top:8px;max-width:420px">${box('gridAcross', 'Lites across' + each)}${box('gridDown', 'Lites down' + each)}</div>
       ${hung ? `<div class="chips" role="group" style="margin-top:8px">${chip('gridSash', 'both', 'Both sashes', t.gridSash !== 'top')}${chip('gridSash', 'top', 'Top sash only', t.gridSash === 'top')}</div>` : ''}
-      ${lites ? '' : `<p class="note">Pick the lites across and down: 3 across and 2 down is ${hung ? 'a sash' : slides ? 'a panel' : 'a window'} with 2 bars up and 1 bar across.</p>`}` : ''}
-    ${vinyl ? '' : `<p class="sub">Argon</p><div class="chips" role="group"><button type="button" data-glass="argon.${t.argon ? '' : 'yes'}" aria-pressed="${!!t.argon}">Argon</button></div>`}
-    ${hung || slides ? `<p class="sub">Screen</p><div class="chips" role="group">${chip('mesh', 'none', '1816 charcoal', t.mesh !== 'bettervue')}${chip('mesh', 'bettervue', 'BetterVue', t.mesh === 'bettervue')}</div>` : ''}`;
+      ${lites ? '' : `<p class="note">Pick the lites across and down: 3 across and 2 down is ${hung ? 'a sash' : french ? 'a door' : slides || isDoor(series) ? 'a panel' : 'a window'} with 2 bars up and 1 bar across.</p>`}` : ''}
+    ${vinyl || seriesInfo(series).argon ? '' : `<p class="sub">Argon</p><div class="chips" role="group"><button type="button" data-glass="argon.${t.argon ? '' : 'yes'}" aria-pressed="${!!t.argon}">Argon</button></div>`}
+    ${hung || slides || /casement|projected/.test(pgtKind(series)) ? `<p class="sub">Screen</p><div class="chips" role="group">${chip('mesh', 'none', '1816 charcoal', t.mesh !== 'bettervue')}${chip('mesh', 'bettervue', 'BetterVue', t.mesh === 'bettervue')}</div>` : ''}`;
 }
 const SCREEN = ['boxScreen', 'screenAdd', 'mesh'];
 function pickGlass(k, v) {
@@ -3438,6 +3542,7 @@ function pickGlass(k, v) {
     if (cur.tint === 'obscure') { cur.tint = ''; cur.privacy = cur.privacy || 'obscure'; }
     if (k === 'tint') cur.tint = v === 'clear' ? '' : v;
     else if (k === 'privacy' || k === 'mesh' || k === 'handle') cur[k] = v === 'none' ? '' : v;
+    else if (k === 'lever') cur.lever = v === 'usual' ? '' : v;
     else if (k === 'coat') { cur.lowe = v !== 'none'; cur.coat = v === 'none' || (v === pgtUsualCoat(s) && cur.glass !== 't14') ? '' : v; }
     else if (k === 'mono') { cur.glass = v === 'yes' ? 't14' : 'standard'; cur.coat = ''; cur.lowe = true; }
     else if (k === 'screen') { cur.boxScreen = v === 'in'; if (v === 'off') cur.screenAdd = false; else delete cur.screenAdd; }
@@ -3960,7 +4065,7 @@ function renderOption() {
   if (S.active >= S.options.length) S.active = 0;
   $('optTabs').innerHTML = S.options.map((o, i) => `<button type="button" data-tab="${i}" class="${i === S.active ? 'on' : ''}">Option ${esc(o.key)} ${esc([...new Set(S.openings.map((x, n) => seriesOf(o, n)))].filter(Boolean).join(' + '))}</button>`).join('') + '<button type="button" class="btn add" id="addOption">+ Option</button>';
   const o = S.options[S.active];
-  const series = Object.keys(PGT_SERIES), mine = [...new Set(S.openings.map((x, i) => seriesOf(o, i)))].filter(Boolean);
+  const mine = [...new Set(S.openings.map((x, i) => seriesOf(o, i)))].filter(Boolean), series = pgtSeriesList(mine);
   const hasTable = mine.some(inTable) || S.openings.some(x => unitsOf(x).some(u => inTable(unitSeries(o, u))));
   const priceRow = (ref, series, first, name, cost, list, dis) => { const t = tblOf(o, ref); return `<tr>${first}${name}
       <td><input data-cost="${ref}" value="${esc(cost == null ? '' : cost)}" inputmode="decimal" ${dis} aria-label="PGT net each"></td>
@@ -4066,6 +4171,9 @@ document.addEventListener('click', e => {
 function usual(series) {
   const r = (listTable || []).find(x => x.product === String(series || '').toUpperCase());
   const door = /door/.test((PGT_SERIES[String(series || '').toUpperCase()] || {}).kind || '');
+  if (r && /casement|projected/.test(pgtKind(series))) return r.glass_desc + (pgtVinyl(series) ? ', Energy Shield Max, 1-3/8" nail fin' : ', Energy Shield, 1/2" front flange') + ', nesting handle, 1816 screen, stainless package';
+  if (r && pgtKind(series) === 'architectural window') return r.glass_desc + ', ' + PGT_COATS[pgtUsualCoat(series)] + (pgtVinyl(series) ? ', argon' : ', 1/2" front flange, stainless package where the shape has one') + ', no grids';
+  if (r && pgtKind(series) === 'French door') return r.glass_desc + ', ' + PGT_COATS[pgtUsualCoat(series)] + ', argon, ' + PGT_LEVERS[series][''] + ' lever in satin nickel, outswing, no grids';
   if (r && seriesInfo(series).vinyl) return r.glass_desc + ', Energy Shield Max, no grids';
   return r ? r.glass_desc + ', Energy Shield' + (door ? ', stainless rollers on all panels, no screen' : ', box frame' + (/hung/.test((PGT_SERIES[series] || {}).kind || '') ? ', box screen, sweep latch' : /picture/.test((PGT_SERIES[series] || {}).kind || '') ? '' : ', box screen, double lock')) : '';
 }
