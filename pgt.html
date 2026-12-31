@@ -510,7 +510,8 @@ function pgtLayoutPriced(table, series, config) {
 }
 var PGT_SIZES = {
   SGD770: { 2: { w: [43, 120], h: [78, 120], fits: [[96, 120], [120, 96]] }, 3: { w: [65.75, 181.25], h: [78, 120], fits: [[145.25, 120], [181.25, 96]] }, 4: { w: [85.375, 239.375], h: [78, 120], fits: [[191.375, 120], [239.375, 96]] } },
-  SGD770NS: { 2: { w: [49.125, 144], h: [78, 144], fits: [[96, 144], [120, 120], [144, 108]] }, 3: { w: [76.375, 218.625], h: [78, 144] }, 4: { w: [97.625, 287.375], h: [78, 144] } },
+  SGD770NS: { 2: { w: [49.125, 144], h: [78, 144], fits: [[122.125, 144], [126, 126], [144, 120]], sqft: 115 }, 3: { w: [76.375, 218.625], h: [78, 144], fits: [[185.75, 144], [187.25, 126], [218.625, 120]], sqft: 174.5 },
+    4: { w: [97.625, 287.375], h: [78, 144], fits: [[243.5, 144], [245.375, 126], [287.375, 120]], sqft: 229.6 } },
   SGD670: { 2: { w: [43, 120], h: [30, 120], fits: [[102, 120], [120, 96]] }, 3: { w: [65.75, 181.25], h: [30, 120], fits: [[151.25, 120], [181.25, 96]] }, 4: { w: [85.375, 239.375], h: [30, 120] } },
   SGD5570NS: { 2: { w: [40.875, 122.125], h: [30, 120] }, 3: { w: [61.375, 183.5], h: [30, 120] }, 4: { w: [78.5, 241.25], h: [30, 120] } },
   SGD5470NS: { 2: { w: [40.875, 122.125], h: [30, 120], fits: [[98.125, 120], [122.125, 96]] }, 3: { w: [61.375, 183.5], h: [30, 120], fits: [[147.5, 120], [183.5, 96]] }, 4: { w: [78.5, 241.25], h: [30, 120], fits: [[193.25, 120], [241.25, 96]] } },
@@ -693,6 +694,8 @@ function pgtWont(series, t) {
 }
 function pgtWontAt(series, t, w, h, r) {
   var s = String(series || '').trim().toUpperCase();
+  var dark = /^(azure|graylite|solarcool)$/.test(pgtGlass(s, t).tint);
+  if (pgtKind(s) === 'patio door') return dark && h > 137 ? PGT_TINTS[pgtGlass(s, t).tint] + ' glass goes to 137" high on the ' + s : '';
   if (pgtKind(s) !== 'picture window') return '';
   var g = pgtGlass(s, t), size = ' at ' + formatInches(w) + ' x ' + formatInches(h), small = Math.min(w, h), long = Math.max(w, h);
   if (g.privacy && /IGT409T4/.test(r.glass_desc)) return 'ClearQuote doesn\'t make ' + g.privacy + ' glass in the 1/4" glass this window needs' + size;
@@ -700,7 +703,7 @@ function pgtWontAt(series, t, w, h, r) {
   if (/^obscure/.test(g.privacy) && /^PW7/.test(s) && (small > 73 || long > 97)) return 'Obscure glass goes to 73 x 97 on the ' + s;
   if (/white/.test(g.privacy) && /SGP/.test(r.glass_desc)) return 'ClearQuote doesn\'t make a white interlayer in the SGP glass this window needs' + size;
   if (/white/.test(g.privacy) && s === 'PW7720A' && small > 58) return 'A white interlayer goes to 58" on the short side on the ' + s;
-  if (s === 'PW7620A' && /^(azure|graylite|solarcool)$/.test(g.tint) && long > 130) return PGT_TINTS[g.tint] + ' glass goes to 130" long on the ' + s;
+  if (s === 'PW7620A' && dark && long > 130) return PGT_TINTS[g.tint] + ' glass goes to 130" long on the ' + s;
   return '';
 }
 function pgtAnd(asks) { return asks.map(function (a) { return a.words; }).join(' and '); }
@@ -957,7 +960,7 @@ function pgtListPrice(table, spec) {
   asks.forEach(function (a) { var by = PGT_ADDS[a.col].by; part(PGT_ADDS[a.col].part, (a.free ? 0 : r[a.col]) * (by === 'sqft' ? w * h / 144 : r.price_by === 'sqft' && a.col !== 'argon' && !by ? (/^(obscure|white_inter)$/.test(a.col) ? Math.max(sq, r.min_sqft || 0) : charged) : by === 'width_ft' ? w / 12 : by === 'ui' ? w + h : by === 'lite' ? lites : 1)); });
   if (r.ss_package) part(door ? 'stainless rollers' : 'stainless package', r.ss_package);
   if (o.boxScreen && door) {
-    if (r.box_screen === null) return { ok: false, msg: 'a box screen is not priced for ' + series };
+    if (r.box_screen === null) return rows.some(function (x) { return x.box_screen !== null; }) ? { ok: false, noScreen: true, msg: 'ClearQuote doesn\'t make a box screen for a ' + series + ' this big (' + size + ')' } : { ok: false, msg: 'a box screen is not priced for ' + series };
     part('box screen', r.box_screen);
   }
   if (r.hd_rail_required || o.hdRail) {
@@ -1193,21 +1196,22 @@ function pgtEachPrice(ops, c, sellRounded) {
   });
 }
 function pgtScreenAdds(ops, table, rates, k, names, yellow) {
-  var items = [], missing = [];
+  var items = [], missing = [], never = [];
   function open(it) { var t = it.ln.table || {}; return !it.mull && pgtKind(it.series) === 'patio door' && !t.boxScreen && t.screenAdd !== false; }
   ops.forEach(function (op, i) {
-    var doors = op.items.filter(open), list = 0, net = 0, ok = true;
+    var doors = op.items.filter(open), list = 0, net = 0, ok = true, none = false;
     if (!doors.length || doors.some(function (it) { return !(it.w > 0 && it.h > 0); })) return;
     doors.forEach(function (it) {
       var look = table ? pgtListPrice(table, { series: it.series, config: it.config, width: it.w, height: it.h, opts: { boxScreen: true } }) : { ok: false }, d = pgtDiscount(it.series, rates).rate;
       var part = look.ok ? look.parts.filter(function (p) { return p.part === 'box screen'; })[0] : null;
-      if (!part || d === null) { ok = false; return; }
+      if (!part || d === null) { ok = false; none = none || !!look.noScreen; return; }
       var amount = money(part.amount * (1 + (look.row.custom_config || 0)));
       list += amount; net += money(amount * (1 - d));
     });
-    if (!ok) { missing.push(op.o.room || 'Opening ' + (op.ln.opening + 1)); return; }
+    if (!ok) { (none ? never : missing).push(op.o.room || 'Opening ' + (op.ln.opening + 1)); return; }
     items.push({ code: 'box_screen', opening: op.ln.opening, at: i, qty: op.qty, label: 'Box screen' + (doors.length > 1 ? 's' : ''), list: money(list), net: money(net), price: dollarsUp(money(net * k)) });
   });
+  if (never.length) yellow('screen-add', 'ClearQuote doesn\'t make a box screen for a door as big as ' + never.join(', ') + ', so the proposal has no ADD for it');
   if (missing.length && table) yellow('screen-add', 'No box screen price on file for ' + missing.join(', ') + ', so the proposal has no ADD for it: price it in ClearQuote');
   var same = items.length === ops.length && items.every(function (x) { return x.price === items[0].price && x.label === items[0].label; });
   var many = ops.length > 1 || (ops[0] && ops[0].qty > 1);
