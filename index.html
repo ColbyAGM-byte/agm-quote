@@ -245,6 +245,13 @@ label.pt{margin-top:10px}
 .pjd td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}.pjd td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pjd th{font-size:13px;font-weight:500;color:var(--mute);text-align:right;padding:4px}.pjd th:first-child{text-align:left}
 .pjd .acts2{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pjd .acts2 a{line-height:28px}
+#j_ticketNote{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;line-height:1.4}
+#ticketList .on{padding:10px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--line);margin:10px 0;overflow-wrap:anywhere}
+#tkBox{margin-top:14px}#tkBox>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.tkl{border-top:1px solid var(--line);padding:10px 0}.tkl .tkt{display:flex;align-items:center;gap:10px;min-height:32px;font-weight:600}.tkl .tkt label{display:flex;align-items:center;gap:10px;flex:1;min-height:44px;cursor:pointer}.tkl .tkt input{width:22px;height:22px;flex:none}
+.tkl textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;line-height:1.4;resize:none;overflow:hidden;text-transform:uppercase}
+.tkl.off .tkt b,.tkl.off textarea{opacity:.45}.tkl button{margin-top:6px}
+#tkEnd .sum{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0;font-weight:700}
 #propPrev canvas{display:block;width:100%;height:auto;margin:8px 0;background:#fff;border:1px solid var(--line);border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 #sigPad{width:100%;height:auto;aspect-ratio:3/1;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none;margin:8px 0}
 .flag.ok2{background:var(--panel);color:var(--mute)}
@@ -273,6 +280,14 @@ label.pt{margin-top:10px}
     <p class="note" id="actMsg" role="status"></p>
     <div id="folderPick" class="seg" style="flex-direction:column;align-items:stretch"></div>
     <textarea id="copyBox" aria-label="Quote summary" readonly style="display:none;width:100%;min-height:160px;margin-top:8px;font-size:14px"></textarea>
+    <details class="cost" id="tkBox"><summary>FlatGlass ticket for the office</summary>
+      <p class="note" style="margin:0 0 8px">The wording for the ticket, one line each. Change any of it, or untick what doesn't go on the ticket. Prices come from the quote.</p>
+      <div id="tkLines"></div>
+      <div id="tkEnd"></div>
+      <div class="qrow" style="margin:12px 0 4px;flex-wrap:wrap"><label class="f" style="flex:1 1 230px;max-width:none">Office email, kept on this device<input id="officeTo" type="email" multiple autocomplete="off" placeholder="Who types it into FlatGlass"></label><button class="btn" type="button" id="officeBtn">Email to office</button></div>
+      <p class="note" id="ticketSaid" style="margin:4px 0 8px" hidden></p>
+      <p class="note" id="tkMsg" role="status" style="margin:4px 0 0"></p>
+    </details>
     <details id="ratesBox"><summary id="ratesSum">Rates</summary><div id="ratesDiff" class="note"></div></details>
   </div>
 </section>
@@ -295,6 +310,17 @@ label.pt{margin-top:10px}
     </div>
     <h3>Customer type</h3>
     <div class="seg" data-seg="customerType"><button type="button" data-v="contractor">Contractor</button><button type="button" data-v="homeowner">Homeowner</button><button type="button" data-v="home-contractor">Homeowner at contractor price</button></div>
+    <div class="cost" style="margin-top:16px">
+      <b>Wrong on the ticket?</b>
+      <p class="note" style="margin:4px 0 10px">Fix the customer or address above and the office sheet lists it. Use these for the rest.</p>
+      <div class="grid">
+        <label class="f">Right customer type<select id="j_ticketType"></select></label>
+        <label class="f" data-firm>Company or designer name<input id="j_ticketCompany" autocomplete="off"></label>
+        <label class="f" data-firm style="grid-column:1/-1">Contact, phone, email<input id="j_ticketContact" autocomplete="off"></label>
+        <label class="f" style="grid-column:1/-1">Other ticket changes<textarea id="j_ticketNote" style="min-height:48px;resize:none;overflow:hidden" rows="1"></textarea></label>
+      </div>
+      <div id="ticketList"></div>
+    </div>
     <div class="grid" style="margin-top:12px"><label class="f">Measure photos<input id="photos" type="file" accept="image/*" multiple></label></div>
     <p class="note" id="photoMsg"></p>
     <p class="note" id="folderLine"></p>
@@ -3183,6 +3209,213 @@ function showerFillFromSchedule(S, r, n) {
   return out;
 }
 if (typeof module !== 'undefined') module.exports = { showerFillFromSchedule: showerFillFromSchedule, measureSize: measureSize, measureLevel: measureLevel, measureWall: measureWall, measurePieces: measurePieces, showerFillFromMeasure: showerFillFromMeasure };
+PDF_FONTS.HR = 'Helvetica'; PDF_FONTS.HB = 'Helvetica-Bold';
+PDF_WIDTHS['Helvetica'] = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,761,556,0,222,556,333,1000,556,556,333,1000,667,333,1000,0,611,0,0,222,222,333,333,350,556,1000,333,1000,500,333,944,0,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500];
+PDF_WIDTHS['Helvetica-Bold'] = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,761,556,0,278,556,500,1000,556,556,333,1000,667,333,1000,0,611,0,0,278,278,500,500,350,556,1000,333,1000,556,333,944,0,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
+function ticketWrap(s, font, size, width) {
+  var out = [], line = '';
+  String(s || '').split(/\s+/).filter(Boolean).forEach(function (w) {
+    var more = line ? line + ' ' + w : w;
+    if (line && pdfWidth(more, font, size) > width) { out.push(line); line = w; } else line = more;
+  });
+  return line ? out.concat([line]) : out;
+}
+function ticketMoney(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+var TICKET_TYPES = ['Homeowner', 'Contractor', 'Interior designer', 'Property manager'];
+function ticketFirm(job) { return !!job.ticketType && job.ticketType !== 'Homeowner'; }
+var TICKET_TYPED = /^(Also|Customer type|Company name|Contact)$/;
+function ticketChanges(job) {
+  var out = [], c = job.customer || {}, t = job.ticket, digits = function (v) { return String(v || '').replace(/\D/g, ''); }, clean = function (v) { return String(v || '').replace(/\s+/g, ' ').trim(); };
+  var plain = function (v) { return clean(v).toLowerCase().replace(/[.,#]/g, ' ').replace(/\s+/g, ' ').trim(); }, phone = function (v) { return digits(v).replace(/^1(?=\d{10}$)/, ''); };
+  if (t && t.n && t.n === digits(job.quoteNumber)) [['Customer', c.name, t.name, plain], ['Phone', c.phone, t.phone, phone], ['Email', c.email, t.email, plain], ['Job name', job.jobName, t.jobName, plain], ['Address', job.address, t.address, plain]].forEach(function (x) {
+    if (clean(x[1]) && x[3](x[1]) !== x[3](x[2])) out.push({ what: x[0], now: clean(x[1]), was: clean(x[2]) });
+  });
+  var kind = clean(job.ticketType), firm = ticketFirm(job);
+  if (kind) out.push({ what: 'Customer type', now: firm ? 'Switch from Homeowner to Company in FlatGlass (' + kind.toLowerCase() + ')' : 'Switch from Company to Homeowner in FlatGlass', was: '' });
+  if (firm && clean(job.ticketCompany)) out.push({ what: 'Company name', now: clean(job.ticketCompany), was: '' });
+  if (firm && clean(job.ticketContact)) out.push({ what: 'Contact', now: clean(job.ticketContact), was: '' });
+  if (clean(job.ticketNote)) out.push({ what: 'Also', now: clean(job.ticketNote), was: '' });
+  return out;
+}
+function ticketSays(x) {
+  return x.what + ': ' + x.now + (x.was ? ' (was ' + x.was + ')' : TICKET_TYPED.test(x.what) ? '' : ' (add it if the ticket has none)');
+}
+var TICKET_C = { L: 36, R: 576, BOTTOM: 752, TICK: 42, BLACK: [0, 0, 0], WHITE: [1, 1, 1], GREY: [.365, .42, .478], RULE: [.604, .655, .706], NAVY: [.039, .267, .404], PALE: [.898, .925, .957], HAND: [1, .953, .78], AMBER: [.55, .33, 0] };
+function ticketSheet(d, count) {
+  var C = TICKET_C, L = C.L, R = C.R, H = 792, text = [], page = 0, pg, top = 0;
+  var doc = pdfDoc({ title: 'FlatGlass entry sheet' + (d.quote ? ' #' + d.quote : ''), author: 'Active Glass & Mirror' });
+  function T(x, y, s, f, size, ink) { text.push(s); pg.ink(ink || C.BLACK); pg.text(x, H - y, s, f, size); }
+  function TR(x, y, s, f, size, ink) { T(x - pdfWidth(s, f, size), y, s, f, size, ink); }
+  function line(x1, y1, x2, y2, w) { pg.ink(C.RULE); pg.line(x1, H - y1, x2, H - y2, w || .5); }
+  function box(x1, y1, x2, y2, w) { line(x1, y1, x2, y1, w); line(x1, y2, x2, y2, w); line(x1, y1, x1, y2, w); line(x2, y1, x2, y2, w); }
+  function fill(x1, y1, x2, y2, c) { pg.rect(x1, H - y2, x2 - x1, y2 - y1, { fill: c }); }
+  function newPage() {
+    pg = doc.page(); page++;
+    T(L, 766.8, 'Office use only. Not for the customer.', 'HR', 8, C.GREY);
+    TR(R, 766.8, 'Quote ' + d.quote + '   Page ' + page + (count > 1 ? ' of ' + count : ''), 'HR', 8, C.GREY);
+    top = 40;
+  }
+  newPage();
+  T(L, 58, 'FLATGLASS ENTRY SHEET', 'HB', 15, C.NAVY); T(L, 74, d.type + (d.exempt ? '   TAX EXEMPT' : ''), 'HB', 11);
+  TR(R, 60, 'Quote ' + d.quote, 'HB', 20, C.NAVY); TR(R, 75, d.day, 'HR', 10, C.GREY);
+  var fold = function (a) { return a.reduce(function (o, s) { return o.concat(ticketWrap(s, 'HR', 10, 252)); }, []); }, who = fold(d.customer), site = fold(d.site), tall = 24 + 13 * Math.max(who.length, site.length, 1);
+  top = 88; box(L, top, R, top + tall); line(306, top, 306, top + tall);
+  [[L + 8, 'CUSTOMER', who], [314, 'JOB', site]].forEach(function (c) { T(c[0], top + 12, c[1], 'HR', 8, C.GREY); c[2].forEach(function (s, i) { T(c[0], top + 26 + i * 13, s, i ? 'HR' : 'HB', 10); }); });
+  top += tall + 12;
+  if (d.changes.length) {
+    var ch = d.changes.map(function (x) { return { x: x, now: ticketWrap(x.now, 'HB', 10.5, R - 158), was: x.was ? ticketWrap('was: ' + x.was, 'HR', 9.5, R - 158) : TICKET_TYPED.test(x.what) ? [] : ['add it if the ticket has none'] }; });
+    var high = 26 + ch.reduce(function (a, q) { return a + q.now.length * 13 + q.was.length * 12 + 5; }, 0);
+    fill(L, top, R, top + high, C.HAND); box(L, top, R, top + high, 1); T(L + 8, top + 15, 'CHANGE ON THE TICKET FIRST', 'HB', 10.5, C.AMBER);
+    var cy = top + 32;
+    ch.forEach(function (q) {
+      box(C.TICK, cy - 9, C.TICK + 10, cy + 1, .9); T(L + 24, cy, q.x.what, 'HR', 10);
+      q.now.forEach(function (s) { T(150, cy, s, 'HB', 10.5); cy += 13; }); q.was.forEach(function (s) { T(150, cy - 1, s, 'HR', 9.5, C.GREY); cy += 12; }); cy += 5;
+    });
+    top += high + 12;
+  }
+  return { doc: doc, text: text, T: T, TR: TR, line: line, box: box, fill: fill, newPage: newPage, pages: function () { return page; }, top: top };
+}
+function ticketSums(d) {
+  var sum = function (labor) { return Math.round(d.lines.reduce(function (a, l) { return (l.code === 'LABOR') === labor ? a + l.price : a; }, 0) * 100) / 100; }, a = sum(false), b = sum(true);
+  return [['Subtotal', a], ['Labor', b], ['Tax', 0], ['Total', Math.round((a + b) * 100) / 100]];
+}
+function ticketRows(d) { return [{ qty: 1, code: '*', words: 'FURNISH & INSTALL', price: 0 }].concat(d.lines); }
+var TICKET_END = 'SEE PROPOSAL FOR MORE INFO.';
+function ticketData(job, lines, notes, options) {
+  var c = job.customer || {}, m = String(job.date || '').match(/^(\d{4})-(\d{2})-(\d{2})/), on = lines.filter(function (l) { return !l.off; });
+  return {
+    quote: String(job.quoteNumber || ''), day: m ? m[2] + '/' + m[3] + '/' + m[1] : '', type: 'FURNISH & INSTALL', changes: ticketChanges(job), lines: on, notes: notes || [],
+    customer: [c.name || c.attn || '', c.attn && c.attn !== c.name ? 'Attn: ' + c.attn : '', c.phone, c.email].filter(Boolean), site: [job.jobName, job.address].filter(Boolean),
+    checks: options && on.length > 1 ? ['This quote has options. The total adds up every line on this sheet, so enter only what the customer took.'] : []
+  };
+}
+function ticketText(d) {
+  var out = [];
+  ticketRows(d).forEach(function (l) { out.push('QTY ' + l.qty + '   CODE ' + l.code + '   PRICE ' + ticketMoney(l.price) + (l.qty > 1 ? ' (' + ticketMoney(l.each) + ' each)' : '')); String(l.words).split('\n').forEach(function (s) { out.push(s.trim()); }); out.push(''); });
+  out.push(TICKET_END, '');
+  d.notes.forEach(function (n) { out.push(n.head + ':', n.text, ''); });
+  d.checks.forEach(function (s) { out.push(s, ''); });
+  return out.concat(ticketSums(d).map(function (s) { return s[0] + ': ' + ticketMoney(s[1]); })).join('\n');
+}
+function buildTicketPdf(d) {
+  var one = ticketPages(d, 1);
+  return one.pages === 1 ? one : ticketPages(d, one.pages);
+}
+function ticketPages(d, count) {
+  var K = ticketSheet(d, count), C = TICKET_C, L = C.L, R = C.R, T = K.T, TR = K.TR, top = K.top, X = { qty: 84, code: 96, words: 150, price: 570 }, WIDE = 340;
+  function newPage() { K.newPage(); top = 40; }
+  function head() {
+    K.fill(L, top, R, top + 20, C.NAVY);
+    T(X.code, top + 14, 'Code', 'HB', 10, C.WHITE); T(X.words, top + 14, 'Description, as it goes on the ticket', 'HB', 10, C.WHITE);
+    TR(X.qty, top + 14, 'Qty', 'HB', 10, C.WHITE); TR(X.price, top + 14, 'Price', 'HB', 10, C.WHITE); top += 20;
+  }
+  head();
+  ticketRows(d).forEach(function (r) {
+    var words = String(r.words).split('\n').reduce(function (o, s) { return o.concat(ticketWrap(s, 'HB', 11, WIDE)); }, []), h = Math.max(words.length, r.qty > 1 ? 2 : 1) * 15 + 12;
+    if (top + h > C.BOTTOM - 10) { newPage(); head(); }
+    var y = top + 17; K.box(C.TICK, y - 9, C.TICK + 10, y + 1, .9);
+    TR(X.qty, y, String(r.qty), 'HB', 11); T(X.code, y, r.code, 'HB', 11);
+    words.forEach(function (s, i) { T(X.words, y + i * 15, s, 'HB', 11); }); TR(X.price, y, ticketMoney(r.price), 'HB', 11);
+    if (r.qty > 1) TR(X.price, y + 11, ticketMoney(r.each) + ' each', 'HR', 8.5, C.GREY);
+    top += h; K.line(L, top, R, top, .5);
+  });
+  T(X.words, top + 17, TICKET_END, 'HB', 11); top += 26; K.line(L, top, R, top, .5);
+  d.notes.forEach(function (n) {
+    var rows = String(n.text).split('\n').reduce(function (o, s) { return o.concat(s.trim() ? ticketWrap(s, 'HR', 10, R - L - 16) : ['']); }, []);
+    top += 14; if (top + 30 > C.BOTTOM) newPage();
+    T(L + 8, top + 10, n.head, 'HB', 10, C.NAVY); top += 26;
+    rows.forEach(function (s) { if (top > C.BOTTOM - 6) { newPage(); top += 12; } if (s) T(L + 8, top, s, 'HR', 10); top += 13; });
+  });
+  var left = [];
+  ['Tax and labor are already in these prices. FlatGlass should show no tax' + (ticketSums(d)[1][1] ? '.' : ' and no labor.')].concat(d.checks).forEach(function (s) { ticketWrap(s, 'HR', 10, 300).forEach(function (x) { left.push(x); }); left.push(''); });
+  top += 14; if (top + Math.max(left.length * 13, 104) > C.BOTTOM) newPage();
+  left.forEach(function (s, i) { if (s) T(L, top + 10 + i * 13, s, 'HR', 10); });
+  var MX = 366, sums = ticketSums(d); T(MX, top + 10, 'FlatGlass should show', 'HB', 10, C.NAVY); top += 16;
+  sums.forEach(function (s, i) { var y = top + i * 21, last = i === sums.length - 1, f = last ? 'HB' : 'HR', z = last ? 12 : 11; if (last) K.fill(MX, y, R, y + 21, C.PALE); T(MX + 8, y + 15, s[0], f, z); TR(X.price, y + 15, ticketMoney(s[1]), f, z); });
+  K.box(MX, top, R, top + sums.length * 21);
+  return { doc: K.doc, pages: K.pages(), text: K.text };
+}
+function ticketEdited(lines, edits) {
+  return lines.map(function (l) {
+    var e = (edits || {})[l.id] || {}, typed = e.words !== undefined && e.words !== l.words;
+    return Object.assign({}, l, { draft: l.words, words: typed ? e.words : l.words, typed: typed, off: !!e.off, stale: typed && e.from !== undefined && e.from !== l.words });
+  });
+}
+if (typeof module !== 'undefined') module.exports = { ticketChanges: ticketChanges, ticketSays: ticketSays, ticketFirm: ticketFirm, ticketSums: ticketSums, ticketText: ticketText, buildTicketPdf: buildTicketPdf, ticketEdited: ticketEdited, ticketData: ticketData };
+var TICKET_GLASS = { clear: 'CL', starphire: 'STARPHIRE' };
+function ticketPanels(names) {
+  var out = [];
+  names.forEach(function (n) { var had = out.filter(function (x) { return x.n === n; })[0]; if (had) had.q++; else out.push({ n: n, q: 1 }); });
+  return out.map(function (x) { return x.q > 1 ? '(' + x.q + ') ' + x.n + 'S' : x.n; });
+}
+function ticketJoin(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' & ' + a[a.length - 1]; }
+function showerTicketWords(input, line, job) {
+  job = job || {};
+  var L = input.layout || {}, all = L.pieces || [], res = line.result || {}, rp = res.pieces || [], pick = function (k) { return input[k] || job[k]; };
+  var g = Object.assign({}, job.glass, input.glass), t = String(g.thickness || '3/8'), kind = String(g.type || 'clear'), tint = (TICKET_GLASS[kind] || kind.toUpperCase()) + ' TE', finish = pick('finish') || '';
+  var glass = function (list) { return ticketUnique(list).join(' & ') + ' ' + tint; }, spec = function (a) { return a.filter(Boolean).join(', '); };
+  if (input.basco) return bascoTicketWords(input, line, glass, spec, finish);
+  var doors = all.filter(function (p) { return p.type === 'door'; }), rest = all.filter(function (p) { return p.type !== 'door' && p.type !== 'gap'; });
+  var offset = pick('clamp') === 'CBU6', hx = pick('hinge'), handle = pick('handle'), hi = handle && handle !== 'PHR8X8' && doors.length ? handleInfo(handle) : null;
+  var special = hi ? hi.name.toUpperCase().replace(/, BACK-TO-BACK$/, '') : '', chan = rest.some(function (p) { return p.channel && p.channel !== 'ceiling'; });
+  var held = rp.some(function (p) { return p.clamps > 0; }), slider = L.slider && PROPOSAL_SLIDER[L.slider];
+  var names = rest.map(function (p) {
+    var r = +p.ret ? propAngle(p.ret) + '-DEG RETURN' : '';
+    if (p.type === 'notch') return r ? r.replace('RETURN', 'NOTCH RETURN') : 'NOTCH PANEL';
+    if (p.type === 'step') return r ? r.replace('RETURN', 'STEP RETURN') : 'STEP PANEL';
+    return r ? r + (rest.length === 1 ? ' PANEL' : '') : rest.length === 1 ? 'PANEL' : 'INLINE PANEL';
+  });
+  if (slider) {
+    var sl = L.slider.toUpperCase() + ' SERIES ' + (slider.bypass ? 'BYPASS' : 'SLIDER'), more = names.length === 1 && names[0] === 'PANEL' ? [] : names;
+    return ['FRAMELESS ' + sl + (more.length ? ' WITH ' + ticketJoin(ticketPanels(more)) : ''), spec([glass([t]), finish, L.sliderMount === 'channel' && 'CHANNEL'])];
+  }
+  if (!doors.length) {
+    var only = ticketPanels(names);
+    return ['FRAMELESS SHOWER ' + (only.length ? ticketJoin(only) : 'PANEL') + ' ONLY', spec([glass(ticketThick(rp, t)), finish, L.header && 'HEADER', chan && 'CHANNEL', (held || !chan) && (offset ? 'OFFSET CLAMPS' : 'CLAMPS')])];
+  }
+  var saloon = doors.length === 2 && doors[0].hingeSide !== 'right' && doors[1].hingeSide === 'right' && all.indexOf(doors[1]) === all.indexOf(doors[0]) + 1;
+  var tr = rp.some(function (p) { return p.kind === 'transom'; }), off = rp.some(function (p) { return p.hingeOff; }), hd = rp.some(function (p) { return p.hingePanel && p.kind !== 'door'; });
+  if (tr) names.push('TRANSOM');
+  var what = saloon ? 'FRAMELESS SALOON STYLE DOORS' : doors.length > 1 ? 'FRAMELESS SHOWER (' + doors.length + ') DOORS' : 'FRAMELESS SHOWER DOOR';
+  if (!names.length) what += ' ONLY'; else if (saloon) what += ' WITH ' + ticketJoin(ticketPanels(names));
+  else { var n = ticketPanels(names); what += (n.length === 1 ? ' & ' : ', ') + ticketJoin(n); }
+  var hinges = off ? 'GTG HINGES' : hx === 'CLN02' ? 'OFFSET HINGES' : hx === 'PASF1' ? 'HD HINGES' : /^PAT/.test(hx || '') ? 'PIVOT HINGES' : '', clamps = !names.length || !held && chan ? '' : (hd ? 'HD' + (offset ? ' & OFFSET' : '') : offset ? 'OFFSET' : '') + ' CLAMPS';
+  clamps = clamps.trim();
+  var hold = hinges === 'OFFSET HINGES' && clamps === 'OFFSET CLAMPS' ? ['OFFSET HINGES & CLAMPS'] : [hinges, clamps];
+  return [what, spec([glass(ticketThick(rp, t)), finish, L.header && 'HEADER', chan && 'CHANNEL'].concat(hold, special))];
+}
+function ticketUnique(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
+function ticketThick(rp, t) { var a = ticketUnique(rp.map(function (p) { return p.t; })); return a.length ? a.sort(function (x, y) { return parseInches(x) - parseInches(y); }) : [t]; }
+function bascoTicketWords(input, line, glass, spec, finish) {
+  var B = input.basco, r = line.result || {}, RB = r.basco || {}, RG = r.glass || {}, model = String(B.model || '').trim(), S = model ? bascoSeries(model) : null, name = String(S ? S.name : model).toUpperCase();
+  var n = Math.max(0, Math.round(+B.panels || 0)), nn = Math.max(0, Math.min(n, Math.round(+B.notched || 0))), shape = B.kind === 'hinged' ? bascoShape(model) : '', frame = RB.frameless ? 'FRAMELESS ' : /^(DELUXE|STEAM)/.test(name) ? 'FRAMED ' : 'SEMI-FRAMELESS ';
+  var corner = (+B.cornerAngle || 90) + '-DEG RETURN', plain = name.replace(/^INFINITY /, '').replace(/^(\d+\w*)$/, '$1 SERIES'), what, panels = [];
+  if (B.kind === 'hinged') {
+    for (var i = 0; i < nn; i++) panels.push('NOTCH PANEL');
+    if (shape === 'ADA') for (i = nn; i < n; i++) panels.push('135-DEG PANEL');
+    else for (i = nn; i < n; i++) panels.push(i === n - 1 && (shape ? /R$/.test(shape) : n > 1) ? corner : n === 1 ? 'PANEL' : 'INLINE PANEL');
+    var p = ticketPanels(panels); what = plain + ' ' + frame + 'DOOR' + (p.length ? (p.length === 1 ? ' & ' : ', ') + ticketJoin(p) : '');
+  } else if (/^ROLAIRE/.test(name)) what = name + ' ROLLING DOOR & ' + (n > 1 ? '(2) PANELS' : 'PANEL');
+  else what = plain + ' ' + (/^ROTOLO|SERIES$/.test(plain) ? '' : frame) + 'BYPASS' + (n ? ' WITH ' + (S && S.model === '4503' ? 'INLINE PANEL' : 'RETURN') : '');
+  var hw = String(B.hardware || RB.hardware || '').toUpperCase().replace(/[”"]/g, '"').replace(/,?\s*ALL SWEEPS.*$/, '').replace(/^TRACK & ROLLERS, /, '').trim();
+  if (/^KNOBS? &|KNOB.*TOWEL BAR|TOWEL BAR.*KNOB/.test(hw)) hw = 'TB & KNOB'; else if (/^\(2\)[^,]*TOWEL BARS?$/.test(hw)) hw = '2 TB\'S'; else if (/^HINGES, HANDLE$/.test(hw) || (B.kind === 'hinged' && !B.hardware)) hw = '';
+  return [what, spec([glass(RG.mixed ? ['3/8', '1/2'] : [String(B.glass || RG.thickness || '1/4')]), finish, hw])];
+}
+function showerTicketLines(inputs, priced, job, ids) {
+  var idx = priced.showers.map(function (l, i) { return i; }).filter(function (i) { return priced.showers[i].measured; }), out = [];
+  idx.forEach(function (i) {
+    var l = priced.showers[i], w = showerTicketWords(inputs[i], l, job), id = ids ? ids[i] : String(i);
+    if (idx.length > 1 && l.label) w = [String(l.label).toUpperCase() + ':', w[0].replace(/^FRAMELESS SHOWER (?=DOOR|PANEL|\()/, 'FRAMELESS ')].concat(w.slice(1));
+    out.push({ id: id + '-shw', qty: 1, code: 'SHW', words: w.join('\n'), price: l.total });
+    if (l.enduroshield > 0) out.push({ id: id + '-es', qty: 1, code: 'ES', words: 'ADD FOR ENDURO SHIELD', price: l.enduroshield });
+    (l.adds || []).forEach(function (a) {
+      var gone = a.key === 'fee.remove_dispose';
+      out.push({ id: id + '-' + a.key, qty: 1, code: gone ? 'LABOR' : 'SHW', words: gone ? 'ADD TO REMOVE & DISPOSE OF EXISTING' : 'ADD ' + String(a.label || '').toUpperCase(), price: dollarsUp(a.amount) });
+    });
+  });
+  return out;
+}
+if (typeof module !== 'undefined') module.exports = { showerTicketWords: showerTicketWords, showerTicketLines: showerTicketLines };
 </script>
 <script>
 
@@ -3972,10 +4205,93 @@ function draw(sh, s) {
   svg.innerHTML = out;
 }
 let last = null;
+const TICKET = {
+  job: () => ({ quoteNumber: S.quoteNumber, date: todayIso(), customer: { name: S.name, phone: S.phone, email: S.email }, jobName: jobName(), address: S.address,
+    ticket: S.ticket, ticketType: S.ticketType, ticketCompany: S.ticketCompany, ticketContact: S.ticketContact, ticketNote: S.ticketNote }),
+  edits: () => Object.assign({}, ...S.showers.map((s, i) => Object.fromEntries(Object.entries(s.tk || {}).map(([k, e]) => [i + '-' + k, e])))),
+  lines: () => last && !last.error && last.showers.some(l => l.measured) && !last.checks.some(c => c.level === 'red') ? ticketEdited(showerTicketLines(S.showers.map(toEngine), last, jobDefaults()), TICKET.edits()) : null,
+  had: id => TICKET.edits()[id],
+  put(id, e) { const s = S.showers[+id.split('-')[0]], k = id.replace(/^\d+-/, ''); s.tk = Object.assign({}, s.tk); if (e) s.tk[k] = e; else delete s.tk[k]; if (!Object.keys(s.tk).length) delete s.tk; },
+  sheet: () => ticketData(TICKET.job(), TICKET.lines(), [], S.showers.some((s, i) => last.showers[i].measured && String(s.option || '').trim())),
+  why: e => why(e, GMAIL)
+};
+const OFFICE = 'agm-office-email', TK_BOXES = ['ticketType', 'ticketCompany', 'ticketContact', 'ticketNote'], tkDigits = v => String(v || '').replace(/\D/g, '');
+$('j_ticketType').innerHTML = '<option value="">Right on the ticket</option>' + TICKET_TYPES.map(t => `<option>${t}</option>`).join('');
+const ticketBoxes = () => TK_BOXES.forEach(k => { $('j_' + k).value = S[k] || ''; });
+TK_BOXES.forEach(k => $('j_' + k).addEventListener('input', e => { S[k] = e.target.value; save(); drawTicket(); }));
+const tkFit = t => { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 2 + 'px'; };
+function tkFitAll() { tkFit($('j_ticketNote')); document.querySelectorAll('#tkLines textarea').forEach(tkFit); }
+$('jobBox').addEventListener('toggle', tkFitAll); window.addEventListener('resize', tkFitAll); if ($('tkBox')) $('tkBox').addEventListener('toggle', tkFitAll);
+function ticketLookedUp(r, n, from) {
+  S.ticket = r.found && r.from !== 'folder' ? { n, name: r.customer || '', phone: r.phone || '', email: r.email || '', jobName: r.job || '', address: r.address || '' } : null;
+  if (from) { TK_BOXES.forEach(k => { S[k] = ''; }); delete S.tk; }
+}
+function drawTicket() {
+  const x = ticketChanges(TICKET.job()), n = tkDigits(S.quoteNumber), firm = ticketFirm(S);
+  for (const el of document.querySelectorAll('[data-firm]')) el.hidden = !firm;
+  $('ticketList').innerHTML = (x.length ? '<div class="on">On the office sheet:<br>' + x.map(q => esc(ticketSays(q))).join('<br>') + '</div>' : '') +
+    (firm ? '<p class="note">' + (S.ticketCompany || x.some(q => q.what === 'Customer') ? '' : 'Type the company or designer name so the office can enter it. ') + 'The proposal is made out to whoever is in the Customer box above.</p>' : '') +
+    (n && !(S.ticket && S.ticket.n === n) ? '<p class="note">No look-up from the schedule for this quote #, so a corrected name or address isn\'t listed by itself. Type it under Other ticket changes.</p>' : '');
+  $('ticketSaid').hidden = !x.length; $('ticketSaid').textContent = x.length + (x.length === 1 ? ' ticket change goes' : ' ticket changes go') + ' to the office: ' + x.map(q => q.what === 'Also' ? 'other' : q.what.toLowerCase()).join(', ') + '.';
+  if ($('tkLines')) drawTicketLines();
+  tkFit($('j_ticketNote'));
+}
+let tkIs = '';
+function drawTicketLines() {
+  const ls = TICKET.lines(), box = $('tkLines'), ready = !!(ls && ls.length); $('officeBtn').disabled = !(ready && ls.some(l => !l.off));
+  if (!ready) { tkIs = ''; box.innerHTML = '<p class="note">The ticket shows here once the quote has a price and no red items.</p>'; $('tkEnd').innerHTML = ''; return; }
+  const is = JSON.stringify(ls.map(l => [l.id, l.code, l.qty, l.price]));
+  if (is !== tkIs) {
+    tkIs = is;
+    box.innerHTML = ls.map(l => `<div class="tkl" data-tk="${esc(l.id)}"><div class="tkt"><label><input type="checkbox" aria-label="On the ticket"><b>${esc(l.code)}${l.qty > 1 ? ' x ' + l.qty : ''}</b></label><b>$${ticketMoney(l.price)}</b></div>
+      <textarea rows="1" aria-label="Wording for ${esc(l.code)}" autocomplete="off" spellcheck="false"></textarea><p class="note" style="margin:6px 0 0" hidden>The quote changed after this was typed. Check the wording.</p><button class="btn" type="button" hidden>Back to the drafted wording</button></div>`).join('');
+  }
+  ls.forEach((l, i) => {
+    const row = box.children[i], t = row.querySelector('textarea'); row.classList.toggle('off', l.off);
+    row.querySelector('input').checked = !l.off; if (t !== document.activeElement && t.value !== l.words) t.value = l.words;
+    row.querySelector('p').hidden = !l.stale; row.querySelector('button').hidden = !l.typed; tkFit(t);
+  });
+  const d = TICKET.sheet(), sums = ticketSums(d);
+  $('tkEnd').innerHTML = `<div class="sum"><span>Total on the ticket</span><span>$${ticketMoney(sums[3][1])}</span></div>` + d.checks.map(s => `<div class="flag yellow">${esc(s)}</div>`).join('') +
+    d.notes.map(x => `<p class="note"><b>${esc(x.head)}</b><br>${esc(x.text).replace(/\n/g, '<br>')}</p>`).join('');
+}
+if ($('tkLines')) {
+  const at = e => e.target.closest('[data-tk]').dataset.tk, line = id => TICKET.lines().find(l => l.id === id);
+  const keep = (id, e) => { TICKET.put(id, e.words === undefined && !e.off ? null : e); save(); drawTicketLines(); };
+  const now = l => Object.assign(l.off ? { off: true } : {}, l.typed ? { words: l.words, from: l.stale ? (TICKET.had(l.id) || {}).from : l.draft } : {});
+  $('tkLines').addEventListener('input', e => {
+    if (e.target.tagName !== 'TEXTAREA') return; const id = at(e), l = line(id), was = now(l), words = e.target.value.toUpperCase();
+    keep(id, Object.assign(was.off ? { off: true } : {}, words === l.draft ? {} : { words, from: l.draft }));
+  });
+  $('tkLines').addEventListener('change', e => { if (e.target.type !== 'checkbox') return; const id = at(e), was = now(line(id)); if (e.target.checked) delete was.off; else was.off = true; keep(id, was); });
+  $('tkLines').addEventListener('click', e => { if (!e.target.closest('button')) return; const id = at(e), was = now(line(id)); document.activeElement.blur(); keep(id, was.off ? { off: true } : {}); });
+}
+const ticketFile = () => { const ls = TICKET.lines(); return ls && ls.some(l => !l.off) ? buildTicketPdf(TICKET.sheet()).doc.base64() : null; };
+try { $('officeTo').value = localStorage.getItem(OFFICE) || ''; } catch (e) {   }
+$('officeTo').addEventListener('change', e => { try { localStorage.setItem(OFFICE, e.target.value.trim()); } catch (x) {   } });
+async function officeDraft({ say, body, pdf, why }) {
+  if (!String(S.quoteNumber || '').trim()) { say('Enter the quote number first.', true); return null; }
+  const to = $('officeTo').value.split(/[,;\s]+/).filter(Boolean), bad = to.find(x => !/^[^@<>"]+@[^@<>"]+\.[^@<>".]+$/.test(x)), btn = $('officeBtn');
+  if (bad) { say(bad + ' isn\'t an email address.', true); $('officeTo').focus(); return null; }
+  const j = TICKET.job(), wrong = ticketChanges(j), who = j.jobName || j.customer.name, name = [j.quoteNumber, who].filter(Boolean).join(' ').replace(/[\/\\:]/g, '-') + ' FlatGlass sheet.pdf';
+  btn.disabled = true;
+  try {
+    const r = await mcp.callTool('Gmail', 'create_draft', { to, subject: 'For FlatGlass: quote ' + j.quoteNumber + (wrong.length ? ', ticket changes' : '') + (who ? ' – ' + who : ''),
+      body: (wrong.length ? 'Please change these on the ticket first:\n' + wrong.map(q => '- ' + ticketSays(q)).join('\n') + '\n\n' : '') + body() + '\n\nThank you', attachments: [{ content: pdf(), filename: name, mimeType: 'application/pdf' }] });
+    say('Gmail draft for the office saved with the FlatGlass sheet. Open Gmail to check and send it.' + (to.length ? '' : ' Add who it goes to.'));
+    return r;
+  } catch (e) { say('No draft: ' + (why ? why(e) : String((e && e.message) || e)), true); return null; }
+  finally { btn.disabled = false; }
+}
+if ($('tkLines')) $('officeBtn').addEventListener('click', () => {
+  const say = (t, bad) => { const m = $('tkMsg'); m.textContent = t; m.style.color = bad ? 'var(--red)' : ''; };
+  if (!mcp) { say('The Gmail draft needs the AGM Quote app: open it from your app link.', true); return; }
+  say('Making the draft…'); officeDraft({ say, pdf: ticketFile, why: TICKET.why, body: () => 'Please put this on the FlatGlass ticket for quote ' + S.quoteNumber + '. The same is on the attached sheet.\n\n' + ticketText(TICKET.sheet()) });
+});
 function render() {
   const res = priceAll(); last = res;
   headerJob(S.quoteNumber, S.name || jobTitle());
-  showHandleAdds();
+  showHandleAdds(); drawTicket();
   if (res.error) { $('flags').innerHTML = `<div class="flag red">${esc(res.error)}</div>`; return; }
   const sh = res.showers[S.active], s = S.showers[S.active], r = sh.result;
   $('resTitle').textContent = sh.label;
@@ -4096,6 +4412,7 @@ async function lookupQuote(auto) {
     if (stale()) return;
     histAt = 0;
     const got = showerFillFromSchedule(S, Object.assign({}, r, { job: noTask(r.job) }), n);
+    ticketLookedUp(Object.assign({}, r, { job: noTask(r.job) }), n, got.from); if (got.from) S.showers.forEach(s => { delete s.tk; });
     S.example = false; measureFound(n, read);
     save(); setJob(); render();
     if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.noFolder ? ' and has no job folder' : '') + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.' + (got.from ? ' The customer boxes may still be ' + got.from + '\'s: check them.' : ''); return; }
@@ -4266,6 +4583,7 @@ const PAST = {
 };
 function showPhotos() { $('photoMsg').textContent = photos.length ? photos.length + ' photo' + (photos.length > 1 ? 's' : '') + ' ready to save with the job' : ''; }
 function setJob() {
+  ticketBoxes();
   fillGlass();
   for (const el of document.querySelectorAll('[data-j]')) { el.value = S[el.dataset.j] == null ? '' : S[el.dataset.j]; if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0; }
   const fl = $('folderLine'); fl.textContent = '';
@@ -4519,10 +4837,16 @@ async function saveInto(folder, b) {
     msg('Adding to the quotes log…');
     await mcp.callTool(SHEETS, 'append_values', { spreadsheetId: AGM_SHEETS.log, range: AGM_SHEETS.logRange, values: logRows() });
     done.push('log row');
+    let sheet = null, noSheet = '';
+    if (ticketFile()) try {
+      sheet = await mcp.callTool(DRIVE, 'create_file', { title: `${[S.quoteNumber, jobName() || S.name].filter(Boolean).join(' ')} FlatGlass sheet ${stamp.replace(/[\/,:]/g, m => m === '/' ? '-' : m === ':' ? '.' : '')}.pdf`.replace(/[\/\\:]/g, '-').trim(), parentId: folder.id, contentMimeType: 'application/pdf', disableConversionToGoogleType: true, base64Content: ticketFile() });
+      done.push('FlatGlass sheet');
+    } catch (e) { noSheet = ' The FlatGlass sheet is not in it: ' + why(e, DRIVE); }
     S.jobFor = quoteDigits(); save(); savedKey = keyOf(S);
-    msg(`Saved ${done.join(', ')} to ${folder.title}. `);
+    msg(`Saved ${done.join(', ')} to ${folder.title}.${noSheet} `, !noSheet);
     const a = link(folder.url, 'Open folder'); if (a) $('actMsg').append(a);
     const d = link(doc.payload && doc.payload.viewUrl, ' · Open estimate'); if (d) $('actMsg').append(d);
+    const f = link(sheet && sheet.payload && sheet.payload.viewUrl, ' · FlatGlass sheet'); if (f) $('actMsg').append(f);
   } catch (e) {
     msg((done.length ? 'Saved ' + done.join(', ') + ', then stopped: ' : '') + why(e, e.server || DRIVE) + ' Check the folder before saving again.', false);
   }

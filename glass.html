@@ -169,6 +169,13 @@ label.f textarea{min-height:72px;padding:10px 12px;border:1px solid var(--line);
 .pjd td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}.pjd td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pjd th{font-size:13px;font-weight:500;color:var(--mute);text-align:right;padding:4px}.pjd th:first-child{text-align:left}
 .pjd .acts2{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pjd .acts2 a{line-height:28px}
+#j_ticketNote{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;line-height:1.4}
+#ticketList .on{padding:10px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--line);margin:10px 0;overflow-wrap:anywhere}
+#tkBox{margin-top:14px}#tkBox>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.tkl{border-top:1px solid var(--line);padding:10px 0}.tkl .tkt{display:flex;align-items:center;gap:10px;min-height:32px;font-weight:600}.tkl .tkt label{display:flex;align-items:center;gap:10px;flex:1;min-height:44px;cursor:pointer}.tkl .tkt input{width:22px;height:22px;flex:none}
+.tkl textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;line-height:1.4;resize:none;overflow:hidden;text-transform:uppercase}
+.tkl.off .tkt b,.tkl.off textarea{opacity:.45}.tkl button{margin-top:6px}
+#tkEnd .sum{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0;font-weight:700}
 .kp{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 20px rgba(0,0,0,.15)}
 .kp[hidden],.fx[hidden]{display:none}
 .kp .shown{display:flex;justify-content:space-between;align-items:center;max-width:520px;margin:0 auto;padding:0 6px 6px;font-size:15px}
@@ -2066,10 +2073,140 @@ function buildPgtReceiptPdf(acc, pay, assets) {
 if (typeof module !== 'undefined') {
   module.exports = { pgtAccepted: pgtAccepted, pgtPayment: pgtPayment, pgtDepositDue: pgtDepositDue, pgtDepositRow: pgtDepositRow, buildPgtReceiptPdf: buildPgtReceiptPdf };
 }
-
 PDF_FONTS.HR = 'Helvetica'; PDF_FONTS.HB = 'Helvetica-Bold';
 PDF_WIDTHS['Helvetica'] = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,761,556,0,222,556,333,1000,556,556,333,1000,667,333,1000,0,611,0,0,222,222,333,333,350,556,1000,333,1000,500,333,944,0,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500];
 PDF_WIDTHS['Helvetica-Bold'] = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,761,556,0,278,556,500,1000,556,556,333,1000,667,333,1000,0,611,0,0,278,278,500,500,350,556,1000,333,1000,556,333,944,0,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
+function ticketWrap(s, font, size, width) {
+  var out = [], line = '';
+  String(s || '').split(/\s+/).filter(Boolean).forEach(function (w) {
+    var more = line ? line + ' ' + w : w;
+    if (line && pdfWidth(more, font, size) > width) { out.push(line); line = w; } else line = more;
+  });
+  return line ? out.concat([line]) : out;
+}
+function ticketMoney(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+var TICKET_TYPES = ['Homeowner', 'Contractor', 'Interior designer', 'Property manager'];
+function ticketFirm(job) { return !!job.ticketType && job.ticketType !== 'Homeowner'; }
+var TICKET_TYPED = /^(Also|Customer type|Company name|Contact)$/;
+function ticketChanges(job) {
+  var out = [], c = job.customer || {}, t = job.ticket, digits = function (v) { return String(v || '').replace(/\D/g, ''); }, clean = function (v) { return String(v || '').replace(/\s+/g, ' ').trim(); };
+  var plain = function (v) { return clean(v).toLowerCase().replace(/[.,#]/g, ' ').replace(/\s+/g, ' ').trim(); }, phone = function (v) { return digits(v).replace(/^1(?=\d{10}$)/, ''); };
+  if (t && t.n && t.n === digits(job.quoteNumber)) [['Customer', c.name, t.name, plain], ['Phone', c.phone, t.phone, phone], ['Email', c.email, t.email, plain], ['Job name', job.jobName, t.jobName, plain], ['Address', job.address, t.address, plain]].forEach(function (x) {
+    if (clean(x[1]) && x[3](x[1]) !== x[3](x[2])) out.push({ what: x[0], now: clean(x[1]), was: clean(x[2]) });
+  });
+  var kind = clean(job.ticketType), firm = ticketFirm(job);
+  if (kind) out.push({ what: 'Customer type', now: firm ? 'Switch from Homeowner to Company in FlatGlass (' + kind.toLowerCase() + ')' : 'Switch from Company to Homeowner in FlatGlass', was: '' });
+  if (firm && clean(job.ticketCompany)) out.push({ what: 'Company name', now: clean(job.ticketCompany), was: '' });
+  if (firm && clean(job.ticketContact)) out.push({ what: 'Contact', now: clean(job.ticketContact), was: '' });
+  if (clean(job.ticketNote)) out.push({ what: 'Also', now: clean(job.ticketNote), was: '' });
+  return out;
+}
+function ticketSays(x) {
+  return x.what + ': ' + x.now + (x.was ? ' (was ' + x.was + ')' : TICKET_TYPED.test(x.what) ? '' : ' (add it if the ticket has none)');
+}
+var TICKET_C = { L: 36, R: 576, BOTTOM: 752, TICK: 42, BLACK: [0, 0, 0], WHITE: [1, 1, 1], GREY: [.365, .42, .478], RULE: [.604, .655, .706], NAVY: [.039, .267, .404], PALE: [.898, .925, .957], HAND: [1, .953, .78], AMBER: [.55, .33, 0] };
+function ticketSheet(d, count) {
+  var C = TICKET_C, L = C.L, R = C.R, H = 792, text = [], page = 0, pg, top = 0;
+  var doc = pdfDoc({ title: 'FlatGlass entry sheet' + (d.quote ? ' #' + d.quote : ''), author: 'Active Glass & Mirror' });
+  function T(x, y, s, f, size, ink) { text.push(s); pg.ink(ink || C.BLACK); pg.text(x, H - y, s, f, size); }
+  function TR(x, y, s, f, size, ink) { T(x - pdfWidth(s, f, size), y, s, f, size, ink); }
+  function line(x1, y1, x2, y2, w) { pg.ink(C.RULE); pg.line(x1, H - y1, x2, H - y2, w || .5); }
+  function box(x1, y1, x2, y2, w) { line(x1, y1, x2, y1, w); line(x1, y2, x2, y2, w); line(x1, y1, x1, y2, w); line(x2, y1, x2, y2, w); }
+  function fill(x1, y1, x2, y2, c) { pg.rect(x1, H - y2, x2 - x1, y2 - y1, { fill: c }); }
+  function newPage() {
+    pg = doc.page(); page++;
+    T(L, 766.8, 'Office use only. Not for the customer.', 'HR', 8, C.GREY);
+    TR(R, 766.8, 'Quote ' + d.quote + '   Page ' + page + (count > 1 ? ' of ' + count : ''), 'HR', 8, C.GREY);
+    top = 40;
+  }
+  newPage();
+  T(L, 58, 'FLATGLASS ENTRY SHEET', 'HB', 15, C.NAVY); T(L, 74, d.type + (d.exempt ? '   TAX EXEMPT' : ''), 'HB', 11);
+  TR(R, 60, 'Quote ' + d.quote, 'HB', 20, C.NAVY); TR(R, 75, d.day, 'HR', 10, C.GREY);
+  var fold = function (a) { return a.reduce(function (o, s) { return o.concat(ticketWrap(s, 'HR', 10, 252)); }, []); }, who = fold(d.customer), site = fold(d.site), tall = 24 + 13 * Math.max(who.length, site.length, 1);
+  top = 88; box(L, top, R, top + tall); line(306, top, 306, top + tall);
+  [[L + 8, 'CUSTOMER', who], [314, 'JOB', site]].forEach(function (c) { T(c[0], top + 12, c[1], 'HR', 8, C.GREY); c[2].forEach(function (s, i) { T(c[0], top + 26 + i * 13, s, i ? 'HR' : 'HB', 10); }); });
+  top += tall + 12;
+  if (d.changes.length) {
+    var ch = d.changes.map(function (x) { return { x: x, now: ticketWrap(x.now, 'HB', 10.5, R - 158), was: x.was ? ticketWrap('was: ' + x.was, 'HR', 9.5, R - 158) : TICKET_TYPED.test(x.what) ? [] : ['add it if the ticket has none'] }; });
+    var high = 26 + ch.reduce(function (a, q) { return a + q.now.length * 13 + q.was.length * 12 + 5; }, 0);
+    fill(L, top, R, top + high, C.HAND); box(L, top, R, top + high, 1); T(L + 8, top + 15, 'CHANGE ON THE TICKET FIRST', 'HB', 10.5, C.AMBER);
+    var cy = top + 32;
+    ch.forEach(function (q) {
+      box(C.TICK, cy - 9, C.TICK + 10, cy + 1, .9); T(L + 24, cy, q.x.what, 'HR', 10);
+      q.now.forEach(function (s) { T(150, cy, s, 'HB', 10.5); cy += 13; }); q.was.forEach(function (s) { T(150, cy - 1, s, 'HR', 9.5, C.GREY); cy += 12; }); cy += 5;
+    });
+    top += high + 12;
+  }
+  return { doc: doc, text: text, T: T, TR: TR, line: line, box: box, fill: fill, newPage: newPage, pages: function () { return page; }, top: top };
+}
+function ticketSums(d) {
+  var sum = function (labor) { return Math.round(d.lines.reduce(function (a, l) { return (l.code === 'LABOR') === labor ? a + l.price : a; }, 0) * 100) / 100; }, a = sum(false), b = sum(true);
+  return [['Subtotal', a], ['Labor', b], ['Tax', 0], ['Total', Math.round((a + b) * 100) / 100]];
+}
+function ticketRows(d) { return [{ qty: 1, code: '*', words: 'FURNISH & INSTALL', price: 0 }].concat(d.lines); }
+var TICKET_END = 'SEE PROPOSAL FOR MORE INFO.';
+function ticketData(job, lines, notes, options) {
+  var c = job.customer || {}, m = String(job.date || '').match(/^(\d{4})-(\d{2})-(\d{2})/), on = lines.filter(function (l) { return !l.off; });
+  return {
+    quote: String(job.quoteNumber || ''), day: m ? m[2] + '/' + m[3] + '/' + m[1] : '', type: 'FURNISH & INSTALL', changes: ticketChanges(job), lines: on, notes: notes || [],
+    customer: [c.name || c.attn || '', c.attn && c.attn !== c.name ? 'Attn: ' + c.attn : '', c.phone, c.email].filter(Boolean), site: [job.jobName, job.address].filter(Boolean),
+    checks: options && on.length > 1 ? ['This quote has options. The total adds up every line on this sheet, so enter only what the customer took.'] : []
+  };
+}
+function ticketText(d) {
+  var out = [];
+  ticketRows(d).forEach(function (l) { out.push('QTY ' + l.qty + '   CODE ' + l.code + '   PRICE ' + ticketMoney(l.price) + (l.qty > 1 ? ' (' + ticketMoney(l.each) + ' each)' : '')); String(l.words).split('\n').forEach(function (s) { out.push(s.trim()); }); out.push(''); });
+  out.push(TICKET_END, '');
+  d.notes.forEach(function (n) { out.push(n.head + ':', n.text, ''); });
+  d.checks.forEach(function (s) { out.push(s, ''); });
+  return out.concat(ticketSums(d).map(function (s) { return s[0] + ': ' + ticketMoney(s[1]); })).join('\n');
+}
+function buildTicketPdf(d) {
+  var one = ticketPages(d, 1);
+  return one.pages === 1 ? one : ticketPages(d, one.pages);
+}
+function ticketPages(d, count) {
+  var K = ticketSheet(d, count), C = TICKET_C, L = C.L, R = C.R, T = K.T, TR = K.TR, top = K.top, X = { qty: 84, code: 96, words: 150, price: 570 }, WIDE = 340;
+  function newPage() { K.newPage(); top = 40; }
+  function head() {
+    K.fill(L, top, R, top + 20, C.NAVY);
+    T(X.code, top + 14, 'Code', 'HB', 10, C.WHITE); T(X.words, top + 14, 'Description, as it goes on the ticket', 'HB', 10, C.WHITE);
+    TR(X.qty, top + 14, 'Qty', 'HB', 10, C.WHITE); TR(X.price, top + 14, 'Price', 'HB', 10, C.WHITE); top += 20;
+  }
+  head();
+  ticketRows(d).forEach(function (r) {
+    var words = String(r.words).split('\n').reduce(function (o, s) { return o.concat(ticketWrap(s, 'HB', 11, WIDE)); }, []), h = Math.max(words.length, r.qty > 1 ? 2 : 1) * 15 + 12;
+    if (top + h > C.BOTTOM - 10) { newPage(); head(); }
+    var y = top + 17; K.box(C.TICK, y - 9, C.TICK + 10, y + 1, .9);
+    TR(X.qty, y, String(r.qty), 'HB', 11); T(X.code, y, r.code, 'HB', 11);
+    words.forEach(function (s, i) { T(X.words, y + i * 15, s, 'HB', 11); }); TR(X.price, y, ticketMoney(r.price), 'HB', 11);
+    if (r.qty > 1) TR(X.price, y + 11, ticketMoney(r.each) + ' each', 'HR', 8.5, C.GREY);
+    top += h; K.line(L, top, R, top, .5);
+  });
+  T(X.words, top + 17, TICKET_END, 'HB', 11); top += 26; K.line(L, top, R, top, .5);
+  d.notes.forEach(function (n) {
+    var rows = String(n.text).split('\n').reduce(function (o, s) { return o.concat(s.trim() ? ticketWrap(s, 'HR', 10, R - L - 16) : ['']); }, []);
+    top += 14; if (top + 30 > C.BOTTOM) newPage();
+    T(L + 8, top + 10, n.head, 'HB', 10, C.NAVY); top += 26;
+    rows.forEach(function (s) { if (top > C.BOTTOM - 6) { newPage(); top += 12; } if (s) T(L + 8, top, s, 'HR', 10); top += 13; });
+  });
+  var left = [];
+  ['Tax and labor are already in these prices. FlatGlass should show no tax' + (ticketSums(d)[1][1] ? '.' : ' and no labor.')].concat(d.checks).forEach(function (s) { ticketWrap(s, 'HR', 10, 300).forEach(function (x) { left.push(x); }); left.push(''); });
+  top += 14; if (top + Math.max(left.length * 13, 104) > C.BOTTOM) newPage();
+  left.forEach(function (s, i) { if (s) T(L, top + 10 + i * 13, s, 'HR', 10); });
+  var MX = 366, sums = ticketSums(d); T(MX, top + 10, 'FlatGlass should show', 'HB', 10, C.NAVY); top += 16;
+  sums.forEach(function (s, i) { var y = top + i * 21, last = i === sums.length - 1, f = last ? 'HB' : 'HR', z = last ? 12 : 11; if (last) K.fill(MX, y, R, y + 21, C.PALE); T(MX + 8, y + 15, s[0], f, z); TR(X.price, y + 15, ticketMoney(s[1]), f, z); });
+  K.box(MX, top, R, top + sums.length * 21);
+  return { doc: K.doc, pages: K.pages(), text: K.text };
+}
+function ticketEdited(lines, edits) {
+  return lines.map(function (l) {
+    var e = (edits || {})[l.id] || {}, typed = e.words !== undefined && e.words !== l.words;
+    return Object.assign({}, l, { draft: l.words, words: typed ? e.words : l.words, typed: typed, off: !!e.off, stale: typed && e.from !== undefined && e.from !== l.words });
+  });
+}
+if (typeof module !== 'undefined') module.exports = { ticketChanges: ticketChanges, ticketSays: ticketSays, ticketFirm: ticketFirm, ticketSums: ticketSums, ticketText: ticketText, buildTicketPdf: buildTicketPdf, ticketEdited: ticketEdited, ticketData: ticketData };
+
 var GLASS_PROP = {
   L: 36, R: 576, BOTTOM: 752, NAVY: [.039, .267, .404], GREY: [.365, .42, .478], RULE: [.604, .655, .706], PALE: [.898, .925, .957], BLACK: [0, 0, 0], WHITE: [1, 1, 1],
   NAME: 'AGM Glass', ADDRESS: ['8040 Moss Creek Rd', 'Myrtle Beach, SC 29588', '(843) 650-2468'],
@@ -2081,15 +2218,6 @@ var GLASS_PROP = {
     'Terms of payment are 30 days from invoice date. A service charge of 1.5% per month (18% per annum) will be added to past due accounts.'],
   ACCEPT: 'To accept this quote, sign and date below and return it to us, or reply to our email. Prices are good until the date shown at the top.'
 };
-function glassWrap(s, font, size, width) {
-  var out = [], line = '';
-  String(s || '').split(/\s+/).filter(Boolean).forEach(function (w) {
-    var more = line ? line + ' ' + w : w;
-    if (line && pdfWidth(more, font, size) > width) { out.push(line); line = w; } else line = more;
-  });
-  return line ? out.concat([line]) : out;
-}
-function glassMoney(n) { return pgtMoneyText(n).replace('$', ''); }
 function buildGlassProposalPdf(p, assets) {
   var one = glassProposalPages(p, assets || {}, 1);
   return one.pages === 1 ? one : glassProposalPages(p, assets || {}, one.pages);
@@ -2124,7 +2252,7 @@ function glassProposalPages(p, assets, pageCount) {
     rows.forEach(function (s, i) { T(x, y + 20 + i * 11, s, i ? 'HR' : 'HB', propFitFont(s, i ? 'HR' : 'HB', 9, 258, 6)); });
   }
   var who = [p.customer, p.attn && p.attn !== p.customer ? 'Attn: ' + p.attn : '', p.phone, p.email].filter(Boolean);
-  var site = [p.job_name].concat(glassWrap(p.job_address, 'HR', 9, 258)).filter(Boolean), tall = 14 + 11 * Math.max(who.length, site.length, 1) + 4;
+  var site = [p.job_name].concat(ticketWrap(p.job_address, 'HR', 9, 258)).filter(Boolean), tall = 14 + 11 * Math.max(who.length, site.length, 1) + 4;
   cell(L + 6, 134, 'CUSTOMER', who); cell(312, 134, 'JOB SITE', site);
   box(L, 134, R, 134 + tall); line(306, 134, 306, 134 + tall);
   top = 134 + tall + 10;
@@ -2138,7 +2266,7 @@ function glassProposalPages(p, assets, pageCount) {
   head();
   p.items.forEach(function (it, n) {
     var rows = [];
-    (it.words || []).forEach(function (w) { glassWrap(w.t, w.b ? 'HB' : 'HR', 9, WIDE).forEach(function (s) { rows.push([s, w.b ? 'HB' : 'HR']); }); });
+    (it.words || []).forEach(function (w) { ticketWrap(w.t, w.b ? 'HB' : 'HR', 9, WIDE).forEach(function (s) { rows.push([s, w.b ? 'HB' : 'HR']); }); });
     var h = Math.max(rows.length, 1) * 11 + 6;
     if (top + h > C.BOTTOM) { box(L, from, R, top); newPage(); head(); } else if (n) line(L, top, R, top, .25);
     var y = top + 12;
@@ -2146,15 +2274,15 @@ function glassProposalPages(p, assets, pageCount) {
     if (it.part) T(78, y, it.part, 'HR', propFitFont(it.part, 'HR', 9, 72, 5));
     if (it.thk) T(153.6, y, it.thk, 'HR', propFitFont(it.thk, 'HR', 9, 30, 6));
     rows.forEach(function (r, i) { T(DESC, y + i * 11, r[0], r[1], 9); });
-    if (it.total !== undefined) [[458.4, it.list], [512.4, it.price], [570, it.total]].forEach(function (c) { TR(c[0], y, glassMoney(c[1]), 'HR', 9); });
+    if (it.total !== undefined) [[458.4, it.list], [512.4, it.price], [570, it.total]].forEach(function (c) { TR(c[0], y, ticketMoney(c[1]), 'HR', 9); });
     top += h;
   });
   box(L, from, R, top);
   top += 12;
   var MX = 387.6, said = [];
-  p.said.forEach(function (s) { said = said.concat(glassWrap(s, 'HB', 9, 334)); });
-  var terms = C.TERMS.map(function (s) { return glassWrap(s, 'HR', 7, 334); }), termN = terms.reduce(function (a, x) { return a + x.length; }, 0);
-  var card = p.card.reduce(function (a, s) { return a.concat(glassWrap(s, 'HR', 7, R - MX)); }, []);
+  p.said.forEach(function (s) { said = said.concat(ticketWrap(s, 'HB', 9, 334)); });
+  var terms = C.TERMS.map(function (s) { return ticketWrap(s, 'HR', 7, 334); }), termN = terms.reduce(function (a, x) { return a + x.length; }, 0);
+  var card = p.card.reduce(function (a, s) { return a.concat(ticketWrap(s, 'HR', 7, R - MX)); }, []);
   var left = 14 + said.length * 11 + 4 + termN * 8.5 + 6, right = p.sums.length * 17 + (card.length ? 6 + card.length * 8.5 : 0), block = Math.max(left, right);
   if (top + block + 78 > C.BOTTOM) newPage();
   T(L + 6, top + 9, 'SPECIAL INSTRUCTIONS', 'HR', 7, C.GREY);
@@ -2165,7 +2293,7 @@ function glassProposalPages(p, assets, pageCount) {
   p.sums.forEach(function (s, i) {
     var at = top + i * 17, f = s.b ? 'HB' : 'HR';
     if (s.total) { fill(MX, at, R, at + 17, C.PALE); pg.ink(C.NAVY); pg.line(MX, H - at, R, H - at, 1); }
-    T(MX + 6, at + 12, s.label, f, 9); TR(570, at + 12, glassMoney(s.amount), f, 9);
+    T(MX + 6, at + 12, s.label, f, 9); TR(570, at + 12, ticketMoney(s.amount), f, 9);
   });
   box(MX, top, R, top + p.sums.length * 17);
   card.forEach(function (s, i) { T(MX, top + p.sums.length * 17 + 12 + i * 8.5, s, 'HR', 7); });
@@ -2278,25 +2406,6 @@ function glassSavePayload(job, priced, opts) {
   };
 }
 if (typeof module !== 'undefined') module.exports = { glassFromTabs: glassFromTabs, glassProposalData: glassProposalData, glassSplashNote: glassSplashNote, glassProposalChecks: glassProposalChecks, glassSavePayload: glassSavePayload };
-var GLASS_TICKET_TYPES = ['Homeowner', 'Contractor', 'Interior designer', 'Property manager'];
-function glassTicketFirm(job) { return !!job.ticketType && job.ticketType !== 'Homeowner'; }
-var GLASS_TICKET_TYPED = /^(Also|Customer type|Company name|Contact)$/;
-function glassTicketChanges(job) {
-  var out = [], c = job.customer || {}, t = job.ticket, digits = function (v) { return String(v || '').replace(/\D/g, ''); }, clean = function (v) { return String(v || '').replace(/\s+/g, ' ').trim(); };
-  var plain = function (v) { return clean(v).toLowerCase().replace(/[.,#]/g, ' ').replace(/\s+/g, ' ').trim(); }, phone = function (v) { return digits(v).replace(/^1(?=\d{10}$)/, ''); };
-  if (t && t.n && t.n === digits(job.quoteNumber)) [['Customer', c.name, t.name, plain], ['Phone', c.phone, t.phone, phone], ['Email', c.email, t.email, plain], ['Job name', job.jobName, t.jobName, plain], ['Address', job.address, t.address, plain]].forEach(function (x) {
-    if (clean(x[1]) && x[3](x[1]) !== x[3](x[2])) out.push({ what: x[0], now: clean(x[1]), was: clean(x[2]) });
-  });
-  var kind = clean(job.ticketType), firm = glassTicketFirm(job);
-  if (kind) out.push({ what: 'Customer type', now: firm ? 'Switch from Homeowner to Company in FlatGlass (' + kind.toLowerCase() + ')' : 'Switch from Company to Homeowner in FlatGlass', was: '' });
-  if (firm && clean(job.ticketCompany)) out.push({ what: 'Company name', now: clean(job.ticketCompany), was: '' });
-  if (firm && clean(job.ticketContact)) out.push({ what: 'Contact', now: clean(job.ticketContact), was: '' });
-  if (clean(job.ticketNote)) out.push({ what: 'Also', now: clean(job.ticketNote), was: '' });
-  return out;
-}
-function glassTicketSays(x) {
-  return x.what + ': ' + x.now + (x.was ? ' (was ' + x.was + ')' : GLASS_TICKET_TYPED.test(x.what) ? '' : ' (add it if the ticket has none)');
-}
 function glassEntryData(job, priced, parts) {
   var it = priced.items[0], c = job.customer || {}, install = job.install !== false, t = it.totals, L = it.labor, rows = [];
   var cap = function (s) { s = String(s || '').trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -2316,7 +2425,7 @@ function glassEntryData(job, priced, parts) {
     quote: String(job.quoteNumber || ''), day: glassDay(job.date), type: install ? 'FURNISH AND INSTALL' : 'FURNISH ONLY', exempt: !!job.taxExempt,
     customer: [c.name || c.attn || '', c.attn && c.attn !== c.name ? 'Attn: ' + c.attn : '', c.phone, c.email].filter(Boolean), site: [job.jobName, job.address].filter(Boolean),
     said: [String(job.scope || '').trim(), String(job.lead || '').trim() ? 'Lead time: ' + String(job.lead).trim().replace(/^lead time:?\s*/i, '') : ''].filter(Boolean),
-    changes: glassTicketChanges(job), rows: rows, backing: L.backing || 0, anyHand: rows.some(function (r) { return r.hand; }),
+    changes: ticketChanges(job), rows: rows, backing: L.backing || 0, anyHand: rows.some(function (r) { return r.hand; }),
     sums: [['Subtotal', glassCents(t.materials + L.shop)], ['Labor', labor], [job.taxExempt ? 'Tax (exempt)' : 'Tax', t.tax], ['Total', t.sell]]
   };
 }
@@ -2325,38 +2434,9 @@ function buildGlassEntryPdf(d) {
   return one.pages === 1 ? one : glassEntryPages(d, one.pages);
 }
 function glassEntryPages(d, count) {
-  var C = GLASS_PROP, L = C.L, R = C.R, H = 792, text = [], page = 0, pg, top = 0, HAND = [1, .953, .78], AMBER = [.55, .33, 0];
-  var doc = pdfDoc({ title: 'FlatGlass entry sheet' + (d.quote ? ' #' + d.quote : ''), author: 'Active Glass & Mirror' });
-  function T(x, y, s, f, size, ink) { text.push(s); pg.ink(ink || C.BLACK); pg.text(x, H - y, s, f, size); }
-  function TR(x, y, s, f, size, ink) { T(x - pdfWidth(s, f, size), y, s, f, size, ink); }
-  function line(x1, y1, x2, y2, w) { pg.ink(C.RULE); pg.line(x1, H - y1, x2, H - y2, w || .5); }
-  function box(x1, y1, x2, y2, w) { line(x1, y1, x2, y1, w); line(x1, y2, x2, y2, w); line(x1, y1, x1, y2, w); line(x2, y1, x2, y2, w); }
-  function fill(x1, y1, x2, y2, c) { pg.rect(x1, H - y2, x2 - x1, y2 - y1, { fill: c }); }
-  function newPage() {
-    pg = doc.page(); page++;
-    T(L, 766.8, 'Office use only. Not for the customer.', 'HR', 8, C.GREY);
-    TR(R, 766.8, 'Quote ' + d.quote + '   Page ' + page + (count > 1 ? ' of ' + count : ''), 'HR', 8, C.GREY);
-    top = 40;
-  }
-  newPage();
-  T(L, 58, 'FLATGLASS ENTRY SHEET', 'HB', 15, C.NAVY); T(L, 74, d.type + (d.exempt ? '   TAX EXEMPT' : ''), 'HB', 11);
-  TR(R, 60, 'Quote ' + d.quote, 'HB', 20, C.NAVY); TR(R, 75, d.day, 'HR', 10, C.GREY);
-  var fold = function (a) { return a.reduce(function (o, s) { return o.concat(glassWrap(s, 'HR', 10, 252)); }, []); }, who = fold(d.customer), site = fold(d.site), tall = 24 + 13 * Math.max(who.length, site.length, 1);
-  top = 88; box(L, top, R, top + tall); line(306, top, 306, top + tall);
-  [[L + 8, 'CUSTOMER', who], [314, 'JOB', site]].forEach(function (c) { T(c[0], top + 12, c[1], 'HR', 8, C.GREY); c[2].forEach(function (s, i) { T(c[0], top + 26 + i * 13, s, i ? 'HR' : 'HB', 10); }); });
-  top += tall + 12;
+  var K = ticketSheet(d, count), C = TICKET_C, L = C.L, R = C.R, T = K.T, TR = K.TR, line = K.line, box = K.box, fill = K.fill, top = K.top, HAND = C.HAND, AMBER = C.AMBER;
   var X = { tick: 42, qty: 84, code: 94, w: 236, h: 294, words: 306, each: 514, total: 570 }, WIDE = 150;
-  if (d.changes.length) {
-    var ch = d.changes.map(function (x) { return { x: x, now: glassWrap(x.now, 'HB', 10.5, R - 158), was: x.was ? glassWrap('was: ' + x.was, 'HR', 9.5, R - 158) : GLASS_TICKET_TYPED.test(x.what) ? [] : ['add it if the ticket has none'] }; });
-    var high = 26 + ch.reduce(function (a, q) { return a + q.now.length * 13 + q.was.length * 12 + 5; }, 0);
-    fill(L, top, R, top + high, HAND); box(L, top, R, top + high, 1); T(L + 8, top + 15, 'CHANGE ON THE TICKET FIRST', 'HB', 10.5, AMBER);
-    var cy = top + 32;
-    ch.forEach(function (q) {
-      box(X.tick, cy - 9, X.tick + 10, cy + 1, .9); T(L + 24, cy, q.x.what, 'HR', 10);
-      q.now.forEach(function (s) { T(150, cy, s, 'HB', 10.5); cy += 13; }); q.was.forEach(function (s) { T(150, cy - 1, s, 'HR', 9.5, C.GREY); cy += 12; }); cy += 5;
-    });
-    top += high + 12;
-  }
+  function newPage() { K.newPage(); top = 40; }
   function head() {
     fill(L, top, R, top + 20, C.NAVY);
     [[X.code, 'Code'], [X.words, 'What it is']].forEach(function (c) { T(c[0], top + 14, c[1], 'HB', 10, C.WHITE); });
@@ -2365,8 +2445,8 @@ function glassEntryPages(d, count) {
   }
   head();
   d.rows.forEach(function (r) {
-    var words = glassWrap(r.words, 'HR', 10, WIDE), small = r.hand ? ['Not in FlatGlass: type the description and price'] : [];
-    var subs = r.subs.map(function (s) { return { s: s, words: glassWrap(s.words, 'HR', 9.5, R - X.h - 8) }; });
+    var words = ticketWrap(r.words, 'HR', 10, WIDE), small = r.hand ? ['Not in FlatGlass: type the description and price'] : [];
+    var subs = r.subs.map(function (s) { return { s: s, words: ticketWrap(s.words, 'HR', 9.5, R - X.h - 8) }; });
     var at = r.place ? 15 : 0, h = at + 8 + words.length * 13 + small.length * 12 + subs.reduce(function (a, s) { return a + s.words.length * 14; }, 0) + r.notes.length * 13 + 4;
     if (top + h > C.BOTTOM - 10) { newPage(); head(); }
     if (r.hand) fill(L, top, R, top + h, HAND);
@@ -2377,7 +2457,7 @@ function glassEntryPages(d, count) {
     T(X.code, y, r.code, 'HB', propFitFont(r.code, 'HB', 11, r.w ? 100 : 200, 7));
     if (r.w) { TR(X.w, y, r.w, 'HB', 11); TR(X.h, y, r.h, 'HB', 11); }
     words.forEach(function (s, i) { T(X.words, y + i * 13, s, 'HR', 10); });
-    TR(X.each, y, glassMoney(r.each), 'HB', 10); TR(X.total, y, glassMoney(r.total), 'HR', 10);
+    TR(X.each, y, ticketMoney(r.each), 'HB', 10); TR(X.total, y, ticketMoney(r.total), 'HR', 10);
     y += words.length * 13;
     small.forEach(function (s) { T(X.words, y, s, 'HB', 8.5, AMBER); y += 12; });
     subs.forEach(function (q) { y += 1; box(X.code, y - 8, X.code + 9, y + 1, .7); T(X.code + 15, y, q.s.code, 'HB', 10); TR(X.h, y, q.s.qty + q.s.unit, 'HR', 10); q.words.forEach(function (s, i) { T(X.words, y + i * 13, s, 'HR', 9.5); }); y += q.words.length * 14 - 1; });
@@ -2388,16 +2468,16 @@ function glassEntryPages(d, count) {
   if (d.backing) notes.push('FlatGlass adds ' + pgtMoneyText(d.backing) + ' of labor by itself for the safety backing (T1). Don\'t type it in: it is already in the labor at right.');
   notes.push('If FlatGlass brings up another price for a code, use the price on this sheet.');
   if (d.exempt) notes.push('Set the customer to tax exempt.');
-  var left = [], put = function (s, f) { glassWrap(s, f, 10, 300).forEach(function (x) { left.push([x, f]); }); left.push(['', f]); };
+  var left = [], put = function (s, f) { ticketWrap(s, f, 10, 300).forEach(function (x) { left.push([x, f]); }); left.push(['', f]); };
   notes.forEach(function (s) { put(s, 'HR'); }); if (d.said.length) put('Special instructions:', 'HB'); d.said.forEach(function (s) { put(s, 'HR'); });
   top += 16; if (top + Math.max(left.length * 13, 104) > C.BOTTOM) newPage();
   left.forEach(function (x, i) { if (x[0]) T(L, top + 10 + i * 13, x[0], x[1], 10); });
   var MX = 366; T(MX, top + 10, 'FlatGlass should show', 'HB', 10, C.NAVY); top += 16;
-  d.sums.forEach(function (s, i) { var y = top + i * 21, last = i === d.sums.length - 1; if (last) fill(MX, y, R, y + 21, C.PALE); T(MX + 8, y + 15, s[0], last ? 'HB' : 'HR', last ? 12 : 11); TR(X.total, y + 15, glassMoney(s[1]), last ? 'HB' : 'HR', last ? 12 : 11); });
+  d.sums.forEach(function (s, i) { var y = top + i * 21, last = i === d.sums.length - 1; if (last) fill(MX, y, R, y + 21, C.PALE); T(MX + 8, y + 15, s[0], last ? 'HB' : 'HR', last ? 12 : 11); TR(X.total, y + 15, ticketMoney(s[1]), last ? 'HB' : 'HR', last ? 12 : 11); });
   box(MX, top, R, top + d.sums.length * 21);
-  return { doc: doc, pages: page, text: text };
+  return { doc: K.doc, pages: K.pages(), text: K.text };
 }
-if (typeof module !== 'undefined') module.exports = { glassTicketChanges: glassTicketChanges, glassTicketSays: glassTicketSays, glassTicketFirm: glassTicketFirm, glassEntryData: glassEntryData, buildGlassEntryPdf: buildGlassEntryPdf };
+if (typeof module !== 'undefined') module.exports = { glassEntryData: glassEntryData, buildGlassEntryPdf: buildGlassEntryPdf };
 </script>
 <script>
 
@@ -2604,7 +2684,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 <script>
 (() => {
 'use strict';
-const $ = id => document.getElementById(id), KEY = 'agm-glass-job', LIVEKEY = 'agm-glass-rates', OUTBOX = 'agm-glass-outbox', OFFICE = 'agm-office-email';
+const $ = id => document.getElementById(id), KEY = 'agm-glass-job', LIVEKEY = 'agm-glass-rates', OUTBOX = 'agm-glass-outbox';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const usd = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const today = () => { const d = new Date(), two = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
@@ -2809,19 +2889,82 @@ function render() {
   $('ratesLine').textContent = 'Prices: ' + rateNote + '. Price list ' + rates.get('glass.price_list_date') + ', OBE price sheet ' + rates.get('glass.obe.price_date') + ', CGP price sheet ' + rates.get('glass.cgp.price_date') + '. Sell prices only.';
   $('saveBtn').disabled = $('draftBtn').disabled = $('officeBtn').disabled = !r.ok; proposalChanged(); drawTicket();
 }
-function fitNote() { const t = $('j_ticketNote'); t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 2 + 'px'; }
-$('jobBox').addEventListener('toggle', fitNote); window.addEventListener('resize', fitNote);
+const JOB = ['quoteNumber', 'date', 'jobName', 'address', 'discount', 'lead', 'scope'], WHO = ['name', 'attn', 'phone', 'email'], BOXES = ['account', 'taxExempt'];
+function jobBoxes() { JOB.forEach(k => { $('j_' + k).value = S[k]; }); WHO.forEach(k => { $('c_' + k).value = S.customer[k]; }); BOXES.forEach(k => { $('j_' + k).checked = S[k]; }); ticketBoxes(); }
+const TICKET = { job: () => S };
+const OFFICE = 'agm-office-email', TK_BOXES = ['ticketType', 'ticketCompany', 'ticketContact', 'ticketNote'], tkDigits = v => String(v || '').replace(/\D/g, '');
+$('j_ticketType').innerHTML = '<option value="">Right on the ticket</option>' + TICKET_TYPES.map(t => `<option>${t}</option>`).join('');
+const ticketBoxes = () => TK_BOXES.forEach(k => { $('j_' + k).value = S[k] || ''; });
+TK_BOXES.forEach(k => $('j_' + k).addEventListener('input', e => { S[k] = e.target.value; save(); drawTicket(); }));
+const tkFit = t => { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 2 + 'px'; };
+function tkFitAll() { tkFit($('j_ticketNote')); document.querySelectorAll('#tkLines textarea').forEach(tkFit); }
+$('jobBox').addEventListener('toggle', tkFitAll); window.addEventListener('resize', tkFitAll); if ($('tkBox')) $('tkBox').addEventListener('toggle', tkFitAll);
+function ticketLookedUp(r, n, from) {
+  S.ticket = r.found && r.from !== 'folder' ? { n, name: r.customer || '', phone: r.phone || '', email: r.email || '', jobName: r.job || '', address: r.address || '' } : null;
+  if (from) { TK_BOXES.forEach(k => { S[k] = ''; }); delete S.tk; }
+}
 function drawTicket() {
-  const x = glassTicketChanges(S), n = digitsOf(S.quoteNumber), firm = glassTicketFirm(S); fitNote();
+  const x = ticketChanges(TICKET.job()), n = tkDigits(S.quoteNumber), firm = ticketFirm(S);
   for (const el of document.querySelectorAll('[data-firm]')) el.hidden = !firm;
-  $('ticketList').innerHTML = (x.length ? '<div class="msg">On the office sheet:<br>' + x.map(q => esc(glassTicketSays(q))).join('<br>') + '</div>' : '') +
+  $('ticketList').innerHTML = (x.length ? '<div class="on">On the office sheet:<br>' + x.map(q => esc(ticketSays(q))).join('<br>') + '</div>' : '') +
     (firm ? '<p class="note">' + (S.ticketCompany || x.some(q => q.what === 'Customer') ? '' : 'Type the company or designer name so the office can enter it. ') + 'The proposal is made out to whoever is in the Customer box above.</p>' : '') +
     (n && !(S.ticket && S.ticket.n === n) ? '<p class="note">No look-up from the schedule for this quote #, so a corrected name or address isn\'t listed by itself. Type it under Other ticket changes.</p>' : '');
   $('ticketSaid').hidden = !x.length; $('ticketSaid').textContent = x.length + (x.length === 1 ? ' ticket change goes' : ' ticket changes go') + ' to the office: ' + x.map(q => q.what === 'Also' ? 'other' : q.what.toLowerCase()).join(', ') + '.';
+  if ($('tkLines')) drawTicketLines();
+  tkFit($('j_ticketNote'));
 }
-const JOB = ['quoteNumber', 'date', 'jobName', 'address', 'discount', 'lead', 'scope', 'ticketType', 'ticketCompany', 'ticketContact', 'ticketNote'], WHO = ['name', 'attn', 'phone', 'email'], BOXES = ['account', 'taxExempt'];
-$('j_ticketType').innerHTML = '<option value="">Right on the ticket</option>' + GLASS_TICKET_TYPES.map(t => `<option>${t}</option>`).join('');
-function jobBoxes() { JOB.forEach(k => { $('j_' + k).value = S[k]; }); WHO.forEach(k => { $('c_' + k).value = S.customer[k]; }); BOXES.forEach(k => { $('j_' + k).checked = S[k]; }); }
+let tkIs = '';
+function drawTicketLines() {
+  const ls = TICKET.lines(), box = $('tkLines'), ready = !!(ls && ls.length); $('officeBtn').disabled = !(ready && ls.some(l => !l.off));
+  if (!ready) { tkIs = ''; box.innerHTML = '<p class="note">The ticket shows here once the quote has a price and no red items.</p>'; $('tkEnd').innerHTML = ''; return; }
+  const is = JSON.stringify(ls.map(l => [l.id, l.code, l.qty, l.price]));
+  if (is !== tkIs) {
+    tkIs = is;
+    box.innerHTML = ls.map(l => `<div class="tkl" data-tk="${esc(l.id)}"><div class="tkt"><label><input type="checkbox" aria-label="On the ticket"><b>${esc(l.code)}${l.qty > 1 ? ' x ' + l.qty : ''}</b></label><b>$${ticketMoney(l.price)}</b></div>
+      <textarea rows="1" aria-label="Wording for ${esc(l.code)}" autocomplete="off" spellcheck="false"></textarea><p class="note" style="margin:6px 0 0" hidden>The quote changed after this was typed. Check the wording.</p><button class="btn" type="button" hidden>Back to the drafted wording</button></div>`).join('');
+  }
+  ls.forEach((l, i) => {
+    const row = box.children[i], t = row.querySelector('textarea'); row.classList.toggle('off', l.off);
+    row.querySelector('input').checked = !l.off; if (t !== document.activeElement && t.value !== l.words) t.value = l.words;
+    row.querySelector('p').hidden = !l.stale; row.querySelector('button').hidden = !l.typed; tkFit(t);
+  });
+  const d = TICKET.sheet(), sums = ticketSums(d);
+  $('tkEnd').innerHTML = `<div class="sum"><span>Total on the ticket</span><span>$${ticketMoney(sums[3][1])}</span></div>` + d.checks.map(s => `<div class="flag yellow">${esc(s)}</div>`).join('') +
+    d.notes.map(x => `<p class="note"><b>${esc(x.head)}</b><br>${esc(x.text).replace(/\n/g, '<br>')}</p>`).join('');
+}
+if ($('tkLines')) {
+  const at = e => e.target.closest('[data-tk]').dataset.tk, line = id => TICKET.lines().find(l => l.id === id);
+  const keep = (id, e) => { TICKET.put(id, e.words === undefined && !e.off ? null : e); save(); drawTicketLines(); };
+  const now = l => Object.assign(l.off ? { off: true } : {}, l.typed ? { words: l.words, from: l.stale ? (TICKET.had(l.id) || {}).from : l.draft } : {});
+  $('tkLines').addEventListener('input', e => {
+    if (e.target.tagName !== 'TEXTAREA') return; const id = at(e), l = line(id), was = now(l), words = e.target.value.toUpperCase();
+    keep(id, Object.assign(was.off ? { off: true } : {}, words === l.draft ? {} : { words, from: l.draft }));
+  });
+  $('tkLines').addEventListener('change', e => { if (e.target.type !== 'checkbox') return; const id = at(e), was = now(line(id)); if (e.target.checked) delete was.off; else was.off = true; keep(id, was); });
+  $('tkLines').addEventListener('click', e => { if (!e.target.closest('button')) return; const id = at(e), was = now(line(id)); document.activeElement.blur(); keep(id, was.off ? { off: true } : {}); });
+}
+const ticketFile = () => { const ls = TICKET.lines(); return ls && ls.some(l => !l.off) ? buildTicketPdf(TICKET.sheet()).doc.base64() : null; };
+try { $('officeTo').value = localStorage.getItem(OFFICE) || ''; } catch (e) {   }
+$('officeTo').addEventListener('change', e => { try { localStorage.setItem(OFFICE, e.target.value.trim()); } catch (x) {   } });
+async function officeDraft({ say, body, pdf, why }) {
+  if (!String(S.quoteNumber || '').trim()) { say('Enter the quote number first.', true); return null; }
+  const to = $('officeTo').value.split(/[,;\s]+/).filter(Boolean), bad = to.find(x => !/^[^@<>"]+@[^@<>"]+\.[^@<>".]+$/.test(x)), btn = $('officeBtn');
+  if (bad) { say(bad + ' isn\'t an email address.', true); $('officeTo').focus(); return null; }
+  const j = TICKET.job(), wrong = ticketChanges(j), who = j.jobName || j.customer.name, name = [j.quoteNumber, who].filter(Boolean).join(' ').replace(/[\/\\:]/g, '-') + ' FlatGlass sheet.pdf';
+  btn.disabled = true;
+  try {
+    const r = await mcp.callTool('Gmail', 'create_draft', { to, subject: 'For FlatGlass: quote ' + j.quoteNumber + (wrong.length ? ', ticket changes' : '') + (who ? ' – ' + who : ''),
+      body: (wrong.length ? 'Please change these on the ticket first:\n' + wrong.map(q => '- ' + ticketSays(q)).join('\n') + '\n\n' : '') + body() + '\n\nThank you', attachments: [{ content: pdf(), filename: name, mimeType: 'application/pdf' }] });
+    say('Gmail draft for the office saved with the FlatGlass sheet. Open Gmail to check and send it.' + (to.length ? '' : ' Add who it goes to.'));
+    return r;
+  } catch (e) { say('No draft: ' + (why ? why(e) : String((e && e.message) || e)), true); return null; }
+  finally { btn.disabled = false; }
+}
+if ($('tkLines')) $('officeBtn').addEventListener('click', () => {
+  const say = (t, bad) => { const m = $('tkMsg'); m.textContent = t; m.style.color = bad ? 'var(--red)' : ''; };
+  if (!mcp) { say('The Gmail draft needs the AGM Quote app: open it from your app link.', true); return; }
+  say('Making the draft…'); officeDraft({ say, pdf: ticketFile, why: TICKET.why, body: () => 'Please put this on the FlatGlass ticket for quote ' + S.quoteNumber + '. The same is on the attached sheet.\n\n' + ticketText(TICKET.sheet()) });
+});
 function draw() { jobBoxes(); if (!rates) return; drawPieces(); drawLabor(); render(); }
 JOB.forEach(k => $('j_' + k).addEventListener('input', e => { S[k] = e.target.value; save(); render(); }));
 WHO.forEach(k => $('c_' + k).addEventListener('input', e => { S.customer[k] = e.target.value; save(); render(); }));
@@ -3354,23 +3497,10 @@ $('draftBtn').addEventListener('click', async () => {
   } catch (e) { note('No draft: ' + esc((e && e.message) || e), true); }
   finally { btn.disabled = !priced.ok; }
 });
-try { $('officeTo').value = localStorage.getItem(OFFICE) || ''; } catch (e) {   }
-$('officeTo').addEventListener('change', e => { try { localStorage.setItem(OFFICE, e.target.value.trim()); } catch (x) {   } });
 $('officeBtn').addEventListener('click', async () => {
   if (!mcp) { note(backend && backend.missing ? NOKEY : 'The Gmail draft ' + NEEDS, true); return; }
-  if (!String(S.quoteNumber || '').trim()) { note('Enter the quote number first.', true); return; }
-  const to = $('officeTo').value.split(/[,;\s]+/).filter(Boolean), bad = to.find(x => !/^[^@<>"]+@[^@<>"]+\.[^@<>".]+$/.test(x)), btn = $('officeBtn');
-  if (bad) { note(esc(bad) + ' isn\'t an email address.', true); $('officeTo').focus(); return; }
-  const wrong = glassTicketChanges(S);
-  const who = S.jobName || S.customer.name, name = [S.quoteNumber, who].filter(Boolean).join(' ').replace(/[\/\\:]/g, '-') + ' FlatGlass sheet.pdf';
-  btn.disabled = true;
-  try {
-    await mcp.callTool('Gmail', 'create_draft', { to, subject: 'For FlatGlass: quote ' + S.quoteNumber + (wrong.length ? ', ticket changes' : '') + (who ? ' – ' + who : ''),
-      body: (wrong.length ? 'Please change these on the ticket first:\n' + wrong.map(q => '- ' + glassTicketSays(q)).join('\n') + '\n\n' : '') + 'Please enter the attached quote in FlatGlass. The total should come to ' + usd(priced.items[0].totals.sell) + '.\n\nThank you',
-      attachments: [{ content: entrySheet(), filename: name, mimeType: 'application/pdf' }] });
-    note('Gmail draft for the office saved with the FlatGlass sheet. Open Gmail to check and send it.' + (to.length ? '' : ' Add who it goes to.'));
-  } catch (e) { note('No draft: ' + esc((e && e.message) || e), true); }
-  finally { btn.disabled = !priced.ok; }
+  await officeDraft({ say: (t, bad) => note(esc(t), bad), pdf: entrySheet, body: () => 'Please enter the attached quote in FlatGlass. The total should come to ' + usd(priced.items[0].totals.sell) + '.' });
+  $('officeBtn').disabled = !priced.ok;
 });
 const Q_HINT = 'Job on the schedule or in a job folder? Type the quote # and the customer boxes fill in.', digitsOf = v => String(v || '').replace(/\D/g, '');
 let looking = '';
@@ -3384,8 +3514,7 @@ async function lookupQuote(auto) {
   try {
     const r = (await mcp.callTool('AGM', 'job_lookup', { n })).payload || {}; if (stale()) return;
     histAt = 0;
-    S.ticket = r.found && r.from !== 'folder' ? { n, name: r.customer || '', phone: r.phone || '', email: r.email || '', jobName: pgtJobName(r.job), address: r.address || '' } : null;
-    const got = pgtFillFromSchedule(S, r, n); if (got.from) S.ticketType = S.ticketCompany = S.ticketContact = S.ticketNote = '';
+    const got = pgtFillFromSchedule(S, r, n); ticketLookedUp(Object.assign({}, r, { job: pgtJobName(r.job) }), n, got.from);
     save(); jobBoxes(); if (rates) render();
     if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.noFolder ? ' and has no job folder' : '') + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.' + (got.from ? ' The customer boxes may still be ' + got.from + '\'s: check them.' : ''); return; }
     const folder = r.from === 'folder';
