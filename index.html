@@ -126,6 +126,7 @@ body:not([data-step=measure]):not([data-step=outages]) #fig,body:not([data-step=
 .steps{display:grid;grid-template-columns:repeat(5,auto);gap:0;margin:4px 0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 @media(min-width:960px){.steps{grid-template-columns:repeat(4,auto)}}
 @media(max-width:480px){#steps button .n{display:none}}
+[hidden]{display:none!important}
 body:not([data-step=glass]) #matBox{display:none}
 .steps button{min-height:48px;border:0;border-right:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;padding:0 4px}
 .steps button:last-child{border-right:0}
@@ -165,7 +166,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mu
 label.f input,label.f select{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 label.f input:focus,label.f select:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 label.f input.bad{border-color:var(--red)}
-label.f input.must{border:2px dashed var(--blue)}
+label.f input.must,label.f select.must{border:2px dashed var(--blue)}
 .qrow{display:flex;gap:8px;align-items:flex-end;margin-top:8px}.qrow label.f{flex:1;max-width:260px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);cursor:pointer}
@@ -766,11 +767,11 @@ var BASCO_SERIES = [
   { group: 'Rolling barn-door bypass (Rotolo)', model: 'RTLH', kind: 'bypass', max: 80, name: 'Rotolo RTLH-905', desc: 'semi-frameless barn door with wall jambs, 3/8" glass' },
   { group: 'Rolling barn-door bypass (Rotolo)', model: 'RTLS', kind: 'bypass', max: 80, name: 'Rotolo Slim RTLS-905', desc: 'slim bar, wall jambs, 3/8" glass' },
   { group: 'Rolling barn-door bypass (Rotolo)', model: 'RTGA-905', kind: 'bypass', max: 76, noCustom: true, name: 'Rotolo GridGlass RTGA-905', desc: 'Rotolo with grid-pattern glass, 3/8", 76" only', h: [76] },
-  { group: 'Sliding bypass', model: '4500', kind: 'bypass', max: 80, name: 'Infinity 4500', desc: 'semi-frameless sliding bypass, 1/4" glass, the everyday tub/shower slider (glazed units to 80"; the KD kit to 84")' },
+  { group: 'Sliding bypass', model: '4500', kind: 'bypass', max: 80, name: 'Infinity 4500', desc: 'semi-frameless sliding bypass, 1/4" glass, the everyday tub/shower slider' },
   { group: 'Sliding bypass', model: 'CELH-905', aka: ['CELH', 'KDCEL5'], kind: 'bypass', max: 80, name: 'Celesta CELH-905', desc: 'semi-frameless sliding bypass, 3/8" glass, to 72" wide (over 66" wide needs the SC908 header and 72" max height)', h: [58.25, 64.75, 71.25, 76, 80] },
   { group: 'Sliding bypass', model: 'CELA-905', kind: 'bypass', max: 80, name: 'Celesta CELA-905', desc: 'Celesta bypass in standard sizes only (quick ship)' },
   { group: 'Sliding bypass', model: '3505', kind: 'bypass', max: 70, noCustom: true, name: 'Classic 3505', desc: 'budget slider, 3/16" glass, 70" max, no custom sizes', h: [56, 57, 65.5, 70] },
-  { group: 'Sliding bypass', model: '7150', kind: 'bypass', max: 80, name: 'Deluxe 7150', desc: 'fully framed slider (glazed units to 80"; the KD kit to 84")', h: [56, 58.5, 64.5, 68, 71.5, 76, 84] },
+  { group: 'Sliding bypass', model: '7150', kind: 'bypass', max: 80, name: 'Deluxe 7150', desc: 'fully framed slider', h: [56, 58.5, 64.5, 68, 71.5, 76, 84] },
   { group: 'Bypass + fixed panel', model: '4501', kind: 'bypass', p: 1, max: 80, name: 'Infinity 4501', desc: 'bypass + 90° return panel (corner shower), 1/4" glass' },
   { group: 'Bypass + fixed panel', model: '4503', kind: 'bypass', p: 1, max: 80, name: 'Infinity 4503', desc: 'bypass + inline fixed panel, openings to 96" wide, 1/4" glass', h: [57, 65.5, 70, 76] },
   { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1400', kind: 'hinged', p: 0, max: 84, name: 'Infinity 1400', desc: 'single swing door, up to 36"' },
@@ -830,14 +831,26 @@ function bascoShape(model) {
   return S ? BASCO_LAYOUTS[S.roda ? S.model.slice(-3) : S.model] || (S.kind !== 'hinged' && !S.p ? 'S' : '') : '';
 }
 function bascoHeights(m, rates) {
-  var M = BASCO_MODELS[bascoModelKey(m)];
-  if (M && rates) {
-    var pre = 'basco.kit.' + M.kit + '.';
-    return Object.keys(rates.all()).filter(function (k) { return k.indexOf(pre) === 0; })
-      .map(function (k) { return Number(k.slice(pre.length)); }).filter(function (h) { return h > 0; }).sort(function (a, b) { return a - b; });
-  }
-  var S = bascoSeries(m);
-  return S && S.h ? S.h.slice() : [];
+  var M = BASCO_MODELS[bascoModelKey(m)], S = bascoSeries(m), own = S && S.h ? S.h.slice() : [];
+  if (!M || !rates || (S && S.noCustom && own.length)) return own;
+  var pre = 'basco.kit.' + M.kit + '.', max = bascoMaxHeight(m);
+  return Object.keys(rates.all()).filter(function (k) { return k.indexOf(pre) === 0; })
+    .map(function (k) { return Number(k.slice(pre.length)); }).filter(function (h) { return h > 0 && (!max || h <= max + 0.01); }).sort(function (a, b) { return a - b; });
+}
+function bascoMaxHeight(m, glassType, rates) {
+  var S = bascoSeries(m), max = S && S.max || 0, pat = max && glassType && glassType !== 'clear' && rates && rates.has('basco.patterned.max_h') ? rates.get('basco.patterned.max_h') : 0;
+  return pat ? Math.min(max, pat) : max;
+}
+function bascoComesIn(m, f) {
+  var M = BASCO_MODELS[bascoModelKey(m)], fin = bascoFinishFor(M, f);
+  return !!fin && !(M && ((M.noFinish || []).indexOf(fin) >= 0 || (M.finishes && M.finishes.indexOf(fin) < 0)));
+}
+function bascoFinishFor(M, f) {
+  return M && M.kind === 'rolaire' ? { BS: 'BS', CH: 'PM', MBL: 'WI' }[f] : M && M.kind === 'roda' && f === 'PN' ? 'PN' : bascoFinish(f);
+}
+function bascoGlassPriced(m, type, rates) {
+  var M = BASCO_MODELS[bascoModelKey(m)], g = M && { '3/8': '38', '3/16': '316' }[M.t] || '';
+  return !!M && !(g === '38' && type !== 'clear' && M.kind !== 'roda') && rates.has('basco.glass' + g + '.' + type);
 }
 function bascoBarSize(W, rates) {
   return W <= rates.get('basco.towelbar.w012') ? '012' : W <= rates.get('basco.towelbar.w018') ? '018' : '024';
@@ -866,7 +879,7 @@ function bascoEstimate(job, rates) {
   if ((M.kind === 'framed_bypass' || M.kind === 'bifold') && (+B.panels || 0)) out.reasons.push('a ' + model + ' has no fixed panel');
   if (M.kind === 'bypass_inline' && (+B.panels || 0) !== 1) out.reasons.push('a ' + model + ' has one inline fixed panel');
   if ((M.kind === 'rolaire' || M.kind === 'roda') && (+B.panels || 0) !== M.panels) out.reasons.push('the panel count doesn\'t match a ' + model);
-  var fin = M.kind === 'rolaire' ? { BS: 'BS', CH: 'PM', MBL: 'WI' }[job.finish] : M.kind === 'roda' && job.finish === 'PN' ? 'PN' : bascoFinish(job.finish);
+  var fin = bascoFinishFor(M, job.finish);
   if (!fin && job.finish && M.kind === 'rolaire') out.reasons.push('a ' + model + ' comes in brushed stainless, polished chrome or matte black only');
   else if (!fin) out.reasons.push(job.finish ? 'Basco has no ' + job.finish + ' finish' : 'no finish picked');
   else if ((M.noFinish || []).indexOf(fin) >= 0) out.reasons.push('a ' + model + ' doesn\'t come in ' + job.finish);
@@ -1130,19 +1143,20 @@ function priceBasco(job, rates) {
   if (job.customerType !== 'contractor' && job.customerType !== 'homeowner') red('Homeowner or contractor not chosen');
   if (!model) yellow('No Basco series/model entered (it goes on the proposal)');
   var HH = parseInches(job.opening && job.opening.height);
-  if (SR && SR.max && HH > SR.max + 0.01) yellow('Basco makes the ' + SR.name + ' up to ' + SR.max + '" tall: check the height in myStro');
-  if (SR && SR.noCustom && HH > 0 && (SR.h || []).every(function (h) { return Math.abs(h - HH) > 0.01; })) yellow('The ' + SR.name + ' comes in stock heights only (' + SR.h.map(formatInches).join(', ') + '")');
-  var gt = (job.glass && job.glass.type) || 'clear';
-  if (gt !== 'clear' && HH > R('basco.patterned.max_h') + 0.01) yellow('Basco makes ' + gt + ' glass units up to ' + R('basco.patterned.max_h') + '" tall');
-  var pkg = +B.packagePrice || 0;
-  var est = pkg > 0 ? null : bascoEstimate(job, rates);
+  var gt = (job.glass && job.glass.type) || 'clear', pkg = +B.packagePrice || 0, noFit = '';
+  if (gt !== 'clear' && HH > R('basco.patterned.max_h') + 0.01 && !(SR && SR.max < R('basco.patterned.max_h'))) noFit = 'Basco makes ' + gt + ' glass units up to ' + R('basco.patterned.max_h') + '" tall';
+  else if (SR && SR.max && HH > SR.max + 0.01) noFit = 'Basco makes the ' + SR.name + ' up to ' + SR.max + '" tall';
+  else if (SR && SR.noCustom && HH > 0 && (SR.h || []).every(function (h) { return Math.abs(h - HH) > 0.01; })) noFit = 'The ' + SR.name + ' comes in standard heights only (' + SR.h.map(formatInches).join(', ') + '")';
+  if (noFit && pkg > 0) yellow(noFit + ': check the height in myStro');
+  var est = pkg > 0 ? null : noFit ? { ok: false, reasons: [], missing: ['height'], notes: [] } : bascoEstimate(job, rates);
   if (est && est.ok) {
     pkg = est.total;
     yellow('Priced from Basco\'s price list ($' + est.total.toFixed(2) + '), not a myStro quote: build it in myStro before ordering');
     est.notes.forEach(yellow);
   }
   var todo = est && est.reasons.length && est.reasons.every(function (x) { return /^enter /.test(x); }) ? est.reasons.map(function (x) { return x.slice(6); }).join(', and ') : '';
-  if (!(pkg > 0)) red(todo ? 'Enter ' + todo + ' to price this from Basco\'s list. Or type its myStro "Build Your Door" total' : 'Enter the Basco myStro "Build Your Door" total for this shower' + (est && est.reasons.length ? ' (no list price: ' + est.reasons.join('; ') + ')' : ''));
+  if (!(pkg > 0) && noFit) checks.push({ level: 'red', check: 'height', msg: noFit + ', and this one is ' + formatInches(HH) + '". Change the height or pick another series' });
+  else if (!(pkg > 0)) red(todo ? 'Enter ' + todo + ' to price this from Basco\'s list. Or type its myStro "Build Your Door" total' : 'Enter the Basco myStro "Build Your Door" total for this shower' + (est && est.reasons.length ? ' (no list price: ' + est.reasons.join('; ') + ')' : ''));
   var type = job.customerType === 'homeowner' ? 'homeowner' : 'contractor';
   var mk = R('basco.markup.' + type);
   var cost = dollarsUp(pkg);
@@ -1768,7 +1782,7 @@ function priceJob(job, rates, priceList, variance) {
   };
 }
 if (typeof module !== 'undefined') {
-  module.exports = { SLIDERS: SLIDERS, BASCO_MODELS: BASCO_MODELS, BASCO_SERIES: BASCO_SERIES, BASCO_RODA: BASCO_RODA, bascoSeries: bascoSeries, bascoShape: bascoShape, bascoHeights: bascoHeights, bascoEstimate: bascoEstimate, HANDLES: HANDLES, handleInfo: handleInfo, buildVarianceTable: buildVarianceTable, buildPriceList: buildPriceList, priceShower: priceShower, priceBasco: priceBasco, priceJob: priceJob };
+  module.exports = { SLIDERS: SLIDERS, BASCO_MODELS: BASCO_MODELS, BASCO_SERIES: BASCO_SERIES, BASCO_RODA: BASCO_RODA, bascoSeries: bascoSeries, bascoShape: bascoShape, bascoHeights: bascoHeights, bascoMaxHeight: bascoMaxHeight, bascoComesIn: bascoComesIn, bascoGlassPriced: bascoGlassPriced, bascoEstimate: bascoEstimate, HANDLES: HANDLES, handleInfo: handleInfo, buildVarianceTable: buildVarianceTable, buildPriceList: buildPriceList, priceShower: priceShower, priceBasco: priceBasco, priceJob: priceJob };
 }
 
 var PDF_WIDTHS = {
@@ -4490,9 +4504,10 @@ function showHandleAdds() {
 }
 const handleOpts = () => [...new Set(HANDLES.map(h => h.group))].map(g => `<optgroup label="${g}">` + HANDLES.filter(h => h.group === g).map(h => `<option value="${h.part}">${h.name.replace(/"/g, '&quot;')}${h.fhc ? ' (FHC order)' : ''}</option>`).join('') + '</optgroup>').join('');
 $('j_handle').innerHTML = handleOpts();
+const glassName = g => g === 'pavia' ? 'pavia (frosted)' : g;
 function fillGlass() {
   const t = (S && S.thick) || '3/8', list = glassFor(t), el = $('j_glass');
-  el.innerHTML = list.map(g => `<option value="${g}">${g === 'pavia' ? 'pavia (frosted)' : g}</option>`).join('');
+  el.innerHTML = list.map(g => `<option value="${g}">${glassName(g)}</option>`).join('');
   if (S && !list.includes(S.glass)) S.glass = 'clear';
   el.value = (S && S.glass) || 'clear';
 }
@@ -4750,56 +4765,66 @@ function bascoAbout(s) {
   const m = String(s.bascoModel || '').trim(), x = m ? bascoSeries(m) : null;
   if (!m) return 'Type a model number or name, or browse the series below.';
   if (!x) return 'Not in Basco\'s KD list: check the model in myStro, then enter the myStro total.';
-  const kindOk = x.kind === (s.bascoKind === 'hinged' ? 'hinged' : 'bypass');
-  return x.name + ': ' + x.desc + '. ' + (x.max ? 'Made up to ' + x.max + '" tall' + (x.noCustom ? ', stock sizes only' : '') + '. ' : '') + (BASCO_MODELS[bascoModelKey(m)] ? 'Priced from Basco\'s price list, or type the myStro total.' : 'Not on the app\'s price list: enter the myStro total.') +
+  const M = BASCO_MODELS[bascoModelKey(m)], kindOk = x.kind === (s.bascoKind === 'hinged' ? 'hinged' : 'bypass');
+  return x.name + ': ' + x.desc + '. ' + (x.max ? 'Made up to ' + (M && M.maxW && !bascoFills(s) ? M.maxW + '" wide and ' : '') + x.max + '" tall' + (x.noCustom ? ', standard heights only' : '') + '. ' : '') + (BASCO_MODELS[bascoModelKey(m)] ? 'Priced from Basco\'s price list, or type the myStro total.' : 'Not on the app\'s price list: enter the myStro total.') +
     (kindOk ? '' : ' Set Unit to ' + (x.kind === 'hinged' ? 'Hinged door' : 'Bypass') + '.');
 }
-function bascoStdH(s) {
-  const hs = R ? bascoHeights(s.bascoModel, R) : [];
-  if (!hs.length) return '';
-  const x = bascoSeries(s.bascoModel) || {};
-  const hinged = s.bascoKind === 'hinged', H = dimN(s.height);
-  const M = BASCO_MODELS[bascoModelKey(s.bascoModel)], near = M && M.stock && R.has('basco.corner.stock_h_under') ? +R.get('basco.corner.stock_h_under') : 0;
-  const pick = !H ? '' : near ? hs.find(h => H <= h + 0.01 && H >= h - near - 0.01) : hinged ? hs.find(h => h >= H - 0.01) : hs.find(h => Math.abs(h - H) < 0.01);
-  const val = pick ? String(pick) : H ? 'custom' : '';
-  return `<label class="f">${hinged ? 'Kit height (fits openings up to)' : 'Stock height'}<select id="s_bascoStdH" data-bh>` +
-    [['', 'Pick a height'], ...hs.map(h => [String(h), formatInches(h) + '"']), ...(x.noCustom ? [] : [['custom', 'Custom height (XKD, +$100' + (x.max ? ', up to ' + x.max + '"' : '') + '): type it in Height']])]
-      .map(([v, t]) => `<option value="${v}"${v === val ? ' selected' : ''}>${t}</option>`).join('') + '</select></label>';
+const bascoTop = s => R ? bascoMaxHeight(s.bascoModel, S.glass, R) : 0;
+const bascoStd = s => { const top = bascoTop(s); return R ? bascoHeights(s.bascoModel, R).filter(h => !top || h <= top + 0.01) : []; };
+const bascoCustomH = s => { const hs = bascoStd(s), H = dimN(s.height); return !hs.length || !!s.bascoHCustom || (!!NICE(s.height) && !hs.some(h => Math.abs(h - H) < 0.01)); };
+const bascoTooTall = s => { const top = isBasco(s) && bascoTop(s); return top && dimN(s.height) > top + 0.01 ? top : 0; };
+function bascoHeightBoxes(s) {
+  const hs = bascoStd(s), x = bascoSeries(s.bascoModel) || {}, top = bascoTop(s), H = dimN(s.height), custom = bascoCustomH(s), only = !!x.noCustom && hs.length > 0;
+  const box = field('height', (hs.length ? 'Custom height' : 'Height') + (top ? ` (up to ${top}")` : ''), 'data-dim placeholder="' + (hs[0] ? inchTxt(hs[0]) : 76) + '"');
+  if (!hs.length) return box;
+  return `<label class="f">Height<select id="s_bascoStdH">` + [['', only && NICE(s.height) && custom ? `Pick a height (no ${esc(NICE(s.height))}")` : 'Pick a height'], ...hs.map(h => [String(h), formatInches(h) + '"']), ...(only ? [] : [['custom', 'Custom height']])]
+    .map(([v, t]) => `<option value="${v}"${v === (custom ? (only ? '' : 'custom') : String(hs.find(h => Math.abs(h - H) < 0.01) || '')) ? ' selected' : ''}>${t}</option>`).join('') + '</select></label>' + (custom && !only ? box : '');
+}
+function bascoHeightNote(s) {
+  const l = last && !last.error && last.showers[S.active], B = l && l.result.basco, hs = bascoStd(s), H = dimN(s.height);
+  if (!B || !B.estimate || !H || !hs.length || hs.some(h => Math.abs(h - H) < 0.01)) return '';
+  const lines = B.estimate.lines.map(x => x.label), unit = (/\(([\d.]+)" unit\)/.exec(lines.join()) || [])[1];
+  return lines.some(t => /custom/i.test(t)) ? 'Not a standard height: Basco charges more for a custom unit.' : unit ? `Priced as the ${formatInches(+unit)}" unit, no custom charge.` : '';
 }
 function bascoCard(s) {
   const sel = (k, label, opts) => `<label class="f">${label}<select id="s_${k}" data-s="${k}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
-  const hinged = s.bascoKind === 'hinged', n = +s.bascoPanels || 0, key = bascoModelKey(s.bascoModel), lay = bascoLay(s), neo = lay === 'ADA', rolaire = /^RO[LG][HA]-/.test(key);
-  const nums = m => Array.from({ length: m + 1 }, (_, i) => [String(i), String(i)]);
-  return `<h3>Basco semi-frameless</h3>
-    <div class="grid">
-      ${sel('bascoKind', 'Unit', [['bypass', 'Bypass (sliding)'], ['hinged', 'Hinged door']])}
-      ${field('bascoModel', 'Series / model (type a number or name)', 'list="bascoList" placeholder="' + (hinged ? '1415NP' : '4500, 5550, Rotolo') + '"')}
-      ${bascoStdH(s)}
-      ${sel('bascoPanels', hinged ? 'Fixed panels (incl. returns)' : 'Return / step panels', nums(4))}
-      ${hinged ? sel('bascoNotched', 'Notched panels', nums(n)) + sel('bascoHinge', 'Door hinged on', [['left', 'left'], ['right', 'right']]) + (bascoPickHang(s) ? sel('bascoHingeOn', 'Door hangs on', [['', 'the wall'], ['panel', 'the glass panel (1/2", heavy-duty clamps, support bar)']]) : '') +
-        (bascoOnWall(s) ? sel('bascoWall', 'Wall the door hinges on', [['', 'square to the front'], ['135', 'angled, 135°'], ['x', 'angled, another angle']]) + (s.bascoWall === 'x' ? field('bascoWallDeg', 'Wall angle, degrees', 'inputmode="decimal" placeholder="135"') : '') : '') +
-        (/R$/.test(lay) ? sel('bascoCorner', 'Corner to the return', [['', '90°'], ['135', '135°'], ['x', 'another angle']]) + (s.bascoCorner === 'x' ? field('bascoCornerDeg', 'Corner angle, degrees', 'inputmode="decimal" placeholder="135"') : '') : '') : sel('bascoOn', 'Over the', [['shower', 'shower'], ['tub', 'tub']])}
-      ${sel('bascoGlass', 'Glass', [['', 'by model (Rotolo 905, Celesta, Rolaire, frameless: 3/8"; Classic, Deluxe, Steam: 3/16"; else 1/4")'], ['3/16', '3/16"'], ['1/4', '1/4"'], ['3/8', '3/8"']])}
-      ${hinged ? (lay && !/P/.test(lay) ? '' : field('bascoDoor', 'Door width (units with a panel)', 'data-dim placeholder="' + (bascoPickHang(s) ? 28 : 24) + '"')) : n ? (rolaire && !/950$/.test(key) ? '' : field('bascoReturn', rolaire ? 'Return width' : 'Return width (4501) / fixed panel width (4503)', 'data-dim placeholder="' + (rolaire ? 36 : 30) + '"')) + (/925$/.test(key) ? '' : sel('bascoSide', 'Fixed panel or return on the', [['right', 'right'], ['left', 'left']])) : ''}
+  const hinged = s.bascoKind === 'hinged', n = +s.bascoPanels || 0, key = bascoModelKey(s.bascoModel), lay = bascoLay(s), neo = lay === 'ADA', rolaire = /^RO[LG][HA]-/.test(key), known = !!bascoSeries(s.bascoModel);
+  const nums = m => Array.from({ length: m + 1 }, (_, i) => [String(i), String(i)]), listed = !!BASCO_MODELS[key];
+  return `<div class="grid" style="margin-top:12px">
+      ${field('width', bascoFills(s) ? 'Door side width at the curb' : 'Width at the curb', 'data-dim placeholder="57-13/16"')}
+      ${bascoHeightBoxes(s)}
+      ${hinged ? (lay && !/P/.test(lay) ? '' : field('bascoDoor', known && !n ? 'Door width' : 'Door width (units with a panel)', 'data-dim placeholder="' + (bascoPickHang(s) ? 28 : 24) + '"')) : n ? (rolaire && !/950$/.test(key) ? '' : field('bascoReturn', rolaire || key === '4501' ? 'Return width' : key === '4503' ? 'Fixed panel width' : 'Return width (4501) / fixed panel width (4503)', 'data-dim placeholder="' + (rolaire ? 36 : 30) + '"')) + (/925$/.test(key) ? '' : sel('bascoSide', key === '4501' || rolaire && /950$/.test(key) ? 'Return on the' : key === '4503' || rolaire ? 'Fixed panel on the' : 'Fixed panel or return on the', [['right', 'right'], ['left', 'left']])) : ''}
       ${hinged && neo ? field('bascoReturn', 'Left side panel width', 'data-dim placeholder="20"') + field('bascoReturn2', 'Right side panel width (blank = same as left)', 'data-dim placeholder="20"') : hinged && (lay ? /R$/.test(lay) : n >= 2) ? field('bascoReturn', 'Return width', 'data-dim placeholder="36"') : ''}
       ${hinged && +s.bascoNotched > 0 ? field('bascoButtress', 'Buttress width (opening = threshold at the floor)', 'data-dim placeholder="6"') : ''}
       ${bascoHasReturn(s) ? field('bascoKnee', hinged && +s.bascoNotched > 0 ? 'Knee wall height (the return sits on it)' : 'Knee wall under the ' + (neo ? 'side panels' : 'return') + ' (blank = none)', 'data-dim placeholder="' + (hinged && +s.bascoNotched > 0 ? 36 : 'none') + '"') +
         (neo && !blankish(s.bascoKnee) ? sel('bascoKneeSide', 'Knee wall is under', [['', 'both side panels'], ['left', 'the left one'], ['right', 'the right one']]) : '') : ''}
-      ${field('bascoPkg', 'myStro "Build Your Door" total $ (blank = Basco price list)', 'inputmode="decimal" placeholder="556.16"')}
-      ${field('bascoRef', 'myStro quote #', 'placeholder="SQJOQ00xxxx-1"')}
+      ${hinged ? sel('bascoHinge', 'Door hinged on', [['left', 'left'], ['right', 'right']]) + (bascoPickHang(s) ? sel('bascoHingeOn', 'Door hangs on', [['', 'the wall'], ['panel', 'the glass panel (1/2", heavy-duty clamps, support bar)']]) : '') +
+        (bascoOnWall(s) ? sel('bascoWall', 'Wall the door hinges on', [['', 'square to the front'], ['135', 'angled, 135°'], ['x', 'angled, another angle']]) + (s.bascoWall === 'x' ? field('bascoWallDeg', 'Wall angle, degrees', 'inputmode="decimal" placeholder="135"') : '') : '') +
+        (/R$/.test(lay) ? sel('bascoCorner', 'Corner to the return', [['', '90°'], ['135', '135°'], ['x', 'another angle']]) + (s.bascoCorner === 'x' ? field('bascoCornerDeg', 'Corner angle, degrees', 'inputmode="decimal" placeholder="135"') : '') : '') : sel('bascoOn', 'Over the', [['shower', 'shower'], ['tub', 'tub']])}
     </div>
+    <p class="note" id="bascoHNote" hidden></p>
     <p class="note" id="bascoAbout">${esc(bascoAbout(s))}</p>
+    <details id="bascoMy"${NICE(s.bascoPkg) || NICE(s.bascoRef) || NICE(s.bascoBlocks) || (key && !listed) ? ' open' : ''}><summary>myStro quote${listed ? ' (when you have one)' : ''}</summary>
+    <div class="grid">
+      ${field('bascoPkg', '"Build Your Door" total $' + (listed ? ' (blank = Basco price list)' : ''), 'inputmode="decimal" placeholder="556.16"')}
+      ${field('bascoRef', 'myStro quote #', 'placeholder="SQJOQ00xxxx-1"')}
+      <label class="f" style="grid-column:1/-1">${hinged || rolaire ? 'Glass sizes' : n ? 'Return panel size' + (n > 1 ? 's' : '') : 'Extra glass sizes'} for Enduroshield, from its Price Details<input id="s_bascoBlocks" data-s="bascoBlocks" autocomplete="off" placeholder="${hinged ? '30x68, 18x72, 38x40' : '28-15/16 x 61-5/16'}"></label>
+    </div>
+    <p class="note">${listed ? 'With no total typed, the app prices it from Basco\'s price list, by its sizes, glass and finish. Build it in myStro before ordering.' : 'This one is priced from the myStro total.'}${listed ? '' : ' The glass sizes are only for the Enduroshield price.'}</p></details>
+    <details id="bascoUnit"${known ? '' : ' open'}><summary>Change the unit (series, panels, glass thickness)</summary>
+    <div class="grid">
+      ${doorType()}
+      ${sel('bascoKind', 'Unit', [['bypass', 'Bypass (sliding)'], ['hinged', 'Hinged door']])}
+      ${field('bascoModel', 'Series / model (type a number or name)', 'list="bascoList" placeholder="' + (hinged ? '1415NP' : '4500, 5550, Rotolo') + '"')}
+      ${sel('bascoPanels', hinged ? 'Fixed panels (incl. returns)' : 'Return / step panels', nums(4))}
+      ${hinged ? sel('bascoNotched', 'Notched panels', nums(n)) : ''}
+      ${sel('bascoGlass', 'Glass thickness', [['', 'by model'], ['3/16', '3/16"'], ['1/4', '1/4"'], ['3/8', '3/8"']])}
+    </div>
     <datalist id="bascoList">${BASCO_SERIES.map(x => `<option value="${esc(x.model)}">${esc(x.name + ': ' + x.desc)}</option>`).join('')}</datalist>
     <details><summary>Browse every Basco series</summary>${[...new Set(BASCO_SERIES.map(x => x.group))].map(g => { const xs = BASCO_SERIES.filter(x => x.group === g);
-      return `<details class="bsg"><summary>${esc(g)} (${xs.length})</summary>` + xs.map(x => `<button type="button" class="btn sm bs" data-bs="${esc(x.model)}"><b>${esc(x.name)}</b><span>${esc(x.desc)}${BASCO_MODELS[bascoModelKey(x.model)] ? ' · priced from the list' : ' · myStro total'}</span></button>`).join('') + '</details>'; }).join('')}</details>
-    <div class="grid">
-      <label class="f" style="grid-column:1/-1">Hardware for the proposal<input id="s_bascoHw" data-s="bascoHw" autocomplete="off" placeholder="${hinged ? '6” c-pull handle' : 'single-sided knob & (1) 24” towel bar'}"></label>
-      <label class="f" style="grid-column:1/-1">${hinged || rolaire ? 'Glass sizes' : n ? 'Return panel size' + (n > 1 ? 's' : '') : 'Extra glass sizes'} for Enduroshield (Basco Price Details)<input id="s_bascoBlocks" data-s="bascoBlocks" autocomplete="off" placeholder="${hinged ? '30x68, 18x72, 38x40' : '28-15/16 x 61-5/16'}"></label>
-    </div>
-    <p class="note">Price: the myStro total rounded up × metal surcharge × Basco markup, + tax, Seal &amp; Bits, Basco labor and the site charges (Extras). No service fee.
-      With no myStro total, a series that says "Priced from Basco's price list" above is priced from it in clear glass (rain on 1/4" models and CELN doors), by its sizes and finish (CELH-905: knob + one towel bar); build it in myStro before ordering.
-      ${hinged ? '' : 'The two bypass panels\' Enduroshield sizes come from the opening (half the width + overlap). '}Panels are never described as reversible.</p>`;
+      return `<details class="bsg"><summary>${esc(g)} (${xs.length})</summary>` + xs.map(x => `<button type="button" class="btn sm bs" data-bs="${esc(x.model)}"><b>${esc(x.name)}</b><span>${esc(x.desc)}${BASCO_MODELS[bascoModelKey(x.model)] ? ' · priced from the list' : ' · myStro total'}</span></button>`).join('') + '</details>'; }).join('')}</details></details>`;
 }
+const doorType = () => `<label class="f">Door type<select id="s_slider" data-s="slider"><option value="">Hinged (frameless)</option><option value="saloon">Saloon doors (pair)</option><option value="panel">Panel only (no door)</option><option value="napa">NAPA bypass</option><option value="clearwater">Clearwater single slider</option><option value="crescent">Crescent single slider</option><option value="serenity">Serenity single slider</option><option value="denali">Denali single slider</option><option value="pacifica">Pacifica single slider</option><option value="hydroslide">Hydroslide single slider</option><option value="basco">Basco semi-frameless</option></select></label>`;
 let step = 'measure';
 let firstStep = () => finishOf(S.showers[S.active]) ? 'measure' : 'glass';
 function setStep(st) {
@@ -4820,20 +4845,22 @@ function renderShower() {
   const glass = `
     ${S.showers.length > 1 || s.finish || s.handle ? `<div class="grid" style="margin-top:12px"><label class="f">Finish on this shower only<select id="s_finish" data-s="finish"><option value="">Same as the job</option>${FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
       ${!isBasco(s) && !po ? `<label class="f">Handle on this shower only<select id="s_handle" data-s="handle"><option value="">Same as the job</option>${handleOpts()}</select></label>` : ''}</div>` : ''}
-    <p class="note">${S.showers.length > 1 || s.finish || s.handle ? 'The rest goes' : 'These go'} on every shower on the job.${S.showers.every(isBasco) ? ' The handle for a Basco unit goes with its model (Sizes).' : ''}</p>
+    ${isBasco(s) ? `<div class="grid" style="margin-top:12px"><label class="f" style="grid-column:1/-1">Handles and towel bars, as they print on the proposal<input id="s_bascoHw" data-s="bascoHw" autocomplete="off" placeholder="${esc(res && res.result.basco && !NICE(s.bascoHw) && res.result.basco.hardware || (s.bascoKind === 'hinged' ? '6” c-pull handle' : '(2) 24” towel bars'))}"></label></div>
+    <p class="note" id="bascoMat">${esc(bascoMat(s, res))}</p>` : ''}
+    ${S.showers.length > 1 ? `<p class="note">${isBasco(s) ? 'The finish and glass at the top go on every shower on the job.' : 'The rest goes on every shower on the job.'}</p>` : ''}
     <div class="row" style="margin-top:16px"><span></span><button class="btn primary" type="button" data-go="measure">Next: Sizes</button></div>`;
   const measure = `
     <div class="grid">${field('label', 'Name (as on paperwork)')}${field('option', 'Option (blank if none)', 'placeholder="option #1"')}</div>
-    <h3>${lone ? 'Panel' : isBasco(s) && bascoFills(s) ? 'Door side' : 'Opening'}</h3>
+    ${isBasco(s) ? bascoCard(s) : `<h3>${lone ? 'Panel' : 'Opening'}</h3>
     <div class="grid">
-      ${field('width', lone ? 'Panel width' + (s.pieces[0].type === 'step' ? '' : ' at the curb') : isBasco(s) && bascoFills(s) ? 'Door side width at the curb' : 'Width at the curb', `data-dim placeholder="${lone ? '30' : '57-13/16'}"`)}
+      ${field('width', lone ? 'Panel width' + (s.pieces[0].type === 'step' ? '' : ' at the curb') : 'Width at the curb', `data-dim placeholder="${lone ? '30' : '57-13/16'}"`)}
       ${field('height', stepByGlass(s) ? 'Glass height' : s.pieces.some(p => p.type === 'step') && !s.slider ? 'Full height (' + sitsOnOf(s) + ' + glass)' : 'Height', 'data-dim placeholder="80"')}
-      <label class="f">Door type<select id="s_slider" data-s="slider"><option value="">Hinged (frameless)</option><option value="saloon">Saloon doors (pair)</option><option value="panel">Panel only (no door)</option><option value="napa">NAPA bypass</option><option value="clearwater">Clearwater single slider</option><option value="crescent">Crescent single slider</option><option value="serenity">Serenity single slider</option><option value="denali">Denali single slider</option><option value="pacifica">Pacifica single slider</option><option value="hydroslide">Hydroslide single slider</option><option value="basco">Basco semi-frameless</option></select></label>
-      ${s.slider && s.slider !== 'napa' && !isBasco(s) ? `<label class="f">Fixed panel held by<select id="s_sliderMount" data-s="sliderMount"><option value="clamps">clamps</option><option value="channel">u-channel</option></select></label>` : ''}
+      ${doorType()}
+      ${s.slider && s.slider !== 'napa' ? `<label class="f">Fixed panel held by<select id="s_sliderMount" data-s="sliderMount"><option value="clamps">clamps</option><option value="channel">u-channel</option></select></label>` : ''}
       ${po ? `<label class="f">Meets a wall on the<select id="s_wallsAt" data-walls>${[['', 'Pick one'], ['left', 'left (right side open)'], ['right', 'right (left side open)'], ['both', 'left and right'], ['none', 'no wall']].filter(([v]) => v === wallsAt(s) || (v && v !== 'none')).map(([v, t]) => `<option value="${v}"${v === wallsAt(s) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
-      ${!isBasco(s) && s.pieces.some(p => +p.ret) ? `<label class="f">At the corner, measured to<select id="s_measuredTo" data-s="measuredTo"><option value="center">glass centerline (standard)</option><option value="inside">inside face of glass</option><option value="outside">outside face of glass</option></select></label>` : ''}
+      ${s.pieces.some(p => +p.ret) ? `<label class="f">At the corner, measured to<select id="s_measuredTo" data-s="measuredTo"><option value="center">glass centerline (standard)</option><option value="inside">inside face of glass</option><option value="outside">outside face of glass</option></select></label>` : ''}
     </div>
-    ${isBasco(s) ? bascoCard(s) : `<h3>Glass, left to right</h3>
+    <h3>Glass, left to right</h3>
     <p class="note">As you face the shower. A return is any piece not in line at 180°. Use ◀ ▶ on any piece to change the order; the sizes you entered move with it.</p>
     ${s.pieces.map((p, i) => pieceCard(p, i, s.pieces.length, autoClamps[i])).join('')}
     <p class="note" style="margin-top:10px">Add a piece on the right end:</p>
@@ -4899,21 +4926,30 @@ function renderShower() {
   if (last && !last.error && last.showers[S.active]) draw(last.showers[S.active], s);
 }
 function markSegs() {
-  const noHw = S.showers.every(isBasco);
-  for (const id of ['j_hinge', 'j_handle']) $(id).closest('label').hidden = noHw || allPanelOnly();
-  for (const id of ['j_clamp', 'j_thick']) $(id).closest('label').hidden = noHw;
+  matPicks(S.showers[S.active]);
   $('j_job').closest('label').hidden = isHome();
   showHandleAdds();
   for (const g of document.querySelectorAll('[data-seg]')) for (const b of g.children) b.setAttribute('aria-pressed', S[g.dataset.seg] === b.dataset.v);
 }
+function matPicks(s) {
+  const b = isBasco(s), sl = !b && SLIDERS[s.slider], po = panelOnly(s), show = (id, on) => { $(id).closest('label').hidden = !on; };
+  show('j_thick', !b); show('j_hinge', !b && !sl && !po); show('j_handle', !b && !po); show('j_clamp', !b && (!sl || sl.panelClamps > 0 && s.sliderMount !== 'channel'));
+  for (const [id, on] of [['j_finish', b && S.showers.length < 2], ['s_finish', b]]) for (const o of $(id) ? $(id).options : []) {
+    const f = FINISHES.find(x => x[0] === o.value); if (!f) continue;
+    const no = on && NICE(s.bascoModel) && !bascoComesIn(s.bascoModel, f[0]); o.disabled = no; o.textContent = f[1] + (no ? ' (not made in this series)' : '');
+  }
+  for (const o of $('j_glass').options) o.textContent = glassName(o.value) + (b && R && BASCO_MODELS[bascoModelKey(s.bascoModel)] && !bascoGlassPriced(s.bascoModel, o.value, R) ? ' (needs the myStro total)' : '');
+}
+const bascoMat = (s, res) => { const x = bascoSeries(s.bascoModel), t = res && res.result.glass.thickness; return x ? x.name + (t ? ': ' + t + '" glass. ' : ': ') + 'Its hardware comes with it.' : 'Pick the series on Template first.'; };
 function checkDims() {
   for (const el of $('showerForm').querySelectorAll('input[data-s], input[data-p]')) {
     const k = el.dataset.s || el.dataset.p.split('.')[1];
     if (!/width|height|Lean|notchH|notchD|notchTop|notchFace|ool|Ool/.test(k)) continue;
-    const bad = !!el.value && !okDim(el.value);
+    const tall = k === 'height' && okDim(el.value) && bascoTooTall(S.showers[S.active]), bad = (!!el.value && !okDim(el.value)) || !!tall;
     el.classList.toggle('bad', bad);
     let hint = el.parentElement.querySelector('.hint');
-    if (bad && !hint) { hint = document.createElement('small'); hint.className = 'hint'; hint.textContent = 'Type it like 57-13/16, 57 13/16 or 1/4'; el.parentElement.append(hint); }
+    if (bad && !hint) { hint = document.createElement('small'); hint.className = 'hint'; el.parentElement.append(hint); }
+    if (bad) hint.textContent = tall ? 'Too tall: this series goes up to ' + tall + '"' + (S.glass !== 'clear' ? ' in ' + S.glass + ' glass' : '') : 'Type it like 57-13/16, 57 13/16 or 1/4';
     if (!bad && hint) hint.remove();
   }
   checkMust();
@@ -4921,7 +4957,9 @@ function checkDims() {
 const BASCO_BOX = { width: 'width', height: 'height', returnWidth: 'bascoReturn', buttressWidth: 'bascoButtress', kneeWall: 'bascoKnee' };
 function checkMust() {
   const l = last && !last.error && last.showers[S.active], B = l && l.result.basco, need = B && !l.measured ? (B.missing || []).map(k => BASCO_BOX[k]) : [];
-  for (const k of Object.values(BASCO_BOX)) { const el = $('s_' + k); if (!el) continue; const on = need.includes(k); if (el.dataset.ph == null) el.dataset.ph = el.placeholder; el.classList.toggle('must', on); el.placeholder = on ? 'needed' : el.dataset.ph; }
+  const hn = $('bascoHNote'), ht = hn ? bascoHeightNote(S.showers[S.active]) : ''; if (hn) { hn.textContent = ht; hn.hidden = !ht; }
+  const std = $('s_bascoStdH'); if (std) std.classList.toggle('must', need.includes('height') && !$('s_height'));
+  for (const k of Object.values(BASCO_BOX)) { const el = $('s_' + k); if (!el) continue; const on = need.includes(k) && !NICE(el.value); if (el.dataset.ph == null) el.dataset.ph = el.placeholder; el.classList.toggle('must', on); el.placeholder = on ? 'needed' : el.dataset.ph; }
 }
 function bascoCarry(s) {
   const ps = s.pieces, at = ps.findIndex(p => p.type === 'door'), door = ps[at], rets = ps.filter(p => +p.ret), L = bascoShape(s.bascoModel);
@@ -5107,7 +5145,7 @@ function render() {
   const jobLevel = res.checks.filter(c => !res.showers.some(l => c.msg.startsWith(l.label + ': ')));
   let fl = r.checks.concat(jobLevel);
   const unmeasured = r.basco ? !sh.measured : !String(s.width || '').trim() || !String(s.height || '').trim();
-  if (unmeasured) { $('price').textContent = '—'; $('endu').textContent = ''; const stop = r.basco && r.checks.find(c => c.level === 'red' && /"Build Your Door" total/.test(c.msg)); fl = [stop ? { level: noSize(s, sh) ? 'yellow' : 'red', msg: stop.msg } : { level: 'yellow', msg: 'Enter the opening width and height to price this shower.' }]; }
+  if (unmeasured) { $('price').textContent = '—'; $('endu').textContent = ''; const stop = r.basco && r.checks.find(c => c.level === 'red' && (c.check === 'height' || /"Build Your Door" total/.test(c.msg))); fl = [stop ? { level: noSize(s, sh) ? 'yellow' : 'red', msg: stop.msg } : { level: 'yellow', msg: 'Enter the opening width and height to price this shower.' }]; }
   if (rateSource.diffs.length) fl.push({ level: 'yellow', msg: `Priced with ${rateSource.diffs.length} rate change(s) from Google Sheets; tap "Rates" at the bottom to see them` });
   $('flags').innerHTML = fl.length ? fl.map(c => `<div class="flag ${c.level}">${c.level === 'red' ? 'Stop: ' : c.check === 'trulite' ? '' : 'Check: '}${esc(c.msg)}</div>`).join('')
     : '<div class="flag ok">No flags on this shower.</div>';
@@ -5400,12 +5438,11 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.walls !== undefined) { const s = S.showers[S.active]; setWallsAt(s, t.value); S.example = false; save(); render(); renderShower(); return; }
   if (t.id === 's_bascoStdH') {
-    const s = S.showers[S.active], hf = $('s_height');
-    if (+t.value) { s.height = formatInches(+t.value); if (hf) hf.value = s.height; }
-    else if (t.value === 'custom' && hf) { hf.focus(); hf.select && hf.select(); }
-    S.example = false; save(); render(); checkDims(); return;
+    const s = S.showers[S.active], own = t.value === 'custom';
+    s.bascoHCustom = own; s.height = +t.value ? inchTxt(+t.value) : '';
+    S.example = false; save(); render(); renderShower(); if (own && $('s_height')) $('s_height').focus(); return;
   }
-  if (t.dataset.j) { S[t.dataset.j] = t.value; S.example = false; if (t.dataset.j === 'thick') fillGlass(); for (const el of document.querySelectorAll('[data-j="' + t.dataset.j + '"]')) if (el !== t) el.value = t.value; if (t.dataset.j === 'hinge' && S.showers[S.active]) renderShower(); }
+  if (t.dataset.j) { S[t.dataset.j] = t.value; S.example = false; if (t.dataset.j === 'thick') { fillGlass(); markSegs(); } for (const el of document.querySelectorAll('[data-j="' + t.dataset.j + '"]')) if (el !== t) el.value = t.value; if (t.dataset.j === 'hinge' && S.showers[S.active]) renderShower(); }
   else if (t.dataset.p) {
     const [i, k] = t.dataset.p.split('.'), pc = S.showers[S.active].pieces[+i];
     pc[k] = t.value; S.example = false;
@@ -5427,6 +5464,7 @@ document.addEventListener('input', e => {
     if (t.dataset.s === 'leftLeanDir' || t.dataset.s === 'rightLeanDir') { if (t.value === 'open') s.loneBothWalls = false; save(); renderShower(); }
     const hv = { curbOol: 'curbLow', ceilOol: 'ceilLow' }[t.dataset.s];
     if (hv) { const d = readDim(t.value); const side = d && d.side ? d.side : d && d.n > 0 && (s[hv] || 'level') === 'level' ? 'left' : null; if (side) { s[hv] = side; const sel = $('s_' + hv); if (sel) sel.value = side; } }
+    if (t.dataset.s === 'height' && isBasco(s)) s.bascoHCustom = true;
     if (t.dataset.s === 'bascoModel') { const a = $('bascoAbout'); if (a) a.textContent = bascoAbout(s); }
     if (t.dataset.s === 'label' || t.dataset.s === 'option') renderTabs();
     if (t.dataset.s === 'slider' && isBasco(s)) bascoCarry(s);
@@ -5439,7 +5477,6 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.dataset.j || e.target.dataset.s || e.target.dataset.p) e.target.dispatchEvent(new Event('input', { bubbles: true }));
   if (e.target.id === 's_bascoModel') { const s = S.showers[S.active]; useSeries(s, bascoSeries(s.bascoModel)); save(); render(); renderShower(); }
-  if (e.target.id === 's_height' && $('s_bascoStdH')) renderShower();
   if (e.target.id === 'j_quote') { drawMeasure(); lookupQuote(true); }
 });
 function useSeries(s, x) {
@@ -5460,7 +5497,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.step || b.dataset.go) { setStep(b.dataset.step || b.dataset.go); renderShower(); const t = $('steps'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
   if (b.closest('#kp')) return;
-  if (b.dataset.bs) { const s = S.showers[S.active]; s.bascoModel = b.dataset.bs; useSeries(s, bascoSeries(b.dataset.bs)); S.example = false; save(); render(); renderShower(); const f = $('s_bascoModel'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+  if (b.dataset.bs) { const s = S.showers[S.active]; s.bascoModel = b.dataset.bs; s.bascoHCustom = false; useSeries(s, bascoSeries(b.dataset.bs)); S.example = false; save(); render(); renderShower(); const f = $('s_bascoModel'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
   if (b.id === 'qLookup') { lookupQuote(false); return; }
   if (b.id === 'useMeasure') {
     if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Tap again to replace'; return; }
@@ -6529,7 +6566,7 @@ function layPieces(L) {
 function useBasco(s, L, model) {
   const x = bascoSeries(model), was = bascoModelKey(s.bascoModel);
   s.bascoPanels = String(x && x.p || 0); s.bascoNotched = String(L.sh.split('N').length - 1); s.bascoModel = model;
-  if (was !== bascoModelKey(model)) s.bascoPkg = s.bascoRef = s.bascoBlocks = s.bascoGlass = s.bascoHingeOn = '';
+  if (was !== bascoModelKey(model)) s.bascoHCustom = false, s.bascoPkg = s.bascoRef = s.bascoBlocks = s.bascoGlass = s.bascoHingeOn = '';
   if (L.kind === 'hinged') {
     s.bascoHinge = hingePick; if ((s.bascoCorner || '') !== 'x' || !L.corner) s.bascoCorner = L.corner || '';
     if (!wallPick || !s.bascoWall) s.bascoWall = wallPick;
