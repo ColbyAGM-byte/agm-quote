@@ -53,6 +53,7 @@ body.picking #fig,body.picking #figHint,body.picking #planv{display:none}
 .bt .nums{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 6px 6px}
 .bt .nums b{white-space:nowrap;font-size:12.5px;letter-spacing:-.02em}
 .lays .bt .nums button{min-height:44px;padding:4px 2px;gap:0;justify-content:center;border-radius:8px;background:var(--panel)}
+.bt .nums .most{white-space:nowrap;font-weight:600;color:var(--ink);letter-spacing:-.04em}.bt .nums [aria-pressed=true] .most{color:#fff}
 .lays .bt .nums button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .fs{margin-top:12px}.fs>span{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
 .fs+label.f{margin-top:8px;max-width:260px}
@@ -708,12 +709,12 @@ function sliderLayout(L, SL, W) {
   return Object.assign({}, L, { pieces: out.map(lean) });
 }
 var BASCO_MODELS = {
-  '4500': { kind: 'bypass', kit: 'KD4500', maxW: 60 },
-  '4501': { kind: 'bypass', kit: 'KD4501', maxW: 60, ret: true },
+  '4500': { kind: 'bypass', kit: 'KD4500', maxW: 72, stockW: 60 },
+  '4501': { kind: 'bypass', kit: 'KD4501', maxW: 72, stockW: 60, ret: true },
   '1400': { kind: 'hinged', kit: 'KDINF00', hinge: 'KDINF01S', layout: 'D', maxW: 36 },
-  '1413': { kind: 'hinged', kit: 'KDINF35', hinge: 'KDINF01', layout: 'DP', stock: true, maxW: 60 },
-  '1413NP': { kind: 'hinged', kit: 'KDINF36', hinge: 'KDINF01', layout: 'DP', stock: true, noPost: true, maxW: 60 },
-  '1412': { kind: 'hinged', kit: 'KDINF25', hinge: 'KDINF01', layout: 'PDP', stock: true, maxW: 60 },
+  '1413': { kind: 'hinged', kit: 'KDINF35', hinge: 'KDINF01', layout: 'DP', stock: true, maxW: 72, stockW: 60 },
+  '1413NP': { kind: 'hinged', kit: 'KDINF36', hinge: 'KDINF01', layout: 'DP', stock: true, noPost: true, maxW: 72, stockW: 60 },
+  '1412': { kind: 'hinged', kit: 'KDINF25', hinge: 'KDINF01', layout: 'PDP', stock: true, maxW: 72, stockW: 60 },
   '1415': { kind: 'hinged', kit: 'KDINF50', hinge: 'KDINF01', layout: 'DPR', stock: true, ret: true, maxW: 60 },
   '1415NP': { kind: 'hinged', kit: 'KDINF51', hinge: 'KDINF01', layout: 'DPR', stock: true, ret: true, noPost: true, maxW: 60, noFinish: ['BG'] },
   '1414': { kind: 'hinged', kit: 'KDINF45', hinge: 'KDINF01', layout: 'DR', ret: true, stock: true, maxW: 36, maxRet: 60, noFinish: ['BG'] },
@@ -727,14 +728,14 @@ var BASCO_MODELS = {
   'RTXH': { kind: 'rotolo', name: 'Rotolo Lux RTXH-905', kit: 'KDRTXH', t: '3/8', bar: 'LUXTS', knob: 'CONKS-000', maxW: 60, noFinish: ['BB', 'BG', 'SN'] },
   'RTXS': { kind: 'rotolo', name: 'Rotolo Lux Slim RTXS-905', kit: 'KDRTXS', t: '3/8', bar: 'LUXTS', knob: 'CONKS-000', maxW: 60, noFinish: ['BB', 'BG', 'SN'] },
   'RZXH': { kind: 'rotolo', name: 'Rotolo Lux Zero Threshold RZXH', kit: 'KDRZXH', t: '3/8', bar: 'LUXTS', knob: 'CONKS-000', maxW: 60, noFinish: ['BB', 'BG', 'SN'] },
-  'CELH': { kind: 'celesta', name: 'Celesta CELH-905', kit: 'KDCEL5', t: '3/8', bar: 'CELTS', knob: 'CELKS-000', minW: 44, maxW: 60, noFinish: ['BB', 'BG'] },
+  'CELH': { kind: 'celesta', name: 'Celesta CELH-905', kit: 'KDCEL5', t: '3/8', bar: 'CELTS', knob: 'CELKS-000', minW: 44, maxW: 66, stockW: 60, noFinish: ['BB', 'BG'] },
   '3505': { kind: 'framed_bypass', name: 'Classic 3505', kit: 'KD3505', t: '3/16', maxW: 60, noFinish: ['WI', 'BB', 'BG', 'SN'] },
-  '7150': { kind: 'framed_bypass', name: 'Deluxe 7150', kit: 'KD7150', t: '3/16', deluxe: true, maxW: 60, noFinish: ['BB', 'BG'] },
+  '7150': { kind: 'framed_bypass', name: 'Deluxe 7150', kit: 'KD7150', t: '3/16', deluxe: true, maxW: 72, stockW: 60, noFinish: ['BB', 'BG'] },
   '4503': { kind: 'bypass_inline', name: 'Infinity 4503', kit: 'KD4503', maxW: 84, noFinish: ['BG'] },
   '1433': { kind: 'bifold', name: 'Infinity 1433', kit: 'KDINF33', hinge: 'KDINF01', minW: 28.0625, maxW: 36, maxH: 76.125, finishes: ['SV', 'BN'] },
   '100': { kind: 'hinged', name: 'Deluxe 100', kit: 'KDDLX00', hinge: 'KDDLX01S', layout: 'D', t: '3/16', deluxe: true, maxW: 36, noFinish: ['BB', 'BG'] },
-  '135': { kind: 'hinged', name: 'Deluxe 135', kit: 'KDDLX35', hinge: 'KDDLX01', layout: 'DP', stock: true, t: '3/16', deluxe: true, maxW: 60, noFinish: ['BB', 'BG'] },
-  '125': { kind: 'hinged', name: 'Deluxe 125', kit: 'KDDLX25', hinge: 'KDDLX01', layout: 'PDP', t: '3/16', deluxe: true, stock: true, maxW: 60, noFinish: ['BB', 'BG'] },
+  '135': { kind: 'hinged', name: 'Deluxe 135', kit: 'KDDLX35', hinge: 'KDDLX01', layout: 'DP', stock: true, t: '3/16', deluxe: true, maxW: 72, stockW: 60, noFinish: ['BB', 'BG'] },
+  '125': { kind: 'hinged', name: 'Deluxe 125', kit: 'KDDLX25', hinge: 'KDDLX01', layout: 'PDP', t: '3/16', deluxe: true, stock: true, maxW: 72, stockW: 60, noFinish: ['BB', 'BG'] },
   '145': { kind: 'hinged', name: 'Deluxe 145', kit: 'KDDLX45', hinge: 'KDDLX01', layout: 'DR', ret: true, t: '3/16', deluxe: true, stock: true, maxW: 36, maxRet: 60, noFinish: ['BB', 'BG'] },
   '150': { kind: 'hinged', name: 'Deluxe 150', kit: 'KDDLX50', hinge: 'KDDLX01', layout: 'DPR', ret: true, t: '3/16', deluxe: true, stock: true, maxW: 60, maxRet: 60, noFinish: ['BB', 'BG'] },
   '160': { kind: 'hinged', name: 'Deluxe 160', kit: 'KDDLX60', hinge: 'KDDLX01', layout: 'ADA', ret: true, t: '3/16', deluxe: true, stock: true, maxW: 32.5, maxRet: 36, noFinish: ['BB', 'BG'] },
@@ -767,46 +768,46 @@ var BASCO_SERIES = [
   { group: 'Rolling barn-door bypass (Rotolo)', model: '5600', kind: 'bypass', max: 80, name: 'Rotolo Slim 5600', desc: 'Rotolo with a slimmer bar, 1/4" glass' },
   { group: 'Rolling barn-door bypass (Rotolo)', model: 'RTLH', kind: 'bypass', max: 80, name: 'Rotolo RTLH-905', desc: 'semi-frameless barn door with wall jambs, 3/8" glass' },
   { group: 'Rolling barn-door bypass (Rotolo)', model: 'RTLS', kind: 'bypass', max: 80, name: 'Rotolo Slim RTLS-905', desc: 'slim bar, wall jambs, 3/8" glass' },
-  { group: 'Rolling barn-door bypass (Rotolo)', model: 'RTGA-905', kind: 'bypass', max: 76, noCustom: true, name: 'Rotolo GridGlass RTGA-905', desc: 'Rotolo with grid-pattern glass, 3/8", 76" only', h: [76] },
-  { group: 'Sliding bypass', model: '4500', kind: 'bypass', max: 84, name: 'Infinity 4500', desc: 'semi-frameless sliding bypass, 1/4" glass, the everyday tub/shower slider' },
-  { group: 'Sliding bypass', model: 'CELH-905', aka: ['CELH', 'KDCEL5'], kind: 'bypass', max: 80, name: 'Celesta CELH-905', desc: 'semi-frameless sliding bypass, 3/8" glass, to 72" wide (over 66" wide needs the SC908 header and 72" max height)', h: [58.25, 64.75, 71.25, 76, 80] },
-  { group: 'Sliding bypass', model: 'CELA-905', kind: 'bypass', max: 80, name: 'Celesta CELA-905', desc: 'Celesta bypass in standard sizes only (quick ship)' },
+  { group: 'Rolling barn-door bypass (Rotolo)', model: 'RTGA-905', kind: 'bypass', max: 76, noCustom: true, wide: 60, name: 'Rotolo GridGlass RTGA-905', desc: 'Rotolo with grid-pattern glass, 3/8", 76" only', h: [76] },
+  { group: 'Sliding bypass', model: '4500', kind: 'bypass', max: 84, wide: 72, name: 'Infinity 4500', desc: 'semi-frameless sliding bypass, 1/4" glass, the everyday tub/shower slider' },
+  { group: 'Sliding bypass', model: 'CELH-905', aka: ['CELH', 'KDCEL5'], kind: 'bypass', max: 80, wide: 72, name: 'Celesta CELH-905', desc: 'semi-frameless sliding bypass, 3/8" glass, to 72" wide (over 66" wide needs the SC908 header and 72" max height)', h: [58.25, 64.75, 71.25, 76, 80] },
+  { group: 'Sliding bypass', model: 'CELA-905', kind: 'bypass', max: 71.25, wide: 60, name: 'Celesta CELA-905', desc: 'Celesta bypass in standard sizes only (quick ship)' },
   { group: 'Sliding bypass', model: '3505', kind: 'bypass', max: 70, noCustom: true, name: 'Classic 3505', desc: 'budget slider, 3/16" glass, 70" max, no custom sizes', h: [56, 57, 65.5, 70] },
-  { group: 'Sliding bypass', model: '7150', kind: 'bypass', max: 80, name: 'Deluxe 7150', desc: 'fully framed slider', h: [56, 58.5, 64.5, 68, 71.5, 76, 84] },
-  { group: 'Bypass + fixed panel', model: '4501', kind: 'bypass', p: 1, max: 80, name: 'Infinity 4501', desc: 'bypass + 90° return panel (corner shower), 1/4" glass' },
-  { group: 'Bypass + fixed panel', model: '4503', kind: 'bypass', p: 1, max: 80, name: 'Infinity 4503', desc: 'bypass + inline fixed panel, openings to 96" wide, 1/4" glass', h: [57, 65.5, 70, 76] },
+  { group: 'Sliding bypass', model: '7150', kind: 'bypass', max: 84, wide: 72, name: 'Deluxe 7150', desc: 'fully framed slider', h: [56, 58.5, 64.5, 68, 71.5, 76, 84] },
+  { group: 'Bypass + fixed panel', model: '4501', kind: 'bypass', p: 1, max: 80, wide: 72, name: 'Infinity 4501', desc: 'bypass + 90° return panel (corner shower), 1/4" glass' },
+  { group: 'Bypass + fixed panel', model: '4503', kind: 'bypass', p: 1, max: 80, wide: 96, name: 'Infinity 4503', desc: 'bypass + inline fixed panel, openings to 96" wide, 1/4" glass', h: [57, 65.5, 70, 76] },
   { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1400', kind: 'hinged', p: 0, max: 84, name: 'Infinity 1400', desc: 'single swing door, up to 36"' },
-  { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1413', kind: 'hinged', p: 1, max: 84, name: 'Infinity 1413', desc: 'door + inline panel' },
-  { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1413NP', kind: 'hinged', p: 1, max: 84, name: 'Infinity 1413NP', desc: 'door + inline panel, no post between them' },
-  { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1412', kind: 'hinged', p: 2, max: 84, name: 'Infinity 1412', desc: 'panel / door / panel' },
-  { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1422', kind: 'hinged', p: 0, max: 84, name: 'Infinity 1422', desc: 'French doors (a pair) for a shower', h: [68.625, 72.125, 76.125, 84] },
-  { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1022', kind: 'hinged', p: 0, name: 'Infinity 1022', desc: 'French doors (a pair) for a tub', h: [57, 65] },
+  { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1413', kind: 'hinged', p: 1, max: 84, wide: 72, name: 'Infinity 1413', desc: 'door + inline panel' },
+  { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1413NP', kind: 'hinged', p: 1, max: 84, wide: 72, name: 'Infinity 1413NP', desc: 'door + inline panel, no post between them' },
+  { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1412', kind: 'hinged', p: 2, max: 84, wide: 72, name: 'Infinity 1412', desc: 'panel / door / panel' },
+  { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1422', kind: 'hinged', p: 0, max: 84, wide: 72, name: 'Infinity 1422', desc: 'French doors (a pair) for a shower', h: [68.625, 72.125, 76.125, 84] },
+  { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1022', kind: 'hinged', p: 0, max: 84, wide: 72, name: 'Infinity 1022', desc: 'French doors (a pair) for a tub', h: [57, 65] },
   { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1433', kind: 'hinged', p: 0, max: 84, name: 'Infinity 1433', desc: 'bifold door, up to 36" wide', h: [68.625, 72.125, 76.125] },
   { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1414', kind: 'hinged', p: 1, max: 84, name: 'Infinity 1414', desc: 'door + return panel, 90° or 135° corner', h: [68.625, 72.125, 76.125, 84] },
   { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1415', kind: 'hinged', p: 2, max: 84, name: 'Infinity 1415', desc: 'door + inline panel + 90° return' },
   { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1415NP', kind: 'hinged', p: 2, max: 84, name: 'Infinity 1415NP', desc: 'door + panel + return, glass-to-glass corner (no post)' },
-  { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1416', kind: 'hinged', p: 2, max: 84, name: 'Infinity 1416', desc: 'neo-angle: door between two 135° panels', h: [68.625, 72.125, 76.125, 84] },
-  { group: 'Hinged door: Fusion (3/8" or 1/4")', model: '1435', kind: 'hinged', p: 1, max: 76, name: 'Fusion 1435', desc: 'door + inline panel, 1/4" door + 3/8" panel, to 66" wide', h: [63.375, 66.875, 70.375, 74.375] },
-  { group: 'Hinged door: Fusion (3/8" or 1/4")', model: '1450', kind: 'hinged', p: 2, max: 76, name: 'Fusion 1450', desc: 'door + panel + 90° return, inline to 66" wide', h: [63.375, 66.875, 70.375, 74.375, 76] },
-  { group: 'Hinged door: Deluxe (framed)', model: '100', aka: ['KDDLX00'], kind: 'hinged', p: 0, max: 84, name: 'Deluxe 100', desc: 'framed single swing door, up to 36-3/4"', h: [63.5, 67, 70.5, 74.5, 84] },
-  { group: 'Hinged door: Deluxe (framed)', model: '135', aka: ['KDDLX35'], kind: 'hinged', p: 1, max: 84, name: 'Deluxe 135', desc: 'framed door + inline panel', h: [68.625, 72.125, 76.125, 84] },
-  { group: 'Hinged door: Deluxe (framed)', model: '125', kind: 'hinged', p: 2, max: 84, name: 'Deluxe 125', desc: 'framed panel / door / panel', h: [68.625, 72.125, 76.125, 84] },
+  { group: 'Hinged door: Infinity (1/4", semi-frameless)', model: '1416', kind: 'hinged', p: 2, max: 84, wide: 36, name: 'Infinity 1416', desc: 'neo-angle: door between two 135° panels', h: [68.625, 72.125, 76.125, 84] },
+  { group: 'Hinged door: Fusion (3/8" or 1/4")', model: '1435', kind: 'hinged', p: 1, max: 76, wide: 66, name: 'Fusion 1435', desc: 'door + inline panel, 1/4" door + 3/8" panel, to 66" wide', h: [63.375, 66.875, 70.375, 74.375] },
+  { group: 'Hinged door: Fusion (3/8" or 1/4")', model: '1450', kind: 'hinged', p: 2, max: 76, wide: 66, name: 'Fusion 1450', desc: 'door + panel + 90° return, inline to 66" wide', h: [63.375, 66.875, 70.375, 74.375, 76] },
+  { group: 'Hinged door: Deluxe (framed)', model: '100', aka: ['KDDLX00'], kind: 'hinged', p: 0, max: 84, wide: 36.75, name: 'Deluxe 100', desc: 'framed single swing door, up to 36-3/4"', h: [63.5, 67, 70.5, 74.5, 84] },
+  { group: 'Hinged door: Deluxe (framed)', model: '135', aka: ['KDDLX35'], kind: 'hinged', p: 1, max: 84, wide: 72, name: 'Deluxe 135', desc: 'framed door + inline panel', h: [68.625, 72.125, 76.125, 84] },
+  { group: 'Hinged door: Deluxe (framed)', model: '125', kind: 'hinged', p: 2, max: 84, wide: 72, name: 'Deluxe 125', desc: 'framed panel / door / panel', h: [68.625, 72.125, 76.125, 84] },
   { group: 'Hinged door: Deluxe (framed)', model: '145', kind: 'hinged', p: 1, max: 84, name: 'Deluxe 145', desc: 'framed door + return panel, 90° or 135° corner', h: [68.625, 72.125, 76.125, 84] },
   { group: 'Hinged door: Deluxe (framed)', model: '150', kind: 'hinged', p: 2, max: 84, name: 'Deluxe 150', desc: 'framed door + panel + 90° return', h: [68.625, 72.125, 76.125, 84] },
-  { group: 'Hinged door: Deluxe (framed)', model: '160', kind: 'hinged', p: 2, max: 84, name: 'Deluxe 160', desc: 'framed neo-angle', h: [68.625, 72.125, 76.125, 84] },
-  { group: 'Hinged door: Deluxe (framed)', model: '410', kind: 'hinged', p: 0, max: 80, name: 'Deluxe 410 screen', desc: 'framed fixed splash screen, 24/30/36" wide, support bar included' },
-  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-900', kind: 'hinged', p: 0, max: 96, roda: true, name: 'Celesta CELN-900', desc: 'frameless single door (N only)' },
-  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-910', kind: 'hinged', p: 1, max: 96, roda: true, name: 'Celesta CELN-910 screen', desc: 'frameless fixed splash screen, Celesta only, to 72" wide' },
-  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-922', kind: 'hinged', p: 0, max: 96, roda: true, name: 'Celesta CELN-922', desc: 'frameless French doors (a pair)' },
-  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-925', kind: 'hinged', p: 2, max: 96, roda: true, name: 'Celesta CELN-925', desc: 'frameless panel / door / panel (96-1/16" to 120" wide needs the H header model)' },
-  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-935', kind: 'hinged', p: 1, max: 96, roda: true, name: 'Celesta CELN-935', desc: 'frameless door + inline panel' },
-  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-945', kind: 'hinged', p: 1, max: 96, roda: true, name: 'Celesta CELN-945', desc: 'frameless door + 90° return panel' },
+  { group: 'Hinged door: Deluxe (framed)', model: '160', kind: 'hinged', p: 2, max: 84, wide: 36, name: 'Deluxe 160', desc: 'framed neo-angle', h: [68.625, 72.125, 76.125, 84] },
+  { group: 'Hinged door: Deluxe (framed)', model: '410', kind: 'hinged', p: 0, max: 80, wide: 36, name: 'Deluxe 410 screen', desc: 'framed fixed splash screen, 24/30/36" wide, support bar included' },
+  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-900', kind: 'hinged', p: 0, max: 96, roda: true, wide: 36, name: 'Celesta CELN-900', desc: 'frameless single door (N only)' },
+  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-910', kind: 'hinged', p: 1, max: 96, roda: true, wide: 72, name: 'Celesta CELN-910 screen', desc: 'frameless fixed splash screen, Celesta only, to 72" wide' },
+  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-922', kind: 'hinged', p: 0, max: 96, roda: true, wide: 72, name: 'Celesta CELN-922', desc: 'frameless French doors (a pair)' },
+  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-925', kind: 'hinged', p: 2, max: 96, roda: true, wide: 96, name: 'Celesta CELN-925', desc: 'frameless panel / door / panel (96-1/16" to 120" wide needs the H header model)' },
+  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-935', kind: 'hinged', p: 1, max: 96, roda: true, wide: 96, name: 'Celesta CELN-935', desc: 'frameless door + inline panel' },
+  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-945', kind: 'hinged', p: 1, max: 96, roda: true, wide: 36, name: 'Celesta CELN-945', desc: 'frameless door + 90° return panel' },
   { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-950', kind: 'hinged', p: 2, max: 96, roda: true, name: 'Celesta CELN-950', desc: 'frameless door + inline panel + 90° return' },
-  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-960', kind: 'hinged', p: 2, max: 96, roda: true, name: 'Celesta CELN-960', desc: 'frameless neo-angle' },
+  { group: 'Frameless hinged (RODA, 3/8"): Celesta, Dresden, Geolux, Tresor, Vonse, Lux', model: 'CELN-960', kind: 'hinged', p: 2, max: 96, roda: true, wide: 36, name: 'Celesta CELN-960', desc: 'frameless neo-angle' },
   { group: 'Rolling door + fixed panel (Rolaire, 3/8" frameless)', model: 'ROLH-935', aka: ['KDROL935'], kind: 'bypass', p: 1, max: 80, name: 'Rolaire ROLH-935', desc: 'one rolling door + fixed panel, to 96" wide; heights are to the top of the header, add 3" above for the rollers', h: [72, 76, 80] },
-  { group: 'Rolling door + fixed panel (Rolaire, 3/8" frameless)', model: 'ROLH-925', aka: ['KDROL925'], kind: 'bypass', p: 2, max: 80, name: 'Rolaire ROLH-925', desc: 'fixed panel / rolling door / fixed panel; add 3" above the header for the rollers', h: [72, 76, 80] },
-  { group: 'Rolling door + fixed panel (Rolaire, 3/8" frameless)', model: 'ROLH-950', aka: ['KDROL950'], kind: 'bypass', p: 2, max: 80, name: 'Rolaire ROLH-950', desc: 'fixed panel / rolling door / return panel; add 3" above the header for the rollers', h: [72, 76, 80] },
-  { group: 'Rolling door + fixed panel (Rolaire, 3/8" frameless)', model: 'ROGA-935', kind: 'bypass', p: 1, max: 76, noCustom: true, name: 'Rolaire GridGlass ROGA-935', desc: 'Rolaire door + panel with grid-pattern glass, 76" only', h: [76] },
+  { group: 'Rolling door + fixed panel (Rolaire, 3/8" frameless)', model: 'ROLH-925', aka: ['KDROL925'], kind: 'bypass', p: 2, max: 80, wide: 94, name: 'Rolaire ROLH-925', desc: 'fixed panel / rolling door / fixed panel; add 3" above the header for the rollers', h: [72, 76, 80] },
+  { group: 'Rolling door + fixed panel (Rolaire, 3/8" frameless)', model: 'ROLH-950', aka: ['KDROL950'], kind: 'bypass', p: 2, max: 80, wide: 73, name: 'Rolaire ROLH-950', desc: 'fixed panel / rolling door / return panel; add 3" above the header for the rollers', h: [72, 76, 80] },
+  { group: 'Rolling door + fixed panel (Rolaire, 3/8" frameless)', model: 'ROGA-935', kind: 'bypass', p: 1, max: 76, noCustom: true, wide: 59, name: 'Rolaire GridGlass ROGA-935', desc: 'Rolaire door + panel with grid-pattern glass, 76" only', h: [76] },
   { group: 'Steam', model: '18CS', kind: 'hinged', p: 0, max: 84, name: 'Steam door 18CS', desc: 'framed steam-room single swing door, 36" x 84", chrome only', h: [84] },
   { group: 'Steam', model: '400S', kind: 'hinged', p: 0, name: 'Deluxe 400S top panel', desc: 'framed stationary glass panel above a door, 18-72" wide, 4-1/2 to 72" tall' },
   { group: 'Steam', model: '400H', kind: 'hinged', p: 0, name: 'Deluxe 400H top panel', desc: 'framed hinged (vent) panel above a door, 18-36" wide, up to 12" tall, chrome or brushed nickel' }
@@ -830,6 +831,10 @@ var BASCO_LAYOUTS = { '1400': 'D', '100': 'D', '18CS': 'D', '1433': 'D', '1422':
 function bascoShape(model) {
   var S = String(model || '').trim() ? bascoSeries(model) : null;
   return S ? BASCO_LAYOUTS[S.roda ? S.model.slice(-3) : S.model] || (S.kind !== 'hinged' && !S.p ? 'S' : '') : '';
+}
+function bascoMaxWidth(m) {
+  var S = bascoSeries(m), M = BASCO_MODELS[bascoModelKey(m)];
+  return S && S.wide || (M && M.kind !== 'roda' && M.maxW) || 0;
 }
 function bascoHeights(m, rates) {
   var M = BASCO_MODELS[bascoModelKey(m)], S = bascoSeries(m), own = S && S.h ? S.h.slice() : [];
@@ -901,7 +906,10 @@ function bascoEstimate(job, rates) {
   }
   var W = parseInches(job.opening && job.opening.width), H = parseInches(job.opening && job.opening.height);
   if (!(W > 0 && H > 0)) { if (!(W > 0)) out.missing.push('width'); if (!(H > 0)) out.missing.push('height'); out.reasons.push('enter the ' + (W > 0 ? 'height' : H > 0 ? 'opening width' : 'opening width and height')); }
-  else if (W + (notched ? buttW || 0 : 0) > M.maxW) out.reasons.push('a ' + model + ' fits openings up to ' + M.maxW + '"');
+  else if (W + (notched ? buttW || 0 : 0) > M.maxW) {
+    var widest = bascoMaxWidth(model);
+    out.reasons.push(widest && W + (notched ? buttW || 0 : 0) > widest ? 'Basco makes the ' + model + ' up to ' + formatInches(widest) + '" wide' : 'a ' + model + ' over ' + formatInches(M.maxW) + '" wide isn\'t priced from the list yet: type the myStro total');
+  }
   else if (M.minW && W < M.minW) out.reasons.push('a ' + model + ' fits openings from ' + M.minW + '"');
   else if (knee >= H) out.reasons.push('the knee wall must be lower than the unit height');
   else if (M.maxH && H > M.maxH + 0.01) out.reasons.push('a ' + model + ' over ' + formatInches(M.maxH) + '" isn\'t priced from the list yet');
@@ -925,7 +933,7 @@ function bascoEstimate(job, rates) {
   var up = function (x) { return Math.ceil(x * 100 - 1e-6) / 100; };
   var even = function (x) { return roundUpTo(x, R('size.round_to')); };
   var group = fin === 'SV' ? null : (fin === 'BN' || fin === 'OR') ? 'bn' : 'other';
-  var custom = false;
+  var custom = false, wider = !!M.stockW && W + (notched ? buttW : 0) > M.stockW + 0.01;
   function tiers(fam) {
     var pre = 'basco.kit.' + fam + '.';
     return Object.keys(rates.all()).filter(function (k) { return k.indexOf(pre) === 0; })
@@ -935,6 +943,7 @@ function bascoEstimate(job, rates) {
   function kit(fam, exact, forceTop) {
     var t = tiers(fam), top = t[t.length - 1], hit, under = M.stock && !forceTop ? R('basco.corner.stock_h_under') : 0;
     if (forceTop) hit = top;
+    else if (wider) hit = null;
     else if (under) hit = t.filter(function (x) { return H <= x.h + 0.01 && H >= x.h - under - 0.01; })[0];
     else if (exact) hit = t.filter(function (x) { return Math.abs(x.h - H) < 0.01; })[0];
     else hit = t.filter(function (x) { return x.h >= H - 0.01; })[0];
@@ -1050,7 +1059,7 @@ function bascoEstimate(job, rates) {
     line('Door glazing', R('basco.door_glazing'));
     out.hardware = 'towel bars with the kit';
   } else if (M.kind === 'bypass_inline') {
-    var main3 = kit(M.kit, true);
+    kit(M.kit, true);
     var fp = retW > 0 ? retW : Math.round(W / 3);
     if (!(retW > 0)) out.notes.push('No fixed panel width entered: used ' + formatInches(fp) + '" (a third of the opening)');
     var ih = H - R('basco.bypass.panel_h_less');
@@ -1058,7 +1067,7 @@ function bascoEstimate(job, rates) {
     glass('Sliding door', (W - fp) / 2, ih, full, R('basco.bypass.holes'));
     glass('Fixed panel', fp, ih, none, 0);
     var bs3 = W - fp <= R('basco.4503.bar_w012') ? '012' : bascoBarSize(W - fp, rates);
-    if (main3) hw('CELTS-' + bs3, 2);
+    hw('CELTS-' + bs3, 2);
     out.hardware = '(2) ' + +bs3 + '\u201d towel bars';
   } else if (M.kind === 'bifold') {
     kit(M.kit, false);
@@ -1067,7 +1076,7 @@ function bascoEstimate(job, rates) {
     line('Door glazing', R('basco.door_glazing'));
     out.hardware = 'single-sided knob';
   } else if (M.kind === 'bypass') {
-    var main = kit(M.kit, true);
+    kit(M.kit, true);
     var range = roundUpTo(W, R('basco.bypass.range_step'));
     var ph = H - R('basco.bypass.panel_h_less');
     glass('Bypass panel', range / 2, ph, full, R('basco.bypass.holes'));
@@ -1075,7 +1084,7 @@ function bascoEstimate(job, rates) {
     if (M.ret) glass('Return panel', retW - R('basco.bypass.return_w_less'), knee ? H - knee - R('basco.corner.panel_h_less') : H, none, 0);
     if (knee) kneeCut('_np', 1);
     var bs2 = bascoBarSize(W, rates);
-    if (main) hw('CELTS-' + bs2, 2);
+    hw('CELTS-' + bs2, 2);
     out.hardware = '(2) ' + +bs2 + '” towel bars';
   } else {
     var tooTall = !tiers(M.kit).some(function (x) { return x.h >= H - 0.01; });
@@ -1119,7 +1128,7 @@ function bascoEstimate(job, rates) {
   if (oos) line('Out-of-square cut' + (oos > 1 ? ' x' + oos : ''), oos * R('basco.oos_cut'));
   var LL = job.layout || {}, isOut = function (v) { return v != null && v !== '' && parseInches(v) !== 0; };
   if ((B.oosCuts == null || B.oosCuts === '') && (isOut(LL.leftLean) || isOut(LL.rightLean) || isOut(B.curbOut))) out.notes.push('A wall or the curb is out: pick how many out-of-square cuts Basco makes (Outages). None is in this price');
-  if (custom) out.notes.push('Custom height: Basco makes this an XKD');
+  if (custom) out.notes.push((wider ? 'Over ' + formatInches(M.stockW) + '" wide' : 'Custom height') + ': Basco makes this an XKD');
   out.total = money(out.lines.reduce(function (a, l) { return a + l.amount; }, 0));
   out.ok = true;
   return out;
@@ -4786,7 +4795,7 @@ function bascoAbout(s) {
   if (!m) return 'Type a model number or name, or browse the series below.';
   if (!x) return 'Not in Basco\'s KD list: check the model in myStro, then enter the myStro total.';
   const M = BASCO_MODELS[bascoModelKey(m)], kindOk = x.kind === (s.bascoKind === 'hinged' ? 'hinged' : 'bypass');
-  return x.name + ': ' + x.desc + '. ' + (x.max ? 'Made up to ' + (M && M.maxW && !bascoFills(s) ? M.maxW + '" wide and ' : '') + x.max + '" tall' + (x.noCustom ? ', standard heights only' : '') + '. ' : '') + (BASCO_MODELS[bascoModelKey(m)] ? 'Priced from Basco\'s price list, or type the myStro total.' : 'Not on the app\'s price list: enter the myStro total.') +
+  return x.name + ': ' + x.desc + '. ' + (x.max ? 'Made up to ' + (bascoMaxWidth(m) && !bascoFills(s) ? formatInches(bascoMaxWidth(m)) + '" wide and ' : '') + formatInches(x.max) + '" tall' + (x.noCustom ? ', standard heights only' : '') + '. ' : '') + (BASCO_MODELS[bascoModelKey(m)] ? 'Priced from Basco\'s price list, or type the myStro total.' : 'Not on the app\'s price list: enter the myStro total.') +
     (kindOk ? '' : ' Set Unit to ' + (x.kind === 'hinged' ? 'Hinged door' : 'Bypass') + '.');
 }
 const bascoTop = s => R ? bascoMaxHeight(s.bascoModel, S.glass, R) : 0;
@@ -6706,10 +6715,14 @@ function planSvg(D, w, h, words) {
 }
 const pickRow = (what, label, opts, cur) => `<div class="fs pk"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" data-dx="${what}" data-v="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}</div></div>`;
 const bascoListed = (m, L) => { const M = BASCO_MODELS[bascoModelKey(m)]; return !!M && !(L.corner && M.kind === 'roda'); };
+function bascoMost(m) {
+  const w = bascoMaxWidth(m), h = bascoMaxHeight(m, S.glass, R);
+  return w && h ? formatInches(w) + ' × ' + formatInches(h) : h ? formatInches(h) + ' tall' : '';
+}
 function bascoTile(s, L) {
   const here = L.id === s.picked;
   return `<div class="bt${here ? ' on' : ''}"><button type="button" class="pic" data-lay="${L.id}" aria-label="${esc(L.name)}, ${esc(L.on[0])}">${thumb(L)}<span>${esc(L.name)}</span></button><div class="nums">` +
-    L.on.map(m => { const x = bascoSeries(m), ls = bascoListed(m, L); return `<button type="button" data-lay="${L.id}" data-m="${esc(m)}" aria-pressed="${here && bascoModelKey(s.bascoModel) === bascoModelKey(m)}" title="${esc(x.name + ': ' + x.desc)}"><b>${esc(m)}${ls ? '' : '*'}</b><small>${esc(x.name.split(' ')[0] === 'Steam' ? 'Steam' : x.name.replace(/ ?[A-Z]*-?\d+[A-Z]*.*$/, '').replace(/ (Zero Threshold|GridGlass).*$/, ' $1') || x.name)}</small></button>`; }).join('') + '</div></div>';
+    L.on.map(m => { const x = bascoSeries(m), ls = bascoListed(m, L); return `<button type="button" data-lay="${L.id}" data-m="${esc(m)}" aria-pressed="${here && bascoModelKey(s.bascoModel) === bascoModelKey(m)}" title="${esc(x.name + ': ' + x.desc)}"><b>${esc(m)}${ls ? '' : '*'}</b><small>${esc(x.name.split(' ')[0] === 'Steam' ? 'Steam' : x.name.replace(/ ?[A-Z]*-?\d+[A-Z]*.*$/, '').replace(/ (Zero Threshold|GridGlass).*$/, ' $1') || x.name)}</small>${bascoMost(m) ? `<small class="most">${bascoMost(m)}</small>` : ''}</button>`; }).join('') + '</div></div>';
 }
 function pickerHtml(s) {
   const T = TABS.find(x => x.id === tab) || TABS[2];
@@ -6718,6 +6731,7 @@ function pickerHtml(s) {
   <div class="pks">${T.side ? pickRow('side', T.side[0], T.side[1] === 'Left' ? [['0', 'Left'], ['1', 'Right']] : [['1', 'Left'], ['0', 'Right']], flipPick ? '1' : '0') : ''}
   ${T.hinge ? pickRow('hinge', 'Door hinges on the', [['left', 'Left'], ['right', 'Right']], hingePick) : ''}
   ${T.wall ? pickRow('wall', 'Wall the door hinges on', [['', 'Square'], ['135', 'Angled']], wallPick) : ''}</div>
+  ${T.lays[0].on ? '<p class="note" style="margin:0 0 8px">Under each series: the widest × the tallest it\'s made (not always both at once). On a corner unit the width is the door side.</p>' : ''}
   <div class="lays${T.lays[0].on ? ' basco' : ''}">${T.lays.map(L => { if (L.on) return bascoTile(s, L); const no = L.slider === 'hydroslide' ? hydroWhy() : ''; return `<button type="button" data-lay="${L.id}" aria-pressed="${L.id === s.picked}"${no ? ' disabled' : ''}>${thumb(L)}<span>${esc(L.name)}</span>${no ? `<small>${esc(no)}</small>` : ''}</button>`; }).join('')}</div>
   <p class="note">As you face it from outside. ${T.lays[0].on ? 'Tap a series number. * is not priced from Basco\'s list in the app: type its myStro total on the Sizes tab.' : 'You can change any piece after.'}</p>
   <div class="row" style="margin-top:12px;justify-content:flex-start"><button type="button" class="btn" data-lay="own">+ Build my own</button>${needPick(s) ? '' : '<button type="button" class="btn primary" data-go="glass">Next: Materials</button>'}</div>`;
