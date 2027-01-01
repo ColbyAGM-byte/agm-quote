@@ -4009,6 +4009,9 @@ $('finGo').addEventListener('click', async () => {
     const a = (o, t) => o && /^https:/.test(o.viewUrl) ? `<a href="${esc(o.viewUrl)}" target="_blank" rel="noopener">${t}</a>` : '';
     $('finLinks').innerHTML = a(r.signed, 'Signed copy') + a(r.receipt, 'Receipt') + a(r.folder, 'Job folder');
     finSay((mail ? 'Sent to ' + g.email + '. ' : '') + (pay ? 'Deposit of ' + cash(pay.amount) + ' recorded and the receipt is' : 'The signed copy is') + ' in the job folder.');
+    if (PAGE.after && S === job) try {
+      const x = await PAGE.after(r.folder); if (x) $('finLinks').innerHTML += a(x, 'FlatGlass sheet'); save(); keepSigned();
+    } catch (e) { $('finMsg').textContent += ' The FlatGlass sheet is not in it: Save to job folder makes a new one.'; }
     if (failed) finSay('Saved in the job folder, but the email did not go: ' + (r.emailError || 'Google refused it') + '. Check the address and tap Send again.', true);
     $('finMail').checked = g.mail = failed;
   } catch (e) {
@@ -4255,7 +4258,7 @@ function drawTicketLines() {
     row.querySelector('p').hidden = !l.stale; row.querySelector('button').hidden = !l.typed; tkFit(t);
   });
   const d = TICKET.sheet(), sums = ticketSums(d);
-  $('tkEnd').innerHTML = `<div class="sum"><span>Total on the ticket</span><span>$${ticketMoney(sums[3][1])}</span></div>` + d.checks.map(s => `<div class="flag yellow">${esc(s)}</div>`).join('') +
+  $('tkEnd').innerHTML = (TICKET.says && TICKET.says() ? `<p class="note">${esc(TICKET.says())}</p>` : '') + `<div class="sum"><span>Total on the ticket</span><span>$${ticketMoney(sums[3][1])}</span></div>` + d.checks.map(s => `<div class="flag yellow">${esc(s)}</div>`).join('') +
     d.notes.map(x => `<p class="note"><b>${esc(x.head)}</b><br>${esc(x.text).replace(/\n/g, '<br>')}</p>`).join('');
 }
 if ($('tkLines')) {

@@ -3553,21 +3553,29 @@ function bascoTicketWords(input, line, glass, spec, finish) {
   if (/^KNOBS? &|KNOB.*TOWEL BAR|TOWEL BAR.*KNOB/.test(hw)) hw = 'TB & KNOB'; else if (/^\(2\)[^,]*TOWEL BARS?$/.test(hw)) hw = '2 TB\'S'; else if (/^HINGES, HANDLE$/.test(hw) || (B.kind === 'hinged' && !B.hardware)) hw = '';
   return [what, spec([glass(RG.mixed ? ['3/8', '1/2'] : [String(B.glass || RG.thickness || '1/4')]), finish, hw])];
 }
-function showerTicketLines(inputs, priced, job, ids) {
+function showerTicketLines(inputs, priced, job, ids, took) {
   var idx = priced.showers.map(function (l, i) { return i; }).filter(function (i) { return priced.showers[i].measured; }), out = [];
-  idx.forEach(function (i) {
-    var l = priced.showers[i], w = showerTicketWords(inputs[i], l, job), id = ids ? ids[i] : String(i);
+  idx.forEach(function (i, m) {
+    var l = priced.showers[i], w = showerTicketWords(inputs[i], l, job), id = ids ? ids[i] : String(i), has = function (k) { return !took || took.indexOf('s' + m + k) >= 0; };
+    if (!has('')) return;
     if (idx.length > 1 && l.label) w = [String(l.label).toUpperCase() + ':', w[0].replace(/^FRAMELESS SHOWER (?=DOOR|PANEL|\()/, 'FRAMELESS ')].concat(w.slice(1));
     out.push({ id: id + '-shw', qty: 1, code: 'SHW', words: w.join('\n'), price: l.total });
-    if (l.enduroshield > 0) out.push({ id: id + '-es', qty: 1, code: 'ES', words: 'ADD FOR ENDURO SHIELD', price: l.enduroshield });
-    (l.adds || []).forEach(function (a) {
+    if (l.enduroshield > 0 && has('e')) out.push({ id: id + '-es', qty: 1, code: 'ES', words: 'ADD FOR ENDURO SHIELD', price: l.enduroshield });
+    (l.adds || []).forEach(function (a, n) {
+      if (!has('a' + n)) return;
       var gone = a.key === 'fee.remove_dispose';
       out.push({ id: id + '-' + a.key, qty: 1, code: gone ? 'LABOR' : 'SHW', words: gone ? 'ADD TO REMOVE & DISPOSE OF EXISTING' : 'ADD ' + String(a.label || '').toUpperCase(), price: dollarsUp(a.amount) });
     });
   });
   return out;
 }
-if (typeof module !== 'undefined') module.exports = { showerTicketWords: showerTicketWords, showerTicketLines: showerTicketLines };
+function showerTicketChecks(lines, took) {
+  if (took) return took.moved ? ['The quote changed after the customer agreed to it. Check this sheet against the signed proposal or the receipt.'] : [];
+  var on = lines.filter(function (l) { return !l.off && !/-shw$/.test(l.id); }), es = on.some(function (l) { return l.code === 'ES'; }), other = on.some(function (l) { return l.code !== 'ES'; });
+  var it = es && other ? 'EnduroShield and the other ADDs' : es ? 'EnduroShield' : 'the ADDs';
+  return on.length ? ['Not marked sold in the app yet. When it sells, keep ' + it + ' only if the customer took ' + (es && !other ? 'it' : 'them') + '.'] : [];
+}
+if (typeof module !== 'undefined') module.exports = { showerTicketWords: showerTicketWords, showerTicketLines: showerTicketLines, showerTicketChecks: showerTicketChecks };
 
 var PGT_COST_CODES = [
   [100, 'LABOR', 'labor'], [110, 'INSTALLATION LABOR', 'labor'], [120, 'FABRICATION LABOR', 'labor'], [130, 'OVERTIME LABOR', 'labor'], [160, 'TAX-EXEMPT FAB', 'labor'],
@@ -4225,7 +4233,17 @@ function showerOffer(p, lines) {
   return { quote: p.quote, job_name: p.job.name, job_address: [p.job.street, p.job.city].filter(Boolean).join(', '), attn: p.customer.name, choice: prices.length > 1, prices: prices };
 }
 function showerFirstPicks(offer) { return offer.prices.filter(function (x) { return !x.on && !x.all; }).map(function (x) { return x.key; }); }
-if (typeof module !== 'undefined') module.exports = { showerOffer: showerOffer, showerFirstPicks: showerFirstPicks };
+function showerTook(deal, now) {
+  if (!deal || !deal.offer || !(deal.picks || []).length || !((deal.pays || []).length || (deal.pay && deal.pay.saved) || deal.file)) return null;
+  var find = function (o, k) { return o.prices.filter(function (x) { return x.key === k; })[0]; }, moved = false;
+  var picks = deal.picks.filter(function (k) {
+    var a = find(deal.offer, k), b = find(now, k);
+    if (!a || !b || a.label !== b.label || a.price !== b.price) moved = true;
+    return !!b;
+  });
+  return picks.length ? { picks: picks, moved: moved } : null;
+}
+if (typeof module !== 'undefined') module.exports = { showerOffer: showerOffer, showerFirstPicks: showerFirstPicks, showerTook: showerTook };
 </script>
 <script>
 
@@ -5055,10 +5073,20 @@ const TICKET = {
   job: () => ({ quoteNumber: S.quoteNumber, date: todayIso(), customer: { name: S.name, phone: S.phone, email: S.email }, jobName: jobName(), address: S.address,
     ticket: S.ticket, ticketType: S.ticketType, ticketCompany: S.ticketCompany, ticketContact: S.ticketContact, ticketNote: S.ticketNote }),
   edits: () => Object.assign({}, ...S.showers.map((s, i) => Object.fromEntries(Object.entries(s.tk || {}).map(([k, e]) => [i + '-' + k, e])))),
-  lines: () => last && !last.error && last.showers.some(l => l.measured) && !last.checks.some(c => c.level === 'red') ? ticketEdited(showerTicketLines(S.showers.map(toEngine), last, jobDefaults()), TICKET.edits()) : null,
+  took: () => { const g = deal(), r = g && propNow(); return r ? showerTook(g, PAGE.offer(r.p)) : null; },
+  lines() {
+    if (!last || last.error || !last.showers.some(l => l.measured) || last.checks.some(c => c.level === 'red')) return null;
+    const t = TICKET.took(); return ticketEdited(showerTicketLines(S.showers.map(toEngine), last, jobDefaults(), null, t && t.picks), TICKET.edits());
+  },
   had: id => TICKET.edits()[id],
   put(id, e) { const s = S.showers[+id.split('-')[0]], k = id.replace(/^\d+-/, ''); s.tk = Object.assign({}, s.tk); if (e) s.tk[k] = e; else delete s.tk[k]; if (!Object.keys(s.tk).length) delete s.tk; },
-  sheet: () => ticketData(TICKET.job(), TICKET.lines(), [], S.showers.some((s, i) => last.showers[i].measured && String(s.option || '').trim())),
+  sheet() {
+    const t = TICKET.took(), ls = TICKET.lines(), d = ticketData(TICKET.job(), ls, [], !t && S.showers.some((s, i) => last.showers[i].measured && String(s.option || '').trim()));
+    d.checks = d.checks.concat(showerTicketChecks(ls, t)); return d;
+  },
+  says: () => TICKET.took() ? 'Sold: only what the customer took, from Deposit and email.' : '',
+  name: (stamp, sold) => `${[S.quoteNumber, jobName() || S.name].filter(Boolean).join(' ')} FlatGlass sheet ${sold ? 'SOLD ' : ''}${stamp.replace(/[\/,:]/g, m => m === '/' ? '-' : m === ':' ? '.' : '')}.pdf`.replace(/[\/\\:]/g, '-').trim(),
+  file: (folderId, name) => mcp.callTool(DRIVE, 'create_file', { title: name, parentId: folderId, contentMimeType: 'application/pdf', disableConversionToGoogleType: true, base64Content: ticketFile() }),
   why: e => why(e, GMAIL)
 };
 const OFFICE = 'agm-office-email', TK_BOXES = ['ticketType', 'ticketCompany', 'ticketContact', 'ticketNote'], tkDigits = v => String(v || '').replace(/\D/g, '');
@@ -5103,7 +5131,7 @@ function drawTicketLines() {
     row.querySelector('p').hidden = !l.stale; row.querySelector('button').hidden = !l.typed; tkFit(t);
   });
   const d = TICKET.sheet(), sums = ticketSums(d);
-  $('tkEnd').innerHTML = `<div class="sum"><span>Total on the ticket</span><span>$${ticketMoney(sums[3][1])}</span></div>` + d.checks.map(s => `<div class="flag yellow">${esc(s)}</div>`).join('') +
+  $('tkEnd').innerHTML = (TICKET.says && TICKET.says() ? `<p class="note">${esc(TICKET.says())}</p>` : '') + `<div class="sum"><span>Total on the ticket</span><span>$${ticketMoney(sums[3][1])}</span></div>` + d.checks.map(s => `<div class="flag yellow">${esc(s)}</div>`).join('') +
     d.notes.map(x => `<p class="note"><b>${esc(x.head)}</b><br>${esc(x.text).replace(/\n/g, '<br>')}</p>`).join('');
 }
 if ($('tkLines')) {
@@ -5691,7 +5719,7 @@ async function saveInto(folder, b) {
     done.push('log row');
     let sheet = null, noSheet = '';
     if (ticketFile()) try {
-      sheet = await mcp.callTool(DRIVE, 'create_file', { title: `${[S.quoteNumber, jobName() || S.name].filter(Boolean).join(' ')} FlatGlass sheet ${stamp.replace(/[\/,:]/g, m => m === '/' ? '-' : m === ':' ? '.' : '')}.pdf`.replace(/[\/\\:]/g, '-').trim(), parentId: folder.id, contentMimeType: 'application/pdf', disableConversionToGoogleType: true, base64Content: ticketFile() });
+      sheet = await TICKET.file(folder.id, TICKET.name(stamp, !!TICKET.took()));
       done.push('FlatGlass sheet');
     } catch (e) { noSheet = ' The FlatGlass sheet is not in it: ' + why(e, DRIVE); }
     S.jobFor = quoteDigits(); save(); savedKey = keyOf(S);
@@ -6116,7 +6144,12 @@ const PAGE = {
     if (own.length || (f.length && !String(S.quoteNumber || '').trim())) throw { message: 'more than one job folder fits. Close this, tap "Save to job folder" and pick the folder first' };
     return '';
   },
-  closed: () => { if (!$('prop').hidden) renderProposal(false); },
+  closed: () => { drawTicket(); if (!$('prop').hidden) renderProposal(false); },
+  async after(folder) {
+    const g = deal(), t = TICKET.took(), is = t && JSON.stringify(t.picks); if (!t || g.sheet === is || !ticketFile()) return null;
+    const r = await TICKET.file(folder.id, TICKET.name(new Date().toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit' }), true));
+    g.sheet = is; return r.payload;
+  },
   open(j) {
     if (photos.length) { msg('Save the photos first: they belong to the job on the screen.', false); return false; }
     PAST.open(j); return true;
@@ -6307,6 +6340,9 @@ $('finGo').addEventListener('click', async () => {
     const a = (o, t) => o && /^https:/.test(o.viewUrl) ? `<a href="${esc(o.viewUrl)}" target="_blank" rel="noopener">${t}</a>` : '';
     $('finLinks').innerHTML = a(r.signed, 'Signed copy') + a(r.receipt, 'Receipt') + a(r.folder, 'Job folder');
     finSay((mail ? 'Sent to ' + g.email + '. ' : '') + (pay ? 'Deposit of ' + cash(pay.amount) + ' recorded and the receipt is' : 'The signed copy is') + ' in the job folder.');
+    if (PAGE.after && S === job) try {
+      const x = await PAGE.after(r.folder); if (x) $('finLinks').innerHTML += a(x, 'FlatGlass sheet'); save(); keepSigned();
+    } catch (e) { $('finMsg').textContent += ' The FlatGlass sheet is not in it: Save to job folder makes a new one.'; }
     if (failed) finSay('Saved in the job folder, but the email did not go: ' + (r.emailError || 'Google refused it') + '. Check the address and tap Send again.', true);
     $('finMail').checked = g.mail = failed;
   } catch (e) {
