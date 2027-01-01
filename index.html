@@ -6988,7 +6988,8 @@ function drawBasco(sh, s) {
   g += roomSvg({ x0, x1, c0: tl ? vw(P[0]) * k : 0, c1: tr ? vw(P[n - 1]) * k : 0, tl, tr, top, floor, left: s.leftLeanDir !== 'open', right: s.rightLeanDir !== 'open' });
   const walls = ['left', 'right'].map(side => { const t = side === 'left' ? tl : tr; return [side, { x: side === 'left' ? x0 : x1, a: top - 10 - t, b: floor - t, top: top - t, label: true, sits: sitsAt(side === 'left' ? P[0] : P[n - 1], side) * k }]; });
   for (const [side, o] of walls) g += wallSvg(s, side, o, W);
-  const cut = ((sh && sh.result && w0 && h0 && sh.result.pieces) || []).slice(), take = re => { const i = cut.findIndex(c => re.test(c.name)); return i < 0 ? null : cut.splice(i, 1)[0]; };
+  const res = sh && sh.result && w0 && h0 ? sh.result : null, est = res && res.basco && res.basco.estimate;
+  const cut = est ? est.glass.slice() : ((res && res.pieces) || []).filter(c => !/^Bypass panel/.test(c.name)), take = re => { const i = cut.findIndex(c => re.test(c.name)); return i < 0 ? null : cut.splice(i, 1)[0]; };
   let x = x0;
   const kneeAt = (spots.find(q => q.knee) || {}).i;
   P.forEach((p, i) => {
