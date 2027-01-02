@@ -239,6 +239,7 @@ label.pt{margin-top:10px}
 .psh h3{font-size:17px}
 .psh .row{margin-bottom:4px}
 .psh .price2{font-weight:600}
+.old{margin-top:6px}.old div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .pj{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:8px 0}
 .pj>button{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:10px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pj>button span span{display:block;font-size:13px;color:var(--mute)}
@@ -2046,6 +2047,11 @@ function propMoney(x) {
   var whole = Math.floor(n), cents = Math.round((n - whole) * 100);
   return (neg ? '-' : '') + '$' + String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + ('0' + cents).slice(-2);
 }
+function propStale(words, from, now) {
+  if (!String(words || '').trim() || typeof from !== 'string' || typeof now !== 'string') return false;
+  var sizes = function (t) { return /\{size\d*\}/.test(words) ? t.replace(/[\d\/ -]*\d” x [\d\/ -]*\d”/g, '{size}') : t; };
+  return sizes(from) !== sizes(now);
+}
 function propDate(iso) {
   var d;
   if (iso) { var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(iso); }
@@ -2417,7 +2423,7 @@ function proposalChecklist(p, built) {
   return { errors: errs, notes: warns };
 }
 if (typeof module !== 'undefined') {
-  module.exports = { buildProposalPdf: buildProposalPdf, proposalChecklist: proposalChecklist, propWrap: propWrap, propMoney: propMoney, propDate: propDate, propDeposit: propDeposit, propDepositLines: propDepositLines, PROP: PROP };
+  module.exports = { buildProposalPdf: buildProposalPdf, propStale: propStale, proposalChecklist: proposalChecklist, propWrap: propWrap, propMoney: propMoney, propDate: propDate, propDeposit: propDeposit, propDepositLines: propDepositLines, PROP: PROP };
 }
 
 function showerShape(input, doorWidth) {
@@ -5211,7 +5217,7 @@ if ($('tkLines')) $('officeBtn').addEventListener('click', () => {
 function render() {
   const res = priceAll(); last = res;
   headerJob(S.quoteNumber, S.name || jobTitle());
-  showHandleAdds(); drawTicket();
+  showHandleAdds(); drawTicket(); S.showers.forEach((s, i) => propOld(i));
   if (res.error) { $('flags').innerHTML = `<div class="flag red">${esc(res.error)}</div>`; return; }
   const sh = res.showers[S.active], s = S.showers[S.active], r = sh.result;
   $('resTitle').textContent = sh.label;
@@ -5856,6 +5862,24 @@ function propDepositFor(p) {
   if (typed) return { amount: Number(typed), pct: null, card_fee: fee };
   return showerDeposit(propChoices(p), R.get('terms.deposit'), fee);
 }
+const PROP_WORDS = [['scope', 'Scope'], ['glass', 'Glass'], ['finish', 'Finish'], ['hardware', 'Hardware']];
+function propDraft(i) {
+  const s = S.showers[i], l = last && !last.error && last.showers[i]; if (!l || !l.measured) return null;
+  const e = toEngine(s), d = proposalShower(e, l, jobDefaults(), last.showers.filter(x => x.measured).length === 1);
+  const sizes = [e.opening.width, e.opening.height].concat((e.layout.pieces || []).map(p => [p.width, p.height, p.kneeWall, p.notch]));
+  return { d, from: k => (d[k] || '') + (k === 'scope' ? '\n' + JSON.stringify(sizes) : '') };
+}
+function propOld(i) {
+  const s = S.showers[i], ed = s.propEdit; if (!ed) return [];
+  const t = propDraft(i); if (!t) return [];
+  PROP_WORDS.forEach(([k]) => { if (ed[k] && (s.propFrom || {})[k] === undefined) s.propFrom = Object.assign({}, s.propFrom, { [k]: t.from(k) }); });
+  return PROP_WORDS.filter(([k]) => propStale(ed[k], (s.propFrom || {})[k], t.from(k))).map(([k, l]) => [k, l, k === 'scope' && s.propFrom.scope.startsWith(t.d.scope + '\n') ? '' : t.d[k] || '']);
+}
+function propType(i, k, words) {
+  const s = S.showers[i], t = propDraft(i), ed = Object.assign({}, s.propEdit), from = Object.assign({}, s.propFrom);
+  if (words && words !== t.d[k]) { ed[k] = words; from[k] = t.from(k); } else { delete ed[k]; delete from[k]; }
+  if (Object.keys(ed).length) { s.propEdit = ed; s.propFrom = from; } else { delete s.propEdit; delete s.propFrom; }
+}
 const propHash = p => JSON.stringify(Object.assign({}, p, { date: '' }));
 const signedFor = p => p && [S.signed, custSigned].find(g => g && g.hash === propHash(p)) || null;
 function propBuild(p, withSig) {
@@ -5868,6 +5892,7 @@ function propChecks(p, built) {
   last.checks.filter(x => x.level === 'red').forEach(x => errs.push('Price: ' + x.msg));
   last.checks.filter(x => x.check === 'trulite').forEach(x => notes.push(x.msg));
   if (!mySignature()) errs.push('Your signature is not set up on this phone (tap "Set up my signature" below)');
+  S.showers.forEach((s, i) => propOld(i).forEach(([, l]) => notes.push((p.showers.length > 1 ? last.showers[i].label + ': ' : '') + 'the quote changed after you typed the ' + l.toLowerCase() + '. Check that wording.')));
   if (!p.showers.length) errs.push('No measured shower to put on the proposal');
   if ((S.signed || custSigned) && !signedFor(p)) notes.push('The proposal changed after the customer signed: the signature is left off. Have them sign again if needed.');
   return { errs, notes };
@@ -5889,10 +5914,10 @@ function renderProposal(full) {
       const d = drafts[i];
       const div = document.createElement('div'); div.className = 'psh';
       if (!d) { div.innerHTML = `<p class="note">${esc(last.showers[i].label)}: not measured yet, left off the proposal.</p>`; box.append(div); return; }
-      const ed = s.propEdit || {};
+      const ed = s.propEdit || {}, old = propOld(i);
       div.innerHTML = `<div class="row"><h3>${esc(p.showers.length > 1 ? last.showers[i].label : 'Scope')}</h3><span class="price2">${usd(d.price)}${d.enduroshield ? ' · ADD Enduroshield ' + usd(d.enduroshield) : ''}${d.adds.map(a => ' · ' + usd(a.price) + ' ADD').join('')}</span></div>` +
-        [['scope', 'Scope'], ['glass', 'Glass'], ['finish', 'Finish'], ['hardware', 'Hardware']].map(([k, l]) =>
-          `<label class="f pt">${l}${ed[k] ? ' (changed)' : ''}<textarea data-pe="${i}.${k}" rows="${k === 'scope' ? 4 : 2}">${esc(ed[k] || d[k] || '')}</textarea></label>`).join('') +
+        PROP_WORDS.map(([k, l]) =>
+          `<label class="f pt">${l}${ed[k] ? ' (changed)' : ''}<textarea data-pe="${i}.${k}" rows="${k === 'scope' ? 4 : 2}">${esc(ed[k] || d[k] || '')}</textarea></label>` + old.filter(x => x[0] === k).map(x => `<div class="flag yellow old" data-old="${i}.${k}">${x[2] ? 'The quote changed after you typed this. The app would now write: “' + esc(x[2]) + '”' : 'A size changed after you typed this' + (okDim(s.width) && okDim(s.height) ? ': the shower is now ' + esc(s.width) + '” wide and ' + esc(s.height) + '” tall' : '') + '. Check any size in it.'}<div><button class="btn sm" type="button" data-keep>Keep mine</button>${x[2] ? '<button class="btn sm" type="button" data-new>Use the new wording</button>' : ''}</div></div>`).join('')).join('') +
         (Object.keys(ed).length ? `<button class="btn sm" type="button" data-pr="${i}" style="margin-top:6px">Back to the drafted wording</button>` : '');
       box.append(div);
     });
@@ -6156,16 +6181,15 @@ $('sigCancel').addEventListener('click', () => { $('sigBox').hidden = true; });
 $('prop').addEventListener('click', e => {
   if (e.target.id === 'mySigBtn') sigOpen('me');
   const r = e.target.closest('[data-pr]');
-  if (r) { delete S.showers[+r.dataset.pr].propEdit; save(); renderProposal(true); }
+  if (r) { delete S.showers[+r.dataset.pr].propEdit; delete S.showers[+r.dataset.pr].propFrom; save(); renderProposal(true); }
+  const o = e.target.closest('[data-old]'), b = o && e.target.closest('button');
+  if (b) { const [i, k] = o.dataset.old.split('.'); propType(+i, k, 'keep' in b.dataset ? S.showers[+i].propEdit[k] : ''); save(); renderProposal(true); }
 });
 $('prop').addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.pe) {
-    const [i, k] = t.dataset.pe.split('.'), s = S.showers[+i];
-    const d = proposalShower(toEngine(s), last.showers[+i], jobDefaults(), propLast && propLast.showers.length === 1);
-    s.propEdit = Object.assign({}, s.propEdit);
-    if (t.value.trim() && t.value.trim() !== d[k]) s.propEdit[k] = t.value.trim(); else delete s.propEdit[k];
-    if (!Object.keys(s.propEdit).length) delete s.propEdit;
+    const [i, k] = t.dataset.pe.split('.'), old = document.querySelector(`[data-old="${t.dataset.pe}"]`);
+    propType(+i, k, t.value.trim()); if (old) old.remove();
     autoSize(t);
   } else if (t.id === 'pp_date') S.propDate = t.value;
   else if (t.id === 'pp_totals') S.propTotals = t.checked;

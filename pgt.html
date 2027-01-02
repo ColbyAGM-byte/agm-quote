@@ -152,6 +152,7 @@ body:not([data-step=product]) #product,body:not([data-step=sizes]) #sizesBox,bod
 [hidden]{display:none!important}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .flag.ok{background:var(--panel)}
+.old div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .pages canvas{display:block;width:100%;height:auto;margin:10px 0;background:#fff;border:1px solid var(--line);border-radius:4px}
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
 .sheetin{max-width:820px;margin:0 auto;padding:16px max(4vw,16px) 60px}
@@ -288,10 +289,15 @@ body.kpopen .bar{display:none}
     <p class="note">The engine drafts what is left empty. {size} or {size1}, {size2} put in the rounded opening sizes.</p>
     <div class="grid" style="grid-template-columns:1fr">
       <label class="f">Scope<textarea id="p_scope"></textarea></label>
+      <div class="flag yellow old" data-old="scope" hidden></div>
       <label class="f">Scope, second line<textarea id="p_scope_2"></textarea></label>
+      <div class="flag yellow old" data-old="scope_2" hidden></div>
       <label class="f">Materials<textarea id="p_materials"></textarea></label>
+      <div class="flag yellow old" data-old="materials" hidden></div>
       <label class="f">Glass type<textarea id="p_glass"></textarea></label>
+      <div class="flag yellow old" data-old="glass" hidden></div>
       <label class="f">Hardware<textarea id="p_hardware"></textarea></label>
+      <div class="flag yellow old" data-old="hardware" hidden></div>
       <label class="f">Name for the price of everything (all options)<input id="p_price_label" autocomplete="off" placeholder="LIVING ROOM DOOR"></label>
       <label class="chk"><input type="checkbox" id="p_exact_sizes"> Exact sizes on the proposal (not rounded up)</label>
     </div>
@@ -2137,6 +2143,11 @@ function propMoney(x) {
   var whole = Math.floor(n), cents = Math.round((n - whole) * 100);
   return (neg ? '-' : '') + '$' + String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + ('0' + cents).slice(-2);
 }
+function propStale(words, from, now) {
+  if (!String(words || '').trim() || typeof from !== 'string' || typeof now !== 'string') return false;
+  var sizes = function (t) { return /\{size\d*\}/.test(words) ? t.replace(/[\d\/ -]*\d” x [\d\/ -]*\d”/g, '{size}') : t; };
+  return sizes(from) !== sizes(now);
+}
 function propDate(iso) {
   var d;
   if (iso) { var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(iso); }
@@ -2508,7 +2519,7 @@ function proposalChecklist(p, built) {
   return { errors: errs, notes: warns };
 }
 if (typeof module !== 'undefined') {
-  module.exports = { buildProposalPdf: buildProposalPdf, proposalChecklist: proposalChecklist, propWrap: propWrap, propMoney: propMoney, propDate: propDate, propDeposit: propDeposit, propDepositLines: propDepositLines, PROP: PROP };
+  module.exports = { buildProposalPdf: buildProposalPdf, propStale: propStale, proposalChecklist: proposalChecklist, propWrap: propWrap, propMoney: propMoney, propDate: propDate, propDeposit: propDeposit, propDepositLines: propDepositLines, PROP: PROP };
 }
 
 var PGT_PROP = {
@@ -3251,6 +3262,7 @@ function toJob() {
   const P = {};
   PKEYS.forEach(k => { if (S.proposal[k] && S.proposal[k].trim()) P[k] = S.proposal[k].trim(); });
   P.exact_sizes = !!S.proposal.exact_sizes;
+  if (S.proposal.from && Object.keys(S.proposal.from).length) P.from = S.proposal.from;
   return { quoteNumber: S.quoteNumber, date: S.date, customerType: S.customerType, customer: S.customer, jobName: S.jobName, address: S.address,
     pgtQuote: S.pgtQuote, leadTime: { pgtDays: daysOr(S.leadTime.pgtDays), asOf: S.leadTime.asOf || shortDate(S.date), rows: asSigned ? S.signed.leadRows : undefined },
     openings: S.openings.map(engineOpening),
@@ -3261,7 +3273,12 @@ function bindJob() {
   ['quoteNumber', 'date', 'customerType', 'jobName', 'address', 'pgtQuote'].forEach(k => bind('j_' + k, () => S[k], v => { S[k] = v; }));
   ['name', 'attn', 'phone', 'email'].forEach(k => bind('c_' + k, () => S.customer[k], v => { S.customer[k] = v; }));
   ['pgtDays', 'asOf'].forEach(k => bind('l_' + k, () => S.leadTime[k], v => { S.leadTime[k] = v; }));
-  PKEYS.forEach(k => bind('p_' + k, () => S.proposal[k], v => { S.proposal[k] = v; }));
+  PKEYS.forEach(k => bind('p_' + k, () => S.proposal[k], v => { S.proposal[k] = v; wordFrom(k); }));
+  $('propBox').addEventListener('click', e => {
+    const o = e.target.closest('[data-old]'), b = o && e.target.closest('button'); if (!b) return;
+    const k = o.dataset.old; if (!('keep' in b.dataset)) $('p_' + k).value = S.proposal[k] = '';
+    wordFrom(k); save(); render();
+  });
   const ex = $('p_exact_sizes'); ex.checked = !!S.proposal.exact_sizes; ex.addEventListener('change', () => { S.proposal.exact_sizes = ex.checked; save(); render(); });
   $('j_customerType').addEventListener('change', e => { S.customerType = e.target.value; save(); render(); });
 }
@@ -3370,6 +3387,29 @@ function renderOpenings() {
       <label class="f cost">Man-days each<input data-o="${i}.manDays" value="${esc(o.manDays)}" inputmode="decimal" autocomplete="off"></label>
     </div><p class="note fc" data-fc="${i}"></p>${o.multi ? '' : `<p class="note sz" data-sz="${i}" role="status"></p>`}${o.sheet ? `<details class="note"><summary>From the measure sheet</summary>Widths ${esc(o.sheet.widths)}. Heights ${esc(o.sheet.heights)}. ${esc(o.sheet.notes)}</details>` : ''}${o.multi ? '' : `<div class="draw" data-draw="${i}"></div>`}${multiHtml(o, i)}</div>`).join('');
   keypadBoxes(); renderFits();
+}
+const WORDS = { scope: 'scope', scope_2: 'second scope line', materials: 'materials', glass: 'glass type', hardware: 'hardware' };
+let drafted = null;
+const draftFor = k => drafted && (k !== 'scope_2' ? drafted[k] || '' : /\d/.test(S.proposal.scope_2 || '') ? drafted.scope || '' : '');
+function wordFrom(k) {
+  if (!WORDS[k]) return;
+  const f = Object.assign({}, S.proposal.from), d = draftFor(k); delete f[k];
+  if (String(S.proposal[k] || '').trim() && d !== null) f[k] = d;
+  if (Object.keys(f).length) S.proposal.from = f; else delete S.proposal.from;
+}
+function oldWords() {
+  return Object.keys(WORDS).filter(k => {
+    if (!drafted || !String(S.proposal[k] || '').trim()) return false;
+    if ((S.proposal.from || {})[k] === undefined) wordFrom(k);
+    return propStale(S.proposal[k], S.proposal.from[k], draftFor(k));
+  });
+}
+const oldSays = k => 'The quote changed after you typed the ' + WORDS[k] + '. Check that wording';
+function drawOldWords(old) {
+  document.querySelectorAll('[data-old]').forEach(el => {
+    const k = el.dataset.old, d = k === 'scope_2' ? '' : draftFor(k); el.hidden = !old.includes(k);
+    el.innerHTML = el.hidden ? '' : `The quote changed after you typed this.${d ? ' The app would now write: “' + esc(d) + '”' : ''}<div><button class="btn sm" type="button" data-keep>Keep mine</button>${d ? '<button class="btn sm" type="button" data-new>Use the new wording</button>' : ''}</div>`;
+  });
 }
 
 const seriesOf = (o, i) => (o.sers || {})[i] || o.series;
@@ -3721,7 +3761,7 @@ document.addEventListener('click', async e => {
 });
 const PAGE = {
   key: 'agm-pgt-signed', no: 'PGT', who: j => j.jobName || j.customer.name,
-  data: () => pgtProposalData(toJob(), priced), checks: pgtProposalChecks, folderName: () => pgtFolderName(S),
+  data: () => pgtProposalData(toJob(), priced), checks: (p, built) => { const c = pgtProposalChecks(p, built); c.notes.push(...oldWords().map(k => oldSays(k) + '.')); return c; }, folderName: () => pgtFolderName(S),
   shown: () => S.step === 'proposal', show: () => { setStep('proposal'); save(); $('prevH').scrollIntoView({ block: 'start' }); },
   signExtra: () => ({ leadRows: asSigned ? S.signed.leadRows : leadRates() }),
   open: j => { if (S.quoteNumber !== j.quoteNumber && photos.length) { showPhotos('Save or remove the waiting photos first: they belong to the job on the screen.'); return false; } S = j; lastPdf = null; matPick = null; save(); boot(); setStep('proposal'); return true; }
@@ -4335,7 +4375,11 @@ function drawAll() {
   catch (e) { priced = null; $('resCard').innerHTML = `<div class="flag red">${esc(e.message || e)}</div>`; return; }
   const job = toJob(), reds = new Set((priced.checks || []).filter(c => c.level === 'red').map(c => c.msg)).size;
   $('stepBadge').hidden = !reds; $('stepBadge').textContent = reds; headerFix(begun() ? reds : 0);
-  const flags = (priced.checks || []).filter(c => !priced.items.some(it => it.checks.some(k => c.msg === k.msg || c.msg.endsWith(': ' + k.msg))));
+  drafted = null;
+  if (priced.items[0]) drafted = pgtProposalFields(job, !Object.keys(WORDS).some(k => job.proposal[k]) ? priced
+    : pricePgt(Object.assign({}, job, { proposal: { exact_sizes: job.proposal.exact_sizes } }), rates, listTable || undefined, mullTable || undefined)).fields;
+  const old = oldWords(); drawOldWords(old);
+  const flags = old.map(k => ({ level: 'yellow', msg: oldSays(k) + ' on the Proposal tab.' })).concat(priced.checks || []).filter(c => !priced.items.some(it => it.checks.some(k => c.msg === k.msg || c.msg.endsWith(': ' + k.msg))));
   $('resCard').innerHTML = `<h2>Price</h2>${S.past ? '<p class="note cost">Saved ' + esc(pastDay(S.past.at)) + ' at ' + S.past.prices.map(p => pastPrice({ price: p })).join(' / ') + '. Priced now with today\'s rates.</p>' : ''}${flags.map(c => `<div class="flag ${c.level} cost">${esc(c.msg)}</div>`).join('')}` + priced.items.map(it => {
     const t = it.totals;
     return `<div style="margin:14px 0 18px"><h3>${esc(it.proposal.priceLine.label.replace(/:$/, ''))}</h3>

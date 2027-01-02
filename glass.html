@@ -1084,6 +1084,11 @@ function propMoney(x) {
   var whole = Math.floor(n), cents = Math.round((n - whole) * 100);
   return (neg ? '-' : '') + '$' + String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + ('0' + cents).slice(-2);
 }
+function propStale(words, from, now) {
+  if (!String(words || '').trim() || typeof from !== 'string' || typeof now !== 'string') return false;
+  var sizes = function (t) { return /\{size\d*\}/.test(words) ? t.replace(/[\d\/ -]*\d” x [\d\/ -]*\d”/g, '{size}') : t; };
+  return sizes(from) !== sizes(now);
+}
 function propDate(iso) {
   var d;
   if (iso) { var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(iso); }
@@ -1455,7 +1460,7 @@ function proposalChecklist(p, built) {
   return { errors: errs, notes: warns };
 }
 if (typeof module !== 'undefined') {
-  module.exports = { buildProposalPdf: buildProposalPdf, proposalChecklist: proposalChecklist, propWrap: propWrap, propMoney: propMoney, propDate: propDate, propDeposit: propDeposit, propDepositLines: propDepositLines, PROP: PROP };
+  module.exports = { buildProposalPdf: buildProposalPdf, propStale: propStale, proposalChecklist: proposalChecklist, propWrap: propWrap, propMoney: propMoney, propDate: propDate, propDeposit: propDeposit, propDepositLines: propDepositLines, PROP: PROP };
 }
 
 var PGT_COST_CODES = [
