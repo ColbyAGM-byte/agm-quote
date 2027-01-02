@@ -283,8 +283,10 @@ body.kpopen .bar{display:none}
       <p class="note">Sizes in inches (88, 81-1/2), the same for every option.<span class="cost"> Man-days are for one whole opening; quantity multiplies them.</span></p>
       <div id="openings"></div>
       <h2 style="margin-top:18px">Getting to the job</h2>
-      <div class="grid"><label class="f">Stairs or elevator<select id="s_access"></select></label></div>
+      <div class="grid"><label class="f">Stairs or elevator<select id="s_access"></select></label>
+        <label class="f">Far travel<select id="s_travelMen"></select></label></div>
       <label class="chk" style="margin-top:10px"><input type="checkbox" id="s_gatePass"> Gate pass to pay for</label>
+      <p class="note">Far travel is for far Conway, Aynor, Loris, Georgetown or NC.<span class="cost"> It adds 1 more hour for each man.</span></p>
       <p class="note cost">Once for the whole job, no tax or markup. Each opening's own price carries its share.</p>
     </div>
     <div id="option" class="cost"></div>
@@ -507,6 +509,8 @@ function siteFees(rates, o) {
   function add(key, label) { lines.push({ key: key, label: label, amount: Number(rates.get(key)) }); }
   if (way) add(way[0], way[1]);
   if (o.gatePass) add('fee.gate_pass', 'Gate pass');
+  var men = Number(o.travelMen) || 0;
+  if (men > 0) lines.push({ key: 'fee.extra_man_hour', label: 'Travel, 1 more hour for ' + men + (men === 1 ? ' man' : ' men'), amount: men * Number(rates.get('fee.extra_man_hour')) });
   return lines;
 }
 function spellDollars(n) {
@@ -3156,7 +3160,7 @@ function historyPgtState(rows, save, today, size) {
   });
   const quote = text(job.quoteNumber), jobName = text(job.jobName), id = historyFolderId(save);
   return {
-    quoteNumber: quote, date: today, customerType: text(job.customerType), jobName, address: text(job.address), pgtQuote: text(job.pgtQuote), access: text((job.site || {}).access), gatePass: !!(job.site || {}).gatePass,
+    quoteNumber: quote, date: today, customerType: text(job.customerType), jobName, address: text(job.address), pgtQuote: text(job.pgtQuote), access: text((job.site || {}).access), gatePass: !!(job.site || {}).gatePass, travelMen: (job.site || {}).travelMen ? String(job.site.travelMen) : '',
     customer: { name: text(c.name), attn: text(c.attn), phone: text(c.phone), email: text(c.email) },
     leadTime: lead.pgtDays ? { pgtDays: text(lead.pgtDays), asOf: text(lead.asOf) } : { pgtDays: '', asOf: '' },
     openings, options, proposal: P, active: 0, op: 0, step: 'price',
@@ -3222,7 +3226,7 @@ function setGrid(m, side, n) {
   else m.groups.forEach(g => dropUnits(fit(g, u => blankUnit(u.config))));
 }
 const unitsOf = o => o.multi ? o.multi.groups.flat() : [];
-const blankJob = () => ({ quoteNumber: '', date: today(), customerType: '', customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', pgtQuote: '', access: '', gatePass: false,
+const blankJob = () => ({ quoteNumber: '', date: today(), customerType: '', customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', pgtQuote: '', access: '', gatePass: false, travelMen: '',
   leadTime: { pgtDays: '', asOf: '' }, openings: [blankOpening()], options: [blankOption(1)], proposal: {}, active: 0, op: 0, step: 'product' });
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
@@ -3303,7 +3307,7 @@ function toJob() {
   P.exact_sizes = !!S.proposal.exact_sizes;
   if (S.proposal.from && Object.keys(S.proposal.from).length) P.from = S.proposal.from;
   return { quoteNumber: S.quoteNumber, date: S.date, customerType: S.customerType, customer: S.customer, jobName: S.jobName, address: S.address,
-    site: S.access || S.gatePass ? { access: S.access, gatePass: !!S.gatePass } : undefined, pgtQuote: S.pgtQuote, leadTime: { pgtDays: daysOr(S.leadTime.pgtDays), asOf: S.leadTime.asOf || shortDate(S.date), rows: asSigned ? S.signed.leadRows : undefined },
+    site: S.access || S.gatePass || S.travelMen ? { access: S.access, gatePass: !!S.gatePass, travelMen: Number(S.travelMen) || 0 } : undefined, pgtQuote: S.pgtQuote, leadTime: { pgtDays: daysOr(S.leadTime.pgtDays), asOf: S.leadTime.asOf || shortDate(S.date), rows: asSigned ? S.signed.leadRows : undefined },
     openings: S.openings.map(engineOpening),
     options: opts, proposal: P };
 }
@@ -3320,6 +3324,8 @@ function bindJob() {
   });
   $('s_access').innerHTML = '<option value="">None</option>' + Object.entries(SITE_ACCESS).map(([k, x]) => `<option value="${k}">${x[1]}</option>`).join('');
   $('s_access').value = S.access || ''; $('s_access').addEventListener('change', e => { S.access = e.target.value; save(); render(); });
+  $('s_travelMen').innerHTML = '<option value="">No</option>' + [1, 2, 3, 4].map(n => `<option value="${n}">Yes, ${n} ${n === 1 ? 'man' : 'men'}</option>`).join('');
+  $('s_travelMen').value = S.travelMen || ''; $('s_travelMen').addEventListener('change', e => { S.travelMen = e.target.value; save(); render(); });
   $('s_gatePass').checked = !!S.gatePass; $('s_gatePass').addEventListener('change', e => { S.gatePass = e.target.checked; save(); render(); });
   const ex = $('p_exact_sizes'); ex.checked = !!S.proposal.exact_sizes; ex.addEventListener('change', () => { S.proposal.exact_sizes = ex.checked; save(); render(); });
   $('j_customerType').addEventListener('change', e => { S.customerType = e.target.value; save(); render(); });
@@ -4808,7 +4814,7 @@ function bindJobValues() {
   ['name', 'attn', 'phone', 'email'].forEach(k => set('c_' + k, S.customer[k]));
   ['pgtDays', 'asOf'].forEach(k => set('l_' + k, S.leadTime[k]));
   PKEYS.forEach(k => set('p_' + k, S.proposal[k]));
-  set('p_exact_sizes', S.proposal.exact_sizes); set('s_access', S.access || ''); set('s_gatePass', S.gatePass);
+  set('p_exact_sizes', S.proposal.exact_sizes); set('s_access', S.access || ''); set('s_gatePass', S.gatePass); set('s_travelMen', S.travelMen || '');
 }
 function headerJob(quote, who) {
   quote = String(quote || '').trim(); who = String(who || '').trim();

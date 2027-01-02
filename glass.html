@@ -449,6 +449,8 @@ function siteFees(rates, o) {
   function add(key, label) { lines.push({ key: key, label: label, amount: Number(rates.get(key)) }); }
   if (way) add(way[0], way[1]);
   if (o.gatePass) add('fee.gate_pass', 'Gate pass');
+  var men = Number(o.travelMen) || 0;
+  if (men > 0) lines.push({ key: 'fee.extra_man_hour', label: 'Travel, 1 more hour for ' + men + (men === 1 ? ' man' : ' men'), amount: men * Number(rates.get('fee.extra_man_hour')) });
   return lines;
 }
 function spellDollars(n) {
@@ -2866,7 +2868,7 @@ function historyPgtState(rows, save, today, size) {
   });
   const quote = text(job.quoteNumber), jobName = text(job.jobName), id = historyFolderId(save);
   return {
-    quoteNumber: quote, date: today, customerType: text(job.customerType), jobName, address: text(job.address), pgtQuote: text(job.pgtQuote), access: text((job.site || {}).access), gatePass: !!(job.site || {}).gatePass,
+    quoteNumber: quote, date: today, customerType: text(job.customerType), jobName, address: text(job.address), pgtQuote: text(job.pgtQuote), access: text((job.site || {}).access), gatePass: !!(job.site || {}).gatePass, travelMen: (job.site || {}).travelMen ? String(job.site.travelMen) : '',
     customer: { name: text(c.name), attn: text(c.attn), phone: text(c.phone), email: text(c.email) },
     leadTime: lead.pgtDays ? { pgtDays: text(lead.pgtDays), asOf: text(lead.asOf) } : { pgtDays: '', asOf: '' },
     openings, options, proposal: P, active: 0, op: 0, step: 'price',
