@@ -1793,6 +1793,10 @@ function pgtSavePayload(job, priced, rates, opts) {
     pdf: !!opts.pdf
   };
 }
+function pgtSameSave(payload, waiting) {
+  var plain = function (p) { return JSON.stringify([p.title, (p.log || []).map(function (r) { return r.filter(function (x, i) { return i !== 0 && i !== 15; }); })]); };
+  return (waiting || []).filter(function (p) { return plain(p) === plain(payload); })[0] || null;
+}
 function pgtJobName(v) {
   return String(v || '').split(/\s+-\s+/).filter(function (x) {
     return !/^\s*((re-?|field\s+|final\s+)?measure(ment)?s?\b|site\s+visit\b|extra\s+help\b)/i.test(x);
@@ -1879,7 +1883,7 @@ function pgtFillFromMeasure(rows, rates) {
 if (typeof module !== 'undefined') {
   module.exports = { PGT_SHEET: PGT_SHEET, PGT_COST_CODES: PGT_COST_CODES, PGT_TMK: PGT_TMK, pgtTmkTemplate: pgtTmkTemplate, pgtTmkInputs: pgtTmkInputs, pgtPanels: pgtPanels, pgtSheetTemplate: pgtSheetTemplate, pgtSheetInputs: pgtSheetInputs, pgtSheetRows: pgtSheetRows, pgtSheetTabName: pgtSheetTabName,
     pgtPriceLineText: pgtPriceLineText, pgtPriceList: pgtPriceList, pgtAddList: pgtAddList, pgtLongDate: pgtLongDate, pgtProposalFields: pgtProposalFields,
-    pgtFolderName: pgtFolderName, pgtLogRows: pgtLogRows, pgtSavePayload: pgtSavePayload,
+    pgtFolderName: pgtFolderName, pgtLogRows: pgtLogRows, pgtSavePayload: pgtSavePayload, pgtSameSave: pgtSameSave,
     pgtJobName: pgtJobName, pgtFillFromSchedule: pgtFillFromSchedule, pgtFillFromMeasure: pgtFillFromMeasure };
 }
 
@@ -4423,20 +4427,23 @@ $('saveBtn').addEventListener('click', async () => {
   try { payload = pgtSavePayload(toJob(), priced, rates, { rateNote }); payload.folderId = folderIdFor();
     const pdf = ticketFile(); if (pdf) payload.sheet = { name: payload.title + ' FlatGlass sheet ' + new Date().toLocaleString('en-US').replace(/[\/:]/g, '.').replace(/,/g, '') + '.pdf', base64Content: pdf }; } catch (e) { note(esc(e.message || e), true); return; }
   const own = propPdf(); if (own) payload.pdfContent = own.b64; else payload.pdf = true;
+  const again = pgtSameSave(payload, outbox()); if (again) { payload.log = again.log; if (again.sheet) payload.sheet = again.sheet; }
   const btn = $('saveBtn'); btn.disabled = true; btn.textContent = 'Saving…'; note('Making the Sheet, Doc and PDF in Drive. This takes about half a minute.');
   const job = S, key = keyOf(S);
   try {
-    showSaved(await doSave(payload)); if (S === job) savedKey = key;
+    showSaved(await doSave(payload)); if (S === job) savedKey = key; waitingOff(payload);
     if (S === job && photos.length) try { await savePhotos(); } catch (e) { showPhotos(photoWhy(e)); note($('saveMsg').firstChild.innerHTML + '<br>' + esc(photoWhy(e)), true); }
   }
   catch (e) {
     if (e && e.code === 'server_unavailable') {
-      try { payload.pdf = false; localStorage.setItem(OUTBOX, JSON.stringify(outbox().concat([payload]))); note('No signal: the save is kept on this tablet and goes to Drive when the page is opened with signal (' + esc(e.message) + ').', true); }
+      try { payload.pdf = false; localStorage.setItem(OUTBOX, JSON.stringify(others(payload).concat([payload]))); note('No signal: the save is kept on this tablet and goes to Drive when the page is opened with signal (' + esc(e.message) + ').', true); }
       catch (x) { note('Not saved: no signal, and this tablet has no room to keep it. Tap Save again with signal.', true); }
     } else note('Not saved: ' + esc((e && e.message) || e), true);
   } finally { btn.disabled = false; btn.textContent = 'Save to Drive'; }
 });
 const outbox = () => { try { return JSON.parse(localStorage.getItem(OUTBOX) || '[]'); } catch (e) { return []; } };
+const others = p => outbox().filter(x => JSON.stringify(x.log) !== JSON.stringify(p.log));
+function waitingOff(p) { const now = others(p); if (now.length < outbox().length) try { localStorage.setItem(OUTBOX, JSON.stringify(now)); } catch (e) {   } }
 let flushing = false;
 async function flushOutbox() {
   const box = outbox(); if (!box.length || flushing) return;

@@ -3898,6 +3898,10 @@ function pgtSavePayload(job, priced, rates, opts) {
     pdf: !!opts.pdf
   };
 }
+function pgtSameSave(payload, waiting) {
+  var plain = function (p) { return JSON.stringify([p.title, (p.log || []).map(function (r) { return r.filter(function (x, i) { return i !== 0 && i !== 15; }); })]); };
+  return (waiting || []).filter(function (p) { return plain(p) === plain(payload); })[0] || null;
+}
 function pgtJobName(v) {
   return String(v || '').split(/\s+-\s+/).filter(function (x) {
     return !/^\s*((re-?|field\s+|final\s+)?measure(ment)?s?\b|site\s+visit\b|extra\s+help\b)/i.test(x);
@@ -3984,7 +3988,7 @@ function pgtFillFromMeasure(rows, rates) {
 if (typeof module !== 'undefined') {
   module.exports = { PGT_SHEET: PGT_SHEET, PGT_COST_CODES: PGT_COST_CODES, PGT_TMK: PGT_TMK, pgtTmkTemplate: pgtTmkTemplate, pgtTmkInputs: pgtTmkInputs, pgtPanels: pgtPanels, pgtSheetTemplate: pgtSheetTemplate, pgtSheetInputs: pgtSheetInputs, pgtSheetRows: pgtSheetRows, pgtSheetTabName: pgtSheetTabName,
     pgtPriceLineText: pgtPriceLineText, pgtPriceList: pgtPriceList, pgtAddList: pgtAddList, pgtLongDate: pgtLongDate, pgtProposalFields: pgtProposalFields,
-    pgtFolderName: pgtFolderName, pgtLogRows: pgtLogRows, pgtSavePayload: pgtSavePayload,
+    pgtFolderName: pgtFolderName, pgtLogRows: pgtLogRows, pgtSavePayload: pgtSavePayload, pgtSameSave: pgtSameSave,
     pgtJobName: pgtJobName, pgtFillFromSchedule: pgtFillFromSchedule, pgtFillFromMeasure: pgtFillFromMeasure };
 }
 
