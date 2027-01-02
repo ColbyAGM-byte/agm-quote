@@ -221,6 +221,7 @@ body.kpopen .bar{display:none}
       <button type="button" class="btn primary" id="qLookup">Look up</button>
     </div>
     <p class="note" id="qMsg" role="status" style="margin:4px 0 12px"></p>
+    <div class="note" id="mMsg" role="status" style="margin:-4px 0 12px"></div>
     <div class="grid">
       <label class="f">Date<input id="j_date" type="date"></label>
       <label class="f">Customer<input id="c_name" autocomplete="off"></label>
@@ -303,13 +304,14 @@ body.kpopen .bar{display:none}
     <p class="sub" id="finPickH" hidden>What are they taking?</p>
     <div id="finPicks" hidden></div>
     <div class="tot" id="finSum"></div>
+    <div id="finFound"></div>
     <div id="finNew" hidden><div class="flag yellow">The prices on this job have changed since the deposit was taken.</div><button class="btn" type="button" id="finNewGo">Use the prices as they are now</button></div>
     <div class="card" style="margin-top:14px">
-      <h2>Deposit</h2>
+      <h2 id="finPayH">Deposit</h2>
       <div class="seg" id="finDep"><button type="button" data-dep="yes">Take a deposit</button><button type="button" data-dep="no">Not now</button></div>
       <div id="finPay" hidden>
         <div class="grid" style="margin-top:12px">
-          <label class="f">Deposit, before any credit card fee<input id="finAmount" inputmode="decimal" autocomplete="off"></label>
+          <label class="f"><span id="finAmountT">Deposit, before any credit card fee</span><input id="finAmount" inputmode="decimal" autocomplete="off"></label>
           <label class="f" id="finCheckF">Check number<input id="finCheck" inputmode="numeric" autocomplete="off"></label>
         </div>
         <p class="sub">Paid by</p>
@@ -440,6 +442,15 @@ function showerFees(rates, opts) {
   if (opts.removeDispose) add('fee.remove_dispose', 'Remove & dispose (ADD line)', rates.get('fee.remove_dispose'));
   return lines;
 }
+var SITE_ACCESS = { elevator: ['fee.elevator', 'Elevator'], stairs12: ['fee.stairs_1_2', 'Stairs, 1 or 2 flights'], stairs3: ['fee.stairs_3_plus', 'Stairs, 3 or more flights'] };
+function siteFees(rates, o) {
+  o = o || {};
+  var lines = [], way = SITE_ACCESS[o.access];
+  function add(key, label) { lines.push({ key: key, label: label, amount: Number(rates.get(key)) }); }
+  if (way) add(way[0], way[1]);
+  if (o.gatePass) add('fee.gate_pass', 'Gate pass');
+  return lines;
+}
 function spellDollars(n) {
   n = Math.round(n);
   var ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
@@ -461,7 +472,7 @@ function spellDollars(n) {
 }
 if (typeof module !== 'undefined') {
   module.exports = { makeRates: makeRates, parseInches: parseInches, formatInches: formatInches, roundUpTo: roundUpTo,
-    money: money, dollarsUp: dollarsUp, markupsFor: markupsFor, showerFees: showerFees, spellDollars: spellDollars };
+    money: money, dollarsUp: dollarsUp, markupsFor: markupsFor, showerFees: showerFees, siteFees: siteFees, SITE_ACCESS: SITE_ACCESS, spellDollars: spellDollars };
 }
 var GLASS_ENGINE_VERSION = '0.7.0';
 var GLASS_NAMES = {
@@ -496,11 +507,17 @@ function glassPct(v) { var n = glassNum(String(v === null || v === undefined ? '
 var GLASS_SHAPES = { rect: 'Rectangle', oos1: '1 corner out of square', oos2: '2 corners out of square', round: 'Round', oval: 'Oval', pattern: 'Other shape' };
 function glassIsShape(p) { return p.shape === 'round' || p.shape === 'oval' || p.shape === 'pattern'; }
 function glassAround(p, w, h) { return p.shape === 'round' || p.shape === 'oval' ? Math.PI * Math.sqrt((w * w + h * h) / 2) : 2 * (w + h); }
-var GLASS_EDGES = { none: 'No edge work', seam: 'Seamed', polish: 'Pencil polish', shape: 'Shape polish' };
+var GLASS_EDGES = { none: 'No edge work', seam: 'Seamed', polish: 'Pencil polish', shape: 'Shape polish', bevel: 'Beveled' };
 var GLASS_SIDES = {
   '4': ['all 4 sides', 2, 2], '2L': ['2 long sides', 2, 0], '2S': ['2 short sides', 0, 2], '1L': ['1 long side', 1, 0], '1S': ['1 short side', 0, 1],
   '1L1S': ['1 long, 1 short', 1, 1], '2L1S': ['2 long, 1 short', 2, 1], '1L2S': ['1 long, 2 short', 1, 2]
 };
+var GLASS_BEVEL_BY = { A: 'Aldora', W: 'WGD (Wholesale Glass Distributors)' };
+function glassBevelFrom(p) {
+  var w = glassInches(p.width).value, h = glassInches(p.height).value, short = Math.min(w, h), long = Math.max(w, h), f = p.fab || {};
+  if (p.kind !== 'mirror' || p.edge !== 'bevel' || p.thickness !== '1/4' || p.glass !== 'CL' || (p.shape && p.shape !== 'rect') || ['rc', 'cc', 'ntc'].some(function (k) { return Number(f[k]) > 0; })) return '';
+  return short <= 45 && long <= 60 ? 'A' : short < 65 && long <= 84 && p.bevel !== '1/2' ? 'W' : '';
+}
 var GLASS_COUNTS = {
   rc: ['RC', '', 'radius corner', 'radius corners'], cc: ['CC', '', 'clipped corner', 'clipped corners'],
   ntc: ['NTC', '', 'corner notch', 'corner notches'], nt: ['NT', '', 'notch', 'notches'],
@@ -531,6 +548,7 @@ function glassFab(p, row, fab, blockW, blockH) {
   var around = glassIsShape(p) ? ' all around' : ', ' + sides[0];
   if (p.edge === 'polish') add(glassFabRow(fab, temp ? 'EDTP' : 'EDPP', row.thickness), inches, (temp ? 'polished edge' : 'pencil polish') + around);
   if (p.edge === 'shape') add(glassFabRow(fab, temp ? 'EDTSH' : 'EDSH', row.thickness), inches, 'shape polish' + around);
+  if (p.edge === 'bevel') add(fab['BV' + (glassBevelFrom(p) || 'A') + (p.bevel === '1/2' ? '12' : '1') + '-14'] || null, inches, (p.bevel === '1/2' ? '1/2"' : '1"') + ' bevel' + around);
   if (p.edge === 'seam') add(fab.EDSM || null, inches, 'seamed edge' + around);
   var holes = Object.keys(GLASS_COUNTS).some(function (k) { return /^(hl|co)/.test(k) && Number(f[k]) > 0; });
   if (p.shape === 'oos1' || p.shape === 'oos2') add(fab['OOS-' + p.shape.slice(3)] || null, 1, GLASS_SHAPES[p.shape]);
@@ -648,7 +666,7 @@ function glassLimits(row, w, h, p) {
   return out;
 }
 function glassPiece(p, table, rates, discount, fab, obe) {
-  var label = p.place || GLASS_PRODUCTS[p.product] || 'Glass', checks = [], row = glassFind(table, p);
+  var label = p.place || GLASS_PRODUCTS[p.product] || 'Glass', checks = [], bevel = p.kind === 'mirror' && p.edge === 'bevel', bevelBy = glassBevelFrom(p), row = bevelBy ? table['MRBV-14' + bevelBy] || null : glassFind(table, p);
   function flag(level, check, msg) { checks.push({ level: level, check: check, msg: label + ': ' + msg }); }
   var stock = p.kind === 'stock', m = stock && p.stock ? String(p.stock).match(/-(\d+)X(\d+)$/) : null;
   var W = stock ? { value: m ? Number(m[1]) : 0 } : glassInches(p.width), H = stock ? { value: m ? Number(m[2]) : 0 } : glassInches(p.height);
@@ -665,6 +683,8 @@ function glassPiece(p, table, rates, discount, fab, obe) {
   if (fromObe && !hand) rate = sheet ? sheet.price : null;
   if (row && rate === null) flag('red', 'price', (row.lami ? '' : row.description) + (fromObe ? ' isn\'t on OBE\'s price sheet. Get its price and type it.' : row.lami ? 'CGP quotes ' + row.lami + ' laminated each time, 3 to 4 weeks. Get its price and type your price per sq ft.' : ' has no price on the price list. Type one.'));
   if (hand) flag('yellow', 'typed', 'price typed by hand' + (row && row.price !== null && !fromObe ? ' (the list says $' + row.price.toFixed(2) + ')' : '') + '. No minimum, oversize or shape charge is added to it.');
+  if (bevel && w && h && !bevelBy && !(hand && glassNum(p.fabPrice) >= 0 && glassNum(p.fabPrice) !== null)) flag('red', 'bevel', (p.thickness !== '1/4' || p.glass !== 'CL' ? 'bevels are priced on 1/4 clear mirror only.' : (p.shape && p.shape !== 'rect') || Math.min(w, h) <= 45 && Math.max(w, h) <= 60 ? 'Aldora and WGD bevel straight sides and square corners only.' :
+    p.bevel === '1/2' && Math.min(w, h) < 65 && Math.max(w, h) <= 84 ? 'over 45 x 60 only WGD bevels it, 1" wide. Pick 1".' : 'too big to bevel: Aldora goes to 45 x 60, WGD under 65" one way and 84" the other.') + ' Or get a supplier\'s price and type it: the mirror per sq ft and the bevel each.');
   if (!row || !w || !h || rate === null) return out;
   var piece;
   if (stock) piece = glassCents(rate);
@@ -718,6 +738,8 @@ function glassPiece(p, table, rates, discount, fab, obe) {
     if (same && same.price < piece) flag('yellow', 'stock', 'this is a stock patio unit at $' + same.price.toFixed(2) + ' each. Pick Stock size to use it.');
   }
   if ((p.product === 'patio' || p.product === 'hinge') && !row.tempered && p.kind !== 'lami' && row.kind !== 'implami') flag('yellow', 'safety', 'door glass has to be safety glass. Tempered is off.');
+  if (glassFromAldora(p)) flag('yellow', 'supplier', 'order this glass from Aldora, not CGP.' + (hand ? '' : ' The price is Aldora\'s.'));
+  if (bevelBy) flag('yellow', 'supplier', 'order this beveled mirror from ' + GLASS_BEVEL_BY[bevelBy] + '.' + (hand ? '' : ' The price is theirs.'));
   var thk = stock ? 0 : parseInches(row.thickness);
   if (p.kind === 'ig') thk += row.lami ? parseInches(row.lami) : thk;
   out.weight = thk ? Math.round(w * h / 144 * thk * (p.kind === 'plastic' ? GLASS_LB_PLASTIC : GLASS_LB)) : null;
@@ -778,15 +800,19 @@ function priceGlass(job, rates, table, extra) {
   var taxRate = job.taxExempt ? 0 : rates.get('tax.sales'), tax = glassCents(materials * taxRate);
   var men = Number(job.men) || 0, hours = Number(job.hours) || 0, rate = rates.get('glass.labor.man_hour');
   if (install && lines.length && !(men > 0 && hours > 0)) checks.push({ level: 'red', check: 'labor', msg: 'Labor: enter the men and the hours.' });
-  var least = rates.get('glass.labor.minimum'), labor = install && men * hours > 0 ? Math.max(least, glassCents(men * hours * rate)) : 0;
+  var far = install && job.travel && hours > 0 ? 1 : 0;
+  var least = rates.get('glass.labor.minimum'), labor = install && men * hours > 0 ? Math.max(least, glassCents(men * (hours + far) * rate)) : 0;
   var shop = glassNum(job.shop);
   if (!(shop >= 0)) { checks.push({ level: 'red', check: 'shop', msg: 'Shop labor has to be a price.' }); shop = 0; }
   shop = glassCents(shop);
+  var site = [], siteSum = 0;
+  if (install && labor) try { site = siteFees(rates, job); } catch (e) { checks.push({ level: 'red', check: 'site', msg: 'The stairs, elevator and gate pass prices aren\'t on this tablet yet. Open the page with signal.' }); }
+  siteSum = site.reduce(function (s, l) { return s + l.amount; }, 0);
   var backed = pieces.reduce(function (s, p) { return s + (p.kind === 'mirror' && (p.fab || {}).safebk ? Number(p.qty) || 0 : 0); }, 0);
   var backEach = backed ? rates.get('glass.labor.safety_backing') : 0, backing = glassCents(backed * backEach);
-  var before = glassCents(materials + tax + labor + backing + shop), rounding = labor ? glassCents(dollarsUp(before) - before) : 0, total = glassCents(before + rounding);
+  var before = glassCents(materials + tax + labor + siteSum + backing + shop), rounding = labor ? glassCents(dollarsUp(before) - before) : 0, total = glassCents(before + rounding);
   if (labor && (rates.status('glass.labor.man_hour') !== 'Confirmed' || rates.status('glass.labor.minimum') !== 'Confirmed')) checks.push({ level: 'yellow', check: 'rate', msg: 'Labor rate of $' + rate + ' per man-hour is not confirmed yet.' });
-  var ordered = pieces.some(function (p) { return p.kind === 'ig' || glassIsImpact(p) || p.kind === 'stock' || (p.kind === 'mono' && p.tempered); });
+  var ordered = pieces.some(function (p) { return p.kind === 'ig' || glassIsImpact(p) || p.kind === 'stock' || (p.kind === 'mono' && p.tempered) || (p.kind === 'mirror' && p.edge === 'bevel'); });
   var min = rates.get('glass.deposit_min'), dep = { amount: 0, card: 0, why: '', fee: rates.get('fee.credit_card') };
   if (job.account) dep.why = 'Account customer: no deposit.';
   else if (!total) dep.why = '';
@@ -798,9 +824,9 @@ function priceGlass(job, rates, table, extra) {
   pieces.forEach(function (p, i) { if (lines[i] && p.kind === 'mirror' && (p.fab || {}).safebk) lines[i].backing = backEach; });
   var item = {
     engine: 'glass', version: GLASS_ENGINE_VERSION, key: '1', label: 'Glass', lines: lines, pieces: priced,
-    labor: { manDays: null, rate: rate, cost: null, sell: glassCents(labor + backing + shop + rounding), shop: shop, backing: backing, men: men, hours: hours, lines: labor || backing || shop ? [{ label: men + (men === 1 ? ' man' : ' men') + ' x ' + hours + (hours === 1 ? ' hour' : ' hours'), amount: labor }, { label: 'Safety backing, ' + backed + (backed === 1 ? ' mirror' : ' mirrors') + ' x $' + backEach, amount: backing, backing: true }, { label: 'Up to the whole dollar', amount: rounding }, { label: 'Shop labor', amount: shop }].filter(function (l) { return l.amount; }) : [] },
+    labor: { manDays: null, rate: rate, cost: null, sell: glassCents(labor + siteSum + backing + shop + rounding), shop: shop, site: site, backing: backing, men: men, hours: hours + far, travel: far, lines: labor || backing || shop ? [{ label: glassLaborWords(men, hours + far, far), amount: labor }].concat(site, [{ label: 'Safety backing, ' + backed + (backed === 1 ? ' mirror' : ' mirrors') + ' x $' + backEach, amount: backing, backing: true }, { label: 'Up to the whole dollar', amount: rounding }, { label: 'Shop labor', amount: shop }]).filter(function (l) { return l.amount; }) : [] },
     adds: [], ordered: ordered, checks: checks, proposal: { priceLine: { label: 'TOTAL', price: total, deposit: dep } },
-    totals: { cost: null, materials: materials, tax: tax, taxRate: taxRate, labor: glassCents(labor + backing + shop + rounding), rounding: rounding, sell: total, sellRounded: total, profit: null },
+    totals: { cost: null, materials: materials, tax: tax, taxRate: taxRate, labor: glassCents(labor + siteSum + backing + shop + rounding), rounding: rounding, sell: total, sellRounded: total, profit: null },
     ok: !checks.some(function (c) { return c.level === 'red'; })
   };
   return { engine: 'glass', version: GLASS_ENGINE_VERSION, quoteNumber: job.quoteNumber || '', items: [item], checks: checks, ok: item.ok };
@@ -812,6 +838,10 @@ function glassShown(it) {
     materials: glassCents(it.totals.materials + back), labor: glassCents(it.totals.labor - back), backing: back
   };
 }
+function glassLaborWords(men, hours, travel) { return men + (men === 1 ? ' man' : ' men') + ' x ' + hours + (hours === 1 ? ' hour' : ' hours') + (travel ? ', 1 hour of it travel' : ''); }
+function glassSiteWords(L) { return (L.site || []).length ? ', with ' + L.site.map(function (s) { return s.label.toLowerCase() + ' $' + s.amount.toFixed(2); }).join(' and ') : ''; }
+function glassFromAldora(p) { return p.kind === 'mono' && !glassIsImpact(p) && !!p.tempered && p.glass === 'CL' && p.thickness === '1/8'; }
+function glassOrderFrom(p) { return glassFromAldora(p) ? 'Aldora, not CGP' : GLASS_BEVEL_BY[glassBevelFrom(p)] || ''; }
 function glassPartCode(l, parts) { return l.code === 'SLT-SEALANT' ? 'SEAL' : l.code === 'OTHER' ? 'NSI' : ((parts || {})[l.code] || {}).flatglass || l.code; }
 function glassTicketText(job, result, parts) {
   var it = result.items[0], usd = function (n) { return n.toFixed(2); }, out = [];
@@ -821,15 +851,16 @@ function glassTicketText(job, result, parts) {
     var p = job.pieces[i], size = p.kind === 'stock' ? '' : ' ' + formatInches(r.width) + ' X ' + formatInches(r.height) + (r.fab && p.shape === 'oval' ? ' Ellipse' : '');
     out.push((p.place ? p.place.toUpperCase() + '\n' : '') + r.qty + '  ' + (r.row ? r.row.flatglass || r.row.code : '?') + size + '  ' + glassWords(p, r.row) + '  ' + usd(r.each) + ' ea  ' + usd(r.amount));
     if (r.fab && glassIsShape(p)) out.push('   CUT TO PATTERN: SEE DRAWING / TEMPLATE');
+    if (glassOrderFrom(p)) out.push('   ORDER FROM ' + glassOrderFrom(p).toUpperCase());
     if (p.kind === 'mirror' && p.onSplash && job.install !== false) out.push('   SITS ON THE BACKSPLASH: CUSTOMER ASKED, NO WARRANTY');
     (r.fab || []).forEach(function (x) { var n = Math.round(x.qty * 100) / 100; out.push('   ' + n + '  ' + (x.flatglass || '?') + '  ' + x.words + (x.unit === 'inch' ? ' (' + n + ' inches)' : '')); });
   });
-  var part = function (l) { return glassPartCode(l, parts) + (l.code === 'OTHER' ? ' ' + l.description : ''); };
+  var part = function (l) { var c = glassPartCode(l, parts); return c + (c === 'NSI' ? ' ' + l.description : ''); };
   it.lines.slice(it.pieces.length).forEach(function (l) { out.push(l.qty + '  ' + part(l) + '  ' + usd(l.price) + ' ea  ' + usd(l.amount)); });
   var shop = it.labor.shop, back = it.labor.backing, labor = glassCents(it.labor.sell - shop);
   if (shop) out.push('1  SL  ' + usd(shop) + ' ea  ' + usd(shop));
   if (back) out.push('1  LABOR  ' + usd(back) + '  (safety backing: FlatGlass adds it with each T1)');
-  if (glassCents(labor - back)) out.push('1  LABOR  ' + usd(glassCents(labor - back)) + (job.install === false ? '' : '  (' + it.labor.men + 'M/' + it.labor.hours + 'H)'));
+  if (glassCents(labor - back)) out.push('1  LABOR  ' + usd(glassCents(labor - back)) + (job.install === false ? '' : '  (' + it.labor.men + 'M/' + it.labor.hours + 'H' + (it.labor.travel ? ', 1H IS TRAVEL' : '') + glassSiteWords(it.labor).toUpperCase() + ')'));
   out.push('Subtotal ' + usd(glassCents(it.totals.materials + shop)) + '   Labor ' + usd(labor) + '   Tax ' + usd(it.totals.tax) + '   Total ' + usd(it.totals.sell));
   return out.join('\n');
 }
@@ -1572,6 +1603,11 @@ function pgtSheetInputs(job, opt, item, rates) {
     var k = x.group === 'labor' ? 'labor' : x.code === PGT_SHEET.unitCode ? 'doors' : x.group === 'materials' ? 'materials' : x.code === 330 ? 'tax' : x.code === 320 ? 'freight' : '';
     if (k && mk[k] !== undefined && mk[k] !== t.markup) put('F' + pgtCodeRow(x.code), [[mk[k]]]);
   });
+  if (t.siteSum) {
+    var n = pgtCodeRow(100);
+    put('B' + n + ':C' + n, [['LABOR: ' + t.site.map(function (x) { return x.label.replace(/,/g, ''); }).join(', ').toUpperCase(), t.siteSum]]);
+    put('F' + n, [[1]]);
+  }
   put(PGT_SHEET.appSellCell, [[t.sellExact]]);
   return out;
 }
@@ -1880,7 +1916,7 @@ var PGT_PROP = {
     '-New patio doors will have a deeper frame depth than existing patio doors, new doors may stick out on the exterior past the stucco about 1” (this is typical).',
     '-May need to have sheetrock, trim or carpet work done on the interior after new patio doors are installed.',
     '-Customers without an account are required to pay 50% down, balance upon completion.',
-    '-Quote may be withdrawn if not accepted within 30 days.'
+    '-Quote may be withdrawn if not accepted within 14 days.'
   ],
   TERMS: 'All materials guaranteed to be as specified. All work to be completed in a workmanlike manner according to standard practices. Any alteration or deviation from above ' +
     'spec’s involving extra costs will be executed only upon written orders, and will be an extra charge over and above the estimate. All agreements contingent upon strikes, ' +
@@ -2008,7 +2044,7 @@ function pgtProposalPages(p, assets, pageCount) {
   T(396, line, blank, 'CR', 7);
   T(446, propB(343 + o, 7), 'Colby G. Grassie', 'CI', 7);
   T(410, propB(358 + o, 7), 'Note: This Proposal may be withdrawn by us', 'CR', 7);
-  T(436, propB(366 + o, 7), 'if not accepted within __30__ days.', 'CR', 7);
+  T(436, propB(366 + o, 7), 'if not accepted within __14__ days.', 'CR', 7);
   if (acc) {
     var sx = L + pdfWidth('Signature ', 'CR', 7), maxW = pdfWidth(blank, 'CR', 7);
     if (accSig) {
@@ -2060,25 +2096,42 @@ function pgtPayment(acc, paid, amount, method) {
   var before = money((paid || []).reduce(function (a, x) { return a + x.amount; }, 0)), left = money(acc.total - before);
   var a = money(Number(String(amount === undefined || amount === null ? '' : amount).replace(/[$,\s]/g, '')));
   var fee = method === 'card' && a > 0 ? money(a * (acc.fee || 0)) : 0;
-  var error = !(a > 0) ? 'Type the deposit amount' : a > left ? 'That is more than the ' + pgtMoneyText(left) + ' left to pay' :
+  var error = !(a > 0) ? 'Type the amount' : a > left ? 'That is more than the ' + pgtMoneyText(left) + ' left to pay' :
     ['check', 'cash', 'debit', 'card'].indexOf(method) < 0 ? 'Pick check, cash, debit card or credit card' : method === 'card' && acc.fee === null ? 'The credit card fee is not loaded: refresh the rates' : '';
   return { ok: !error, error: error, amount: a || 0, fee: fee, received: money((a || 0) + fee), before: before, balance: money(left - (a || 0)) };
 }
 function pgtDepositDue(acc, paid) {
   return Math.max(0, money((acc.ask > 0 ? Math.min(acc.ask, acc.total) : acc.total * (acc.pct || 0)) - (paid || []).reduce(function (a, x) { return a + x.amount; }, 0)));
 }
-function pgtPaidBy(pay) { return pay.method === 'check' ? 'Check' + (pay.check ? ' #' + pay.check : '') : pay.method === 'card' ? 'Credit card' : pay.method === 'debit' ? 'Debit card' : 'Cash'; }
+function pgtPaidBy(pay) { return pay.by ? pay.by : pay.method === 'check' ? 'Check' + (pay.check ? ' #' + pay.check : '') : pay.method === 'card' ? 'Credit card' : pay.method === 'debit' ? 'Debit card' : 'Cash'; }
+function pgtLogPays(rows, quote, mine) {
+  var txt = function (v) { return String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ').trim(); }, num = function (v) { return Number(txt(v).replace(/[$,\s]/g, '')); };
+  var id = function (when, no) { return txt(when) + '|' + txt(no); }, had = (mine || []).map(function (x) { return id(x.when, x.no); });
+  if (!txt(quote)) return [];
+  return (rows || []).filter(function (r) { return txt(r[2]) === txt(quote) && num(r[7]) > 0 && had.indexOf(id(r[0], r[1])) < 0; }).map(function (r) {
+    return { quote: txt(r[2]), when: txt(r[0]), no: txt(r[1]), date: txt(r[0]).split(/[, ]/)[0], what: txt(r[5]), total: num(r[6]) || 0, amount: money(num(r[7])), fee: num(r[8]) || 0, received: num(r[9]) || 0, by: txt(r[10]) };
+  });
+}
+function pgtLogCounts(acc, x) { return x.use === true || x.use === false ? x.use : acc && acc.total > 0 && Math.abs(acc.total - x.total) < 0.005 ? true : null; }
+function pgtReceiptNo(quote, pays) {
+  var n = pays.reduce(function (a, x) {
+    var no = String(x.no || ''), at = no.lastIndexOf('-'), k = Number(no.slice(at + 1));
+    return no.slice(0, at) === String(quote) && k > a ? k : a;
+  }, 0);
+  return quote + '-' + (Math.max(n, 0) + 1);
+}
+function pgtPayName(pay) { return pay.before > 0 || !(pay.balance > 0) ? 'Payment' : 'Deposit'; }
 function pgtDepositRow(acc, pay) {
   return [pay.when, pay.no, acc.quote, acc.customer, acc.job, acc.lines.map(function (x) { return x.label; }).join('; '), acc.total, pay.amount, pay.fee, pay.received, pgtPaidBy(pay), pay.balance];
 }
 function buildPgtReceiptPdf(acc, pay, assets) {
-  var C = PGT_PROP, L = C.L, R = C.R, H = PROP.H, text = [];
-  var doc = pdfDoc({ title: 'AGM Glass Deposit Receipt #' + pay.no, author: 'Active Glass & Mirror' });
+  var C = PGT_PROP, L = C.L, R = C.R, H = PROP.H, text = [], what = pgtPayName(pay);
+  var doc = pdfDoc({ title: 'AGM Glass ' + what + ' Receipt #' + pay.no, author: 'Active Glass & Mirror' });
   var logo = assets && assets.logo ? doc.jpeg(assets.logo) : null, pg = doc.page(), top = 150;
   function T(x, y, s, f, size) { text.push(s); return pg.text(x, y, s, f, size); }
   C.ADDRESS.forEach(function (s, i) { pg.textRight(R, propB(39 + i * 12.2, 10), s, 'CR', 10); });
   if (logo) pg.image(logo, 34, H - 118, 205, 91.4);
-  T(L, propB(top, 20), 'DEPOSIT RECEIPT', 'CB', 20);
+  T(L, propB(top, 20), what.toUpperCase() + ' RECEIPT', 'CB', 20);
   text.push('#' + pay.no); pg.textRight(R, propB(top + 3, 15), '#' + pay.no, 'CB', 15);
   top += 34; pg.line(L, H - top, R, H - top, 0.8); top += 12;
   [['Date:', pay.date], ['Received from:', acc.customer], ['Job:', [acc.job, acc.address].filter(Boolean).join(', ')], ['Quote:', '#' + acc.quote], ['Paid by:', pgtPaidBy(pay)]].forEach(function (r) {
@@ -2101,7 +2154,7 @@ function buildPgtReceiptPdf(acc, pay, assets) {
   if (acc.lines.length > 1) row('Total', pgtMoneyText(acc.total), 'CB', 12);
   top += 8; pg.line(L, H - top, R, H - top, 0.8); top += 14;
   if (pay.before) row('Paid before', pgtMoneyText(pay.before), 'CR', 12);
-  row('Deposit', pgtMoneyText(pay.amount), 'CR', 12);
+  row(what, pgtMoneyText(pay.amount), 'CR', 12);
   if (pay.fee) row('Credit card fee', pgtMoneyText(pay.fee), 'CR', 12);
   row('Received today', pgtMoneyText(pay.received), 'CB', 16);
   top += 4; row('Balance due upon completion', pgtMoneyText(pay.balance), 'CB', 14);
@@ -2111,7 +2164,7 @@ function buildPgtReceiptPdf(acc, pay, assets) {
   return { doc: doc, text: text };
 }
 if (typeof module !== 'undefined') {
-  module.exports = { pgtAccepted: pgtAccepted, pgtPayment: pgtPayment, pgtDepositDue: pgtDepositDue, pgtDepositRow: pgtDepositRow, buildPgtReceiptPdf: buildPgtReceiptPdf };
+  module.exports = { pgtAccepted: pgtAccepted, pgtPayment: pgtPayment, pgtDepositDue: pgtDepositDue, pgtDepositRow: pgtDepositRow, pgtLogPays: pgtLogPays, pgtLogCounts: pgtLogCounts, pgtReceiptNo: pgtReceiptNo, buildPgtReceiptPdf: buildPgtReceiptPdf };
 }
 PDF_FONTS.HR = 'Helvetica'; PDF_FONTS.HB = 'Helvetica-Bold';
 PDF_WIDTHS['Helvetica'] = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,761,556,0,222,556,333,1000,556,556,333,1000,667,333,1000,0,611,0,0,222,222,333,333,350,556,1000,333,1000,500,333,944,0,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500];
@@ -2440,9 +2493,8 @@ function glassSavePayload(job, priced, opts) {
     folderName: pgtFolderName(job), stamp: stamp, quote: String(job.quoteNumber),
     pdf: opts.pdf ? { name: title + ' Glass proposal ' + stamp + '.pdf', base64Content: opts.pdf } : null,
     sheet: opts.sheet ? { name: title + ' FlatGlass sheet ' + stamp + '.pdf', base64Content: opts.sheet } : null,
-    estimate: { name: title + ' Glass estimate ' + stamp + '.txt', text: glassTicketText(job, priced, opts.parts) },
     log: [stamp, String(job.quoteNumber), c.name || '', job.jobName || '', job.address || '', job.install === false ? 'Furnish only' : 'Installed',
-      it.pieces.map(function (r, i) { return glassPieceText(job.pieces[i], r); }).join('; ') || it.lines.map(function (l) { return '(' + l.qty + ') ' + l.description; }).join('; '), job.install !== false && it.labor.sell > it.labor.shop ? it.labor.men + 'M/' + it.labor.hours + 'H' : '',
+      it.pieces.map(function (r, i) { return glassPieceText(job.pieces[i], r); }).join('; ') || it.lines.map(function (l) { return '(' + l.qty + ') ' + l.description; }).join('; '), job.install !== false && it.labor.sell > it.labor.shop ? it.labor.men + 'M/' + it.labor.hours + 'H' + (it.labor.travel ? ' with travel' : '') + (it.labor.site || []).map(function (x) { return ', ' + x.label.toLowerCase(); }).join('') : '',
       t.materials, t.tax, t.labor, t.sell, it.proposal.priceLine.deposit.amount, it.checks.map(function (k) { return k.level + ': ' + k.msg; }).join('; '), priced.version, opts.rateNote || '', JSON.stringify(keep)]
   };
 }
@@ -2453,15 +2505,16 @@ function glassEntryData(job, priced, parts) {
   it.pieces.forEach(function (r, i) {
     var p = job.pieces[i], stock = p.kind === 'stock', code = r.row ? r.row.flatglass || r.row.code : '?', notes = [];
     if (r.fab && glassIsShape(p)) notes.push('Cut to pattern: see the drawing / template.');
+    if (glassOrderFrom(p)) notes.push('Order from ' + glassOrderFrom(p) + '.');
     if (p.kind === 'mirror' && p.onSplash && install) notes.push('Sits on the backsplash: customer asked, no warranty.');
     rows.push({ place: String(p.place || '').trim(), qty: r.qty, code: code, w: stock ? '' : formatInches(r.width), h: stock ? '' : formatInches(r.height), words: cap(glassWords(p, r.row)) + (r.fab && p.shape === 'oval' ? ', ellipse' : ''),
       each: r.each, total: r.amount, hand: code === 'NSI', notes: notes,
       subs: (r.fab || []).map(function (x) { return { qty: Math.round(x.qty * 100) / 100, unit: x.unit === 'inch' ? ' in' : x.unit === 'sqft' ? ' sq ft' : '', code: x.flatglass || '?', words: cap(x.words) }; }) });
   });
-  it.lines.slice(it.pieces.length).forEach(function (l) { rows.push({ qty: l.qty, code: glassPartCode(l, parts), words: cap(l.description), each: l.price, total: l.amount, hand: l.code === 'OTHER', subs: [], notes: [] }); });
+  it.lines.slice(it.pieces.length).forEach(function (l) { rows.push({ qty: l.qty, code: glassPartCode(l, parts), words: cap(l.description), each: l.price, total: l.amount, hand: glassPartCode(l, parts) === 'NSI', subs: [], notes: [] }); });
   if (L.shop) rows.push({ qty: 1, code: 'SL', words: 'Shop labor', each: L.shop, total: L.shop, subs: [], notes: [] });
   var labor = glassCents(L.sell - L.shop), own = glassCents(labor - L.backing);
-  if (own) rows.push({ qty: 1, code: 'LABOR', words: install ? 'Labor, ' + L.men + (L.men === 1 ? ' man' : ' men') + ' x ' + L.hours + (L.hours === 1 ? ' hour' : ' hours') : 'Labor', each: own, total: own, subs: [], notes: [] });
+  if (own) rows.push({ qty: 1, code: 'LABOR', words: install ? 'Labor, ' + glassLaborWords(L.men, L.hours, L.travel) + glassSiteWords(L) : 'Labor', each: own, total: own, subs: [], notes: [] });
   return {
     quote: String(job.quoteNumber || ''), day: glassDay(job.date), type: install ? 'FURNISH AND INSTALL' : 'FURNISH ONLY', exempt: !!job.taxExempt,
     customer: [c.name || c.attn || '', c.attn && c.attn !== c.name ? 'Attn: ' + c.attn : '', c.phone, c.email].filter(Boolean), site: [job.jobName, job.address].filter(Boolean),
@@ -2519,6 +2572,120 @@ function glassEntryPages(d, count) {
   return { doc: K.doc, pages: K.pages(), text: K.text };
 }
 if (typeof module !== 'undefined') module.exports = { glassEntryData: glassEntryData, buildGlassEntryPdf: buildGlassEntryPdf };
+var GLASS_MEASURE_GLASS = [[/tape/, 'TB'], [/gr[ae]y ?lite/, 'GL'], [/bronze/, 'BZ'], [/gr[ae]y/, 'GY'], [/frost|satin/, 'SAT'], [/rain/, 'RN'], [/62/, 'P62'], [/seed/, 'SD'], [/wire/, 'WR'], [/^clear$/, 'CL']];
+var GLASS_MEASURE_PARTS = [
+  [/j-?mold.*(nickel|bn)/, 'MRP-JMOLD-BN'], [/j-?mold.*(satin|anod)/, 'MRP-JMOLD-SA'], [/j-?mold(.*chrome)?$/, 'MRP-JMOLD-CH'],
+  [/premier|tape-?back mastic/, 'SLT-MASTIC-PREM'], [/^(regular )?mastic/, 'SLT-MASTIC'], [/plastic clip/, 'MRP-CLIP-PLST'], [/chrome clip|ez mount/, 'MRP-CLIP-EZ655']
+];
+var GLASS_MEASURE_GANGS = { '1': 'co1', single: 'co1', '2': 'co2', double: 'co2', '3': 'co3', triple: 'co3', '4': 'co4', quad: 'co4' };
+function glassFillFromMeasure(rows, table, parts) {
+  if (!rows || !rows.length) return null;
+  function val(r, k) { return String(r[k] === undefined || r[k] === null ? '' : r[k]).trim(); }
+  function yes(v) { return !!v && !/^(no|none|0)\b/i.test(v); }
+  function list(v) { return v.split(/[;,]/).map(function (x) { return x.trim(); }).filter(Boolean); }
+  function whole(k) {
+    var all = rows.map(function (r) { return val(r, k); }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+    if (all.length > 1) check.push(k.toLowerCase() + ': the rows say ' + all.join(' and '));
+    return all[0] || '';
+  }
+  function count(x) { var m = x.match(/^(\d+)\s*(?:x\s+)?(.*)$/i); return m && m[2] && !/^[\/"]/.test(m[2]) ? [Number(m[1]), m[2].trim()] : [1, x]; }
+  var check = [], notes = [], sorted = rows.slice().sort(function (a, b) { return (Number(val(a, 'Piece')) || 0) - (Number(val(b, 'Piece')) || 0); });
+  var pieces = sorted.map(function (r, i) {
+    var place = val(r, 'Location'), name = place || 'Piece ' + (i + 1), what = val(r, 'What it is').toLowerCase(), kind = val(r, 'Kind').toLowerCase();
+    function ask(msg) { check.push(name + ': ' + msg); }
+    function size(k) {
+      var t = val(r, k), got = glassInches(t);
+      if (!t) { ask('no ' + k.toLowerCase() + ' on the sheet'); return ''; }
+      if (got.error || !got.value) { ask('type the ' + k.toLowerCase() + ' (the sheet says ' + t + ')'); return ''; }
+      return formatInches(got.value);
+    }
+    var p = { place: place, qty: Number(val(r, 'Qty')) || 1, width: size('Width'), height: size('Height'), fab: {} };
+    p.product = /mirror/.test(what) ? 'mirror' : /plexi|lexan/.test(what) ? 'plastic' : /table|shelf|cabinet|top/.test(what) ? 'table' : /patio/.test(what) ? 'patio' : /door/.test(what) ? 'hinge' : 'window';
+    if (!/window|mirror|plexi|lexan|table|shelf|cabinet|top|door/.test(what)) ask('pick what it is' + (what ? ' (the sheet says ' + what + ')' : ''));
+    if (/shelf|cabinet/.test(what) && !place) p.place = what.charAt(0).toUpperCase() + what.slice(1);
+    var fab = p.product === 'table' || p.product === 'mirror', win = !fab && p.product !== 'plastic';
+    p.kind = p.product === 'mirror' ? 'mirror' : p.product === 'plastic' ? 'plastic' : p.product === 'table' || /single|mono/.test(kind) ? 'mono' : /lami/.test(kind) ? 'lami' : 'ig';
+    if (win && !kind) ask('single pane or insulated isn\'t on the sheet, insulated is picked');
+    var g = val(r, 'Glass').toLowerCase(), e = val(r, 'Low-E').toLowerCase(), hit = GLASS_MEASURE_GLASS.filter(function (x) { return x[0].test(g); })[0], low = !yes(e) ? '' : /hard/.test(e) ? 'HC' : /dark|366/.test(e) ? '366' : /light|270/.test(e) ? '270' : '?';
+    p.glass = p.product === 'plastic' ? (/lexan/.test(what) ? 'LX' : 'PX') : !g ? 'CL' : hit ? hit[1] : '';
+    if (!p.glass) ask('pick the glass (the sheet says ' + val(r, 'Glass') + ')');
+    if (low && low !== '?') p.glass = p.glass === 'CL' ? low : (p.glass === 'BZ' || p.glass === 'GY') && low !== 'HC' ? p.glass + low : '';
+    if (low && (low === '?' || !p.glass)) { p.glass = ''; ask('pick the glass (the sheet says ' + (g ? val(r, 'Glass') + ', ' : '') + 'low-E ' + val(r, 'Low-E') + ')'); }
+    p.tempered = p.kind !== 'mirror' && p.kind !== 'plastic' && p.kind !== 'lami' && yes(val(r, 'Tempered'));
+    if (!val(r, 'Tempered') && (win && p.kind !== 'lami' || p.product === 'table')) ask('tempered or not isn\'t on the sheet, annealed is picked');
+    if (win && yes(val(r, 'Impact'))) {
+      p.impact = true; if (p.kind === 'lami') p.kind = 'mono';
+      if (/7\/16/.test(val(r, 'Impact'))) p.lami = '7/16';
+      if (/outside/i.test(val(r, 'Impact'))) ask('the sheet says the laminated pane is on the outside, prices are for the inside');
+    }
+    var t = val(r, 'Thickness').replace(/["\s]/g, ''), oa = val(r, 'Overall').replace(/"/g, '').replace(/\s+/g, '-'), ig = p.kind === 'ig';
+    p.thickness = t || (win ? '1/8' : '1/4');
+    if (!t && !(p.impact && !ig)) ask((ig ? 'the thickness of each pane' : 'the thickness') + ' isn\'t on the sheet, ' + p.thickness + ' is picked');
+    if (ig) {
+      p.oa = (p.impact ? GLASS_OA_IMPACT : GLASS_OA).indexOf(oa) >= 0 ? oa : '';
+      if (!p.oa) ask('pick the overall thickness' + (oa ? ' (the sheet says ' + oa + ')' : ''));
+      else if (glassOas(p).indexOf(p.oa) < 0) ask(p.thickness + ' panes don\'t fit in ' + p.oa + ' overall');
+    }
+    var grids = val(r, 'Grids');
+    if (yes(grids)) {
+      var h = grids.match(/(\d+)\s*h/i), v = grids.match(/(\d+)\s*v/i);
+      p.grids = ig; p.gridH = h ? h[1] : ''; p.gridV = v ? v[1] : ''; p.gridColor = val(r, 'Grid color').toLowerCase();
+      if (!ig) ask('grids on ' + (p.kind === 'lami' ? 'laminated' : 'single pane') + ' glass have no price (' + grids + ')');
+      if (!(h || v) || !p.gridColor) ask('check the grids (the sheet says ' + grids + (p.gridColor ? ', ' + p.gridColor : ', no color') + ')');
+      if (/contour|outside/i.test(grids)) ask('the sheet says ' + grids + ', the price is for flat grids between the glass');
+    }
+    if (p.glass && !(p.impact && !ig) && !glassFind(table, p)) ask('the price list has no such glass, pick another thickness or type');
+    var shape = val(r, 'Shape').toLowerCase();
+    if (shape && !/^rect|^square$/.test(shape)) {
+      if (!fab) ask('the sheet says ' + shape + ', it is priced as a rectangle');
+      else p.shape = /round|circle/.test(shape) ? 'round' : /oval/.test(shape) ? 'oval' : /2 corners/.test(shape) ? 'oos2' : /out of square|1 corner/.test(shape) ? 'oos1' : 'pattern';
+    }
+    var edge = val(r, 'Edges').toLowerCase(), which = val(r, 'Which edges').toLowerCase();
+    if (fab) {
+      p.edge = /bevel/.test(edge) ? 'bevel' : /seam/.test(edge) ? 'seam' : /shape/.test(edge) ? 'shape' : 'polish';
+      if (!/bevel|seam|polish/.test(edge)) ask('the edges aren\'t on the sheet' + (edge ? ' as the app has them (' + edge + ')' : '') + ', polished is picked');
+      if (p.edge === 'bevel') p.bevel = /1\/2/.test(edge) ? '1/2' : '1';
+      var side = !which || /^all/.test(which) ? '4' : Object.keys(GLASS_SIDES).filter(function (k) { return GLASS_SIDES[k][0].replace(/ sides?$/, '') === which.replace(/ sides?$/, '').replace(/ and /, ', '); })[0];
+      p.sides = side || '4'; if (!side) ask('pick which edges (the sheet says ' + which + ')');
+      list(val(r, 'Corners')).forEach(function (x) {
+        var c = count(x); if (/^square/i.test(c[1])) return;
+        if (/radius|round/i.test(c[1])) p.fab.rc = (p.fab.rc || 0) + c[0]; else if (/clip|cut/i.test(c[1])) p.fab.cc = (p.fab.cc || 0) + c[0]; else { ask('check the corners (' + x + ')'); return; }
+        if (/\d/.test(c[1])) notes.push(name + ': corners ' + x);
+      });
+      list(val(r, 'Notches')).forEach(function (x) { if (!yes(x)) return; var c = /^\d+$/.test(x) ? [Number(x), ''] : count(x), k = /corner/i.test(c[1]) ? 'ntc' : 'nt'; p.fab[k] = (p.fab[k] || 0) + c[0]; });
+      list(val(r, 'Holes')).forEach(function (x) {
+        if (!yes(x)) return;
+        var m = x.match(/^(\d+)\s*(?:at|x|of)\s*(.+)$/i), d = m ? glassInches(m[2]).value : 0, k = !d ? '' : d <= 0.5 ? 'hls' : d <= 0.875 ? 'hlm' : d <= 2 ? 'hll' : d <= 4 ? 'hlxl' : '';
+        if (k) p.fab[k] = (p.fab[k] || 0) + Number(m[1]); else ask('add the holes (the sheet says ' + x + ')');
+      });
+      list(val(r, 'Cut-outs')).forEach(function (x) {
+        if (!yes(x)) return;
+        var c = count(x), k = GLASS_MEASURE_GANGS[c[1].toLowerCase().replace(/[\s-]*gangs?$/, '')];
+        if (k && p.product === 'mirror') p.fab[k] = (p.fab[k] || 0) + c[0]; else ask('add the cut-outs (the sheet says ' + x + ')');
+      });
+      if (p.product === 'mirror' && /on (it|the)/i.test(val(r, 'Backsplash'))) { p.onSplash = true; if (!/agree/i.test(val(r, 'Backsplash'))) ask('the sheet doesn\'t say the customer agreed the warranty is void on the backsplash'); }
+    } else if (/radius|clip|\d/.test(val(r, 'Corners') + val(r, 'Notches') + val(r, 'Holes'))) ask('corners, notches or holes on the sheet have no price here');
+    if (val(r, 'Notes')) notes.push(name + ': ' + val(r, 'Notes'));
+    if (val(r, 'To check')) ask(val(r, 'To check'));
+    return p;
+  });
+  var job = {}, work = whole('Work'), men = Number(whole('Men')), hours = Number(whole('Hours each')), stairs = whole('Stairs'), lift = yes(whole('Elevator')), flights = parseInt(stairs, 10) || 0;
+  if (work) job.install = !/only/i.test(work);
+  if (men > 0) job.men = men;
+  if (hours > 0) job.hours = hours;
+  if (yes(whole('Far travel'))) job.travel = true;
+  if (lift || flights) job.access = flights > 2 ? 'stairs3' : flights ? 'stairs12' : 'elevator';
+  if (lift && flights) check.push('the sheet has stairs and an elevator, stairs are picked');
+  if (/quote/i.test(whole('Sizes good to'))) check.push('sizes are for a quote only, measure again before ordering');
+  list(whole('Parts')).forEach(function (x) {
+    var m = x.match(/^(\d+)\s*(?:x\s+)?(.+)$/), n = m ? Number(m[1]) : 1, w = (m ? m[2] : x).toLowerCase().trim();
+    if (/^(tubes? of )?(sealant|silicone)/.test(w)) { job.sealant = (job.sealant || 0) + n; return; }
+    var hit = GLASS_MEASURE_PARTS.filter(function (g) { return g[0].test(w); })[0], code = hit ? hit[1] : Object.keys(parts || {}).filter(function (c) { return parts[c].description.toLowerCase() === w || c.toLowerCase() === w; })[0];
+    if (code && parts && parts[code]) { job.parts = job.parts || {}; job.parts[code] = (job.parts[code] || 0) + n; } else check.push('add the part: ' + x);
+  });
+  return { pieces: pieces, job: job, check: check, notes: notes, file: val(sorted[0], 'Sheet file') };
+}
+if (typeof module !== 'undefined') module.exports = { glassFillFromMeasure: glassFillFromMeasure };
 </script>
 <script>
 
@@ -2699,7 +2866,7 @@ function historyPgtState(rows, save, today, size) {
   });
   const quote = text(job.quoteNumber), jobName = text(job.jobName), id = historyFolderId(save);
   return {
-    quoteNumber: quote, date: today, customerType: text(job.customerType), jobName, address: text(job.address), pgtQuote: text(job.pgtQuote),
+    quoteNumber: quote, date: today, customerType: text(job.customerType), jobName, address: text(job.address), pgtQuote: text(job.pgtQuote), access: text((job.site || {}).access), gatePass: !!(job.site || {}).gatePass,
     customer: { name: text(c.name), attn: text(c.attn), phone: text(c.phone), email: text(c.email) },
     leadTime: lead.pgtDays ? { pgtDays: text(lead.pgtDays), asOf: text(lead.asOf) } : { pgtDays: '', asOf: '' },
     openings, options, proposal: P, active: 0, op: 0, step: 'price',
@@ -2738,7 +2905,7 @@ async function loadLiveRates() {
   const read = (id, range) => mcp.callTool('Google Sheets', 'get_values', { spreadsheetId: id, range }).then(x => (x.payload || {}).values || []);
   try {
     const keys = Object.keys(AGM_SHEETS.glassTabs), got = await Promise.all([read(AGM_SHEETS.common, 'Rates!A1:H')].concat(keys.map(k => read(AGM_SHEETS.glass, AGM_SHEETS.glassTabs[k]))));
-    const tabs = { common: got[0].filter((r, i) => !i || /^(tax\.sales|terms\.deposit|fee\.credit_card)$/.test(r[0])) }, at = new Date().toLocaleDateString();
+    const tabs = { common: got[0].filter((r, i) => !i || /^(tax\.sales|terms\.deposit|fee\.(credit_card|elevator|stairs_1_2|stairs_3_plus|gate_pass))$/.test(r[0])) }, at = new Date().toLocaleDateString();
     keys.forEach((k, i) => { tabs[k] = got[i + 1]; });
     const first = !rates; useRates(tabs, 'Sheets ' + at);
     try { localStorage.setItem(LIVEKEY, JSON.stringify({ at, tabs })); } catch (e) {   }
@@ -2749,8 +2916,8 @@ async function loadLiveRates() {
     else $('resCard').innerHTML = `<h2>Price</h2><div class="flag red">Could not load the prices: ${esc(why)}. Open the page again with signal.</div>`;
   }
 }
-const newPiece = () => ({ place: '', product: 'window', kind: 'ig', glass: 'CL', tempered: false, thickness: '1/8', impact: false, lami: '5/16', oa: '', grids: false, gridH: '', gridV: '', gridColor: '', stock: '', qty: 1, width: '', height: '', price: '', shape: 'rect', edge: 'polish', sides: '4', fab: {}, fabPrice: '', obeShape: '' });
-const newJob = () => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), quoteNumber: '', date: today(), customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', lead: '', scope: '', discount: '', account: false, taxExempt: false, ticket: null, ticketType: '', ticketCompany: '', ticketContact: '', ticketNote: '', pieces: [newPiece()], open: 0, install: true, men: 2, hours: '', shop: '', sealant: 1, sealSet: false, parts: {}, masticSet: false, other: [] });
+const newPiece = () => ({ place: '', product: 'window', kind: 'ig', glass: 'CL', tempered: false, thickness: '1/8', impact: false, lami: '5/16', oa: '', grids: false, gridH: '', gridV: '', gridColor: '', stock: '', qty: 1, width: '', height: '', price: '', shape: 'rect', edge: 'polish', bevel: '1', sides: '4', fab: {}, fabPrice: '', obeShape: '' });
+const newJob = () => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), quoteNumber: '', date: today(), customer: { name: '', attn: '', phone: '', email: '' }, jobName: '', address: '', lead: '', scope: '', discount: '', account: false, taxExempt: false, ticket: null, ticketType: '', ticketCompany: '', ticketContact: '', ticketNote: '', pieces: [newPiece()], open: 0, install: true, men: 2, hours: '', travel: false, access: '', gatePass: false, shop: '', sealant: 1, sealSet: false, parts: {}, masticSet: false, other: [] });
 let S = null, hist = [], cur, histAt = 0;
 const hasParts = () => Object.keys(S.parts).length > 0 || S.other.length > 0;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
@@ -2834,13 +3001,14 @@ const box = (k, v, label, attr) => `<label class="f">${label}<input data-p="${k}
 const step = (k, n, label, small) => `<div class="step"><span>${label}${small ? `<small>${small}</small>` : ''}</span><span class="n"><button type="button" data-step="${k}" data-by="-1" aria-label="One less, ${esc(label)}" ${n ? '' : 'disabled'}>&minus;</button><b>${n}</b><button type="button" data-step="${k}" data-by="1" aria-label="One more, ${esc(label)}">+</button></span></div>`;
 const more = { corners: false };
 function fabEditor(p) {
-  const f = p.fab, mirror = p.kind === 'mirror', edges = ['polish', 'shape', 'seam'].concat(p.edge === 'none' ? ['none'] : []);
+  const f = p.fab, mirror = p.kind === 'mirror', edges = ['polish', 'shape', 'seam'].concat(mirror && (p.edge === 'bevel' || rows.some(r => r.kind === 'bevel')) ? ['bevel'] : [], p.edge === 'none' ? ['none'] : []);
   const words = { rc: 'Radius corners', cc: 'Clipped corners', ntc: 'Corner notches', nt: 'Notches in an edge', hls: 'Holes, 1/4 to 1/2', hlm: 'Holes, 5/8 to 7/8', hll: 'Holes, 1 to 2', hlxl: 'Holes, over 2 to 4', co1: 'Single', co2: 'Double', co3: 'Triple', co4: 'Quad', co5: 'Bigger than quad' };
   const steps = ks => `<div class="steps">${ks.map(k => step('fab.' + k, Number(f[k]) || 0, words[k])).join('')}</div>`;
   const corners = ['rc', 'cc', 'ntc', 'nt', 'hls', 'hlm', 'hll', 'hlxl'].filter(k => !(isShape(p) && /^(rc|cc|ntc)$/.test(k))), on = corners.some(k => Number(f[k]) > 0);
   let h = `<h3>Edges</h3><div class="chips">${edges.map(k => chip('edge', k, p.edge === k, p.tempered && k === 'polish' ? 'Polished' : GLASS_EDGES[k])).join('')}</div>`;
   if (!isShape(p) && glassFromObe(p)) h += '<p class="note">OBE polishes all the edges when it rounds the corners.</p>';
-  else if (!isShape(p) && (p.edge === 'polish' || p.edge === 'shape')) h += `<h3>Which edges</h3><div class="chips">${Object.keys(GLASS_SIDES).map(k => chip('sides', k, p.sides === k, GLASS_SIDES[k][0][0].toUpperCase() + GLASS_SIDES[k][0].slice(1))).join('')}</div>`;
+  if (p.edge === 'bevel') h += `<h3>Bevel width</h3><div class="chips">${['1/2', '1'].map(k => chip('bevel', k, (p.bevel || '1') === k, k + '"')).join('')}</div>`;
+  if (!isShape(p) && !glassFromObe(p) && ['polish', 'shape', 'bevel'].includes(p.edge)) h += `<h3>Which edges</h3><div class="chips">${Object.keys(GLASS_SIDES).map(k => chip('sides', k, p.sides === k, GLASS_SIDES[k][0][0].toUpperCase() + GLASS_SIDES[k][0].slice(1))).join('')}</div>`;
   if (mirror) h += `<h3>Outlet and switch cut-outs in this mirror</h3>${steps(['co1', 'co2', 'co3', 'co4', 'co5'])}<div style="margin-top:8px"><label class="k"><input type="checkbox" data-p="safebk" ${f.safebk ? 'checked' : ''}> Safety backing</label></div>` +
     (S.install ? `<h3>Backsplash</h3><label class="k"><input type="checkbox" data-p="onSplash" ${p.onSplash ? 'checked' : ''}> Sits right on the backsplash</label><p class="note">Leave this off for 1" above it, our standard. Check it only when the customer asked for it: the proposal then says it voids the mirror's warranty.</p>` : '');
   return h + `<details class="more" data-more="corners" ${on || more.corners ? 'open' : ''}><summary>${isShape(p) ? 'Notches and holes' : 'Corners, notches and holes'}</summary>${steps(corners)}</details>`;
@@ -2897,11 +3065,12 @@ function drawPieces() {
   keypadBoxes();
   drawParts();
 }
+const siteBoxes = (chip, gate) => `<h3>Stairs or elevator</h3><div class="chips">${[['', 'None']].concat(Object.entries(SITE_ACCESS).map(([k, x]) => [k, x[1]])).map(([k, t]) => chip(k, t)).join('')}</div><label class="chk" style="margin-top:10px"><input type="checkbox" id="gateBox"${gate ? ' checked' : ''}> Gate pass to pay for</label>`;
 function drawLabor() {
   const H = [1, 1.5, 2, 3, 4, 5], has = v => S.pieces.some(p => (isWindow(p) ? 'window' : p.product) === v), part = g => Object.keys(S.parts).some(c => (extra.parts[c] || {}).group === g);
   const recent = [has('window') ? 'A small window unit took 1 man 1 hour. With 2 men, 1 unit took 1 to 2 hours, 2 units 1.5 to 2, 4 units 3 to 4, 8 units 5.' : '', has('table') ? 'A small vanity top took 1 man 1 hour, a 72 x 43 table top 2 men 1 hour.' : '', has('mirror') ? 'A vanity mirror took 2 men 1.5 hours, four mirrors 2 men 4 hours.' : '', part('roller') ? 'Two patio door rollers took 2 men 1 hour, with or without new gasket.' : '', part('case') ? 'Two showcase sliding doors took 2 men 1.5 hours.' : ''].filter(Boolean).join(' ');
   $('labor').innerHTML = `<h2>Labor and sealant</h2><div class="chips">${chip('install', '1', S.install, 'Furnish and install')}${chip('install', '', !S.install, 'Furnish only')}</div>` +
-    (S.install ? `<h3>Men</h3><div class="chips">${[1, 2, 3, 4].map(n => chip('men', n, S.men === n, n)).join('')}</div><h3>Hours on the job</h3><div class="chips">${H.map(n => chip('hours', n, S.hours === n, n)).join('')}<label class="f" style="width:110px"><input id="hoursOther" aria-label="Other hours" placeholder="Other" inputmode="decimal" autocomplete="off" value="${S.hours && !H.includes(S.hours) ? esc(S.hours) : ''}"></label></div>${recent ? `<p class="note cost">Recent tickets: ${recent}</p>` : ''}` : '') +
+    (S.install ? `<h3>Men</h3><div class="chips">${[1, 2, 3, 4].map(n => chip('men', n, S.men === n, n)).join('')}</div><h3>Hours on the job</h3><div class="chips">${H.map(n => chip('hours', n, S.hours === n, n)).join('')}<label class="f" style="width:110px"><input id="hoursOther" aria-label="Other hours" placeholder="Other" inputmode="decimal" autocomplete="off" value="${S.hours && !H.includes(S.hours) ? esc(S.hours) : ''}"></label></div><label class="chk" style="margin-top:10px"><input type="checkbox" id="travelBox"${S.travel ? ' checked' : ''}> Travel: far Conway, Aynor, Loris, Georgetown or NC (1 more hour for each man)</label>${siteBoxes((v, t) => chip('access', v, (S.access || '') === v, t), S.gatePass)}${recent ? `<p class="note cost">Recent tickets: ${recent}</p>` : ''}` : '') +
     `<h3>Tubes of sealant</h3><div class="chips">${[0, 1, 2, 3, 4].map(n => chip('sealant', n, S.sealant === n, n)).join('')}</div>` +
     `<div class="grid cost" style="margin-top:14px;align-items:end"><label class="f">Shop labor, $<input id="shopBox" value="${esc(S.shop)}" inputmode="decimal" autocomplete="off"></label><p class="note">Work done in the shop. Its own line, no tax, like SL on your tickets.</p></div>`;
 }
@@ -3106,9 +3275,9 @@ $('parts').addEventListener('keydown', e => {
 });
 $('labor').addEventListener('click', e => {
   const b = e.target.closest('[data-set]'); if (!b) return;
-  S[b.dataset.set] = b.dataset.set === 'install' ? !!b.dataset.v : Number(b.dataset.v); if (b.dataset.set === 'sealant') S.sealSet = true; save(); if (b.dataset.set === 'install') drawPieces(); drawLabor(); render();
+  S[b.dataset.set] = b.dataset.set === 'install' ? !!b.dataset.v : b.dataset.set === 'access' ? b.dataset.v : Number(b.dataset.v); if (b.dataset.set === 'sealant') S.sealSet = true; save(); if (b.dataset.set === 'install') drawPieces(); drawLabor(); render();
 });
-$('labor').addEventListener('input', e => { if (e.target.id === 'shopBox') { S.shop = e.target.value; save(); render(); return; } if (e.target.id !== 'hoursOther') return; S.hours = Number(e.target.value) || ''; save(); for (const b of $('labor').querySelectorAll('[data-set=hours]')) b.setAttribute('aria-pressed', 'false'); render(); });
+$('labor').addEventListener('input', e => { if (e.target.id === 'gateBox') { S.gatePass = e.target.checked; save(); render(); return; } if (e.target.id === 'travelBox') { S.travel = e.target.checked; save(); render(); return; } if (e.target.id === 'shopBox') { S.shop = e.target.value; save(); render(); return; } if (e.target.id !== 'hoursOther') return; S.hours = Number(e.target.value) || ''; save(); for (const b of $('labor').querySelectorAll('[data-set=hours]')) b.setAttribute('aria-pressed', 'false'); render(); });
 $('resCard').addEventListener('click', async e => {
   if (e.target.id !== 'copyTicket') return;
   const text = glassTicketText(jobIn(), priced, extra.parts);
@@ -3363,7 +3532,7 @@ $('sigOk').addEventListener('click', () => {
     date: now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }),
     when: now.toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }, PAGE.signExtra());
   S.signed.acc = pgtAccepted(r.p, S.signed.picks, rates);
-  if (was) ['pays', 'folder', 'email'].forEach(k => { if (was[k] !== undefined) S.signed[k] = was[k]; });
+  if (was) ['pays', 'found', 'folder', 'email'].forEach(k => { if (was[k] !== undefined) S.signed[k] = was[k]; });
   delete S.taken;
   keepSigned(was && was.when + '|' + S.quoteNumber); closeSheet(); showSignedJobs(); openFinish();
 });
@@ -3416,13 +3585,46 @@ const finSay = (t, bad) => { const m = $('finMsg'); m.textContent = t; m.style.c
 const goodEmail = t => /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(t);
 function finPay() {
   const g = deal(), d = g.pay; if (!d) return null;
-  const pay = Object.assign({}, d, pgtPayment(g.acc, g.pays, d.amountText, d.method)), stop = finStop(g);
+  const pay = Object.assign({}, d, pgtPayment(g.acc, finPaid(g), d.amountText, d.method)), stop = finStop(g) || finAsk(g);
   return stop ? Object.assign(pay, { ok: false, error: stop }) : pay;
 }
 function finStop(g) {
   if (!finPicks(g)) return '';
   const loose = pgtLooseAdd(g.offer.prices, g.picks);
   return !g.picks.length ? 'Tap what they are taking first.' : loose ? 'Tap the price that "' + loose + '" goes with, too.' : '';
+}
+const finPaid = g => g.pays.concat((g.found || []).filter(x => pgtLogCounts(g.acc, x))).sort((a, b) => (/\d+$/.exec(a.no) || [0])[0] - (/\d+$/.exec(b.no) || [0])[0]);
+const finLeft = g => pgtPayment(g.acc, finPaid(g), 0, '').balance;
+function finAsk(g) { const x = g.acc.total > 0 && (g.found || []).find(x => pgtLogCounts(g.acc, x) === null); return x ? 'Say above what the ' + cash(x.amount) + ' paid ' + x.date + ' was for.' : ''; }
+const finNo = g => pgtReceiptNo(g.acc.quote || PAGE.no, g.pays.concat(g.found || []));
+function finShift(g, change) {
+  const typed = g.pay && Number(g.pay.amountText) !== finDue(g);
+  change();
+  if (g.pay && !g.pay.tried) {
+    g.pay.no = finNo(g);
+    if (!typed) g.pay.amountText = finDue(g).toFixed(2);
+    if (finLeft(g) <= 0 && !g.pay.method) g.pay = null;
+  }
+  if (!g.sig && !g.pay && !g.pays.length && finLeft(g) > 0) finStart();
+  $('finAmount').value = g.pay ? g.pay.amountText : '';
+}
+let finLog = '';
+async function finLook() {
+  const g = deal(), quote = String((g.acc && g.acc.quote) || S.quoteNumber || '').trim();
+  if (!quote || !mcp) return finLog = '';
+  let rows;
+  try { rows = await logRead('Deposits!A2:L'); }
+  catch (e) {
+    if (!/No tab named|Unable to parse range/.test((e && e.message) || '')) return finLog = pastOld(e) ? 'old' : 'lost';
+    rows = [];
+  }
+  finLog = '';
+  if (deal() !== g || (g.pay && g.pay.tried)) return '';
+  const was = g.found || [], now = pgtLogPays(rows, quote, g.pays.concat(g.pay || []));
+  now.forEach(x => { const o = was.find(y => y.when === x.when && y.no === x.no); if (o && o.use !== undefined) x.use = o.use; });
+  if (JSON.stringify(now) === JSON.stringify(was)) return '';
+  finShift(g, () => { g.found = now; });
+  return 'new';
 }
 const finPicks = g => !!(g.offer && g.offer.choice && (!g.sig || PAGE.pickHere));
 const pricesOf = o => o.prices.map(x => [x.key, x.label, x.price]);
@@ -3451,9 +3653,11 @@ function openFinish() {
   $('fin').hidden = false; document.body.style.overflow = 'hidden'; $('fin').scrollTop = 0;
   $('finTo').value = g.email; $('finMail').checked = g.mail !== false; finSay(''); $('finLinks').innerHTML = '';
   $('finAmount').value = g.pay ? g.pay.amountText : ''; $('finCheck').value = g.pay ? g.pay.check || '' : '';
-  if (!g.sig && !g.pay && !g.pays.length && g.acc.total > 0) finStart();
+  if (!g.sig && !g.pay && !g.pays.length && finLeft(g) > 0) finStart();
   if (g.pay && !g.pay.tried) Object.assign(g.pay, finStamp());
-  renderFinish();
+  if (g.found) g.found = g.found.filter(x => x.quote === String(g.acc.quote || '').trim());
+  finLog = ''; renderFinish();
+  finLook().then(() => { if (!$('fin').hidden && deal() === g && !finBusy) { save(); renderFinish(); } });
 }
 function finNewer(g) {
   if (g.sig || !g.offer || !g.pays.length) return null;
@@ -3471,8 +3675,15 @@ function renderFinish() {
   if (pick) $('finPicks').innerHTML = g.offer.prices.map(x => `<button type="button" class="pick" data-take="${esc(x.key)}" aria-pressed="${g.picks.includes(x.key)}"${pay && pay.tried ? ' disabled' : ''}><span>${esc(x.label.replace(/:$/, ''))}</span><b>${cash(x.price)}</b></button>`).join('');
   $('finNew').hidden = !newer;
   $('finSum').innerHTML = acc.lines.map(x => `<div><span>${esc(x.label)}</span><b>${cash(x.price)}</b></div>`).join('') + (acc.lines.length > 1 ? `<div class="sum"><span>Total</span><b>${cash(acc.total)}</b></div>` : '') +
-    g.pays.map(x => `<div><span>Paid ${esc(x.date)}, ${esc(pgtPaidBy(x))}, receipt ${esc(x.no)}</span><b>${cash(x.amount)}</b></div>`).join('');
-  const left = pgtPayment(acc, g.pays, 0, '').balance;
+    finPaid(g).map(x => `<div><span>Paid ${esc(x.date)}, ${esc(pgtPaidBy(x))}, receipt ${esc(x.no)}</span><b>${cash(x.amount)}</b></div>`).join('') +
+    (finPaid(g).length ? `<div class="sum"><span>Left to pay</span><b>${cash(Math.max(0, finLeft(g)))}</b></div>` : '');
+  const left = finLeft(g), later = finPaid(g).length > 0;
+  $('finPayH').textContent = later ? 'Payment' : 'Deposit'; $('finDep').querySelector('[data-dep=yes]').textContent = later ? 'Take a payment' : 'Take a deposit';
+  $('finAmountT').textContent = (later ? 'Payment' : 'Deposit') + ', before any credit card fee';
+  $('finFound').innerHTML = (acc.total > 0 ? g.found || [] : []).map((x, i) => { const on = pgtLogCounts(acc, x);
+    return `<div class="flag yellow">${cash(x.amount)} was already paid on quote ${esc(acc.quote)} on ${esc(x.date)} (${esc(x.by)}, receipt ${esc(x.no)}), for ${esc(x.what || 'this quote')}, ${cash(x.total)} in all. Is it part of this price?</div>` +
+      `<div class="seg"><button type="button" data-found="${i}" data-use="1" aria-pressed="${on === true}"${pay && pay.tried ? ' disabled' : ''}>Yes, count it</button><button type="button" data-found="${i}" data-use="" aria-pressed="${on === false}"${pay && pay.tried ? ' disabled' : ''}>No, something else</button></div>`; }).join('') +
+    (finLog ? `<div class="flag yellow">${finLog === 'old' ? 'Payments taken on another device don\'t show yet: that needs the new AGM Quote script version.' : 'The log of earlier payments could not be read, so one taken on another device would not show here.'}</div>` : '');
   $('finDep').querySelectorAll('[data-dep]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.dep === 'yes') === !!pay)));
   $('finDep').querySelector('[data-dep=yes]').disabled = left <= 0; $('finPay').hidden = !pay;
   const tried = !!(pay && pay.tried); ['finAmount', 'finCheck'].forEach(k => { $(k).disabled = tried; });
@@ -3495,17 +3706,15 @@ const finStamp = () => { const now = new Date(); return { date: now.toLocaleDate
   when: now.toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) }; };
 function finStart() {
   const g = deal();
-  g.pay = Object.assign({ no: (g.acc.quote || PAGE.no) + '-' + (g.pays.length + 1), amountText: finDue(g).toFixed(2), method: '', check: '' }, finStamp());
+  g.pay = Object.assign({ no: finNo(g), amountText: finDue(g).toFixed(2), method: '', check: '' }, finStamp());
   $('finAmount').value = g.pay.amountText; $('finCheck').value = '';
 }
 function finTake(picks, offer) {
-  const g = deal(), typed = g.pay && Number(g.pay.amountText) !== finDue(g);
-  finAccept(g, picks, offer);
-  if (g.pay && !typed) $('finAmount').value = g.pay.amountText = finDue(g).toFixed(2);
-  else if (!g.sig && !g.pay && !g.pays.length && g.acc.total > 0) finStart();
+  finShift(deal(), () => finAccept(deal(), picks, offer));
   save(); finSay(''); renderFinish();
 }
-const finDue = g => pgtDepositDue(g.acc, g.pays) || Math.max(0, pgtPayment(g.acc, g.pays, 0, '').balance);
+const finDue = g => pgtDepositDue(g.acc, finPaid(g)) || Math.max(0, finLeft(g));
+$('finFound').addEventListener('click', e => { const b = e.target.closest('[data-found]'), g = deal(); if (!b || finBusy || (g.pay && g.pay.tried)) return; finShift(g, () => { g.found[+b.dataset.found].use = !!b.dataset.use; }); save(); finSay(''); renderFinish(); });
 $('finPicks').addEventListener('click', e => { const b = e.target.closest('[data-take]'), g = deal(); if (b && !finBusy) finTake(pgtPick(g.offer.prices, g.picks, b.dataset.take)); });
 $('finNewGo').addEventListener('click', () => { const g = deal(), o = finNewer(g); if (o && !finBusy && !(g.pay && g.pay.tried)) finTake(g.picks, o); });
 $('finDep').addEventListener('click', e => {
@@ -3530,11 +3739,18 @@ $('finGo').addEventListener('click', async () => {
   if (!mcp) { finSay('Sending needs the AGM Quote app (the link from your email).', true); return; }
   const f = g.file || !g.sig ? null : propPdf();
   if (g.sig && !g.file && !(f && f.signed)) { finSay('The proposal changed after it was signed, so the signed copy can\'t be made. Have them sign again.', true); return; }
+  if (pay && !pay.tried) {
+    finBusy = true; renderFinish(); finSay('Checking for earlier payments…');
+    const found = await finLook(); finBusy = false;
+    if (deal() !== g) return;
+    if (found === 'new') { save(); renderFinish(); finSay('There is another payment on this quote. Check the amount, then tap again.', true); return; }
+    if (found === 'lost') { renderFinish(); finSay('Google did not answer, so nothing was saved or sent. Everything typed is kept on this tablet. Tap the button again with signal.', true); return; }
+  }
   const rec = pay && buildPgtReceiptPdf(g.acc, pay, { logo: AGM_LOGO }).doc.base64(), base = [S.quoteNumber, PAGE.who(S)].filter(Boolean).join(' ').replace(/[\/\\:]/g, '-');
   const input = { folderName: PAGE.folderName(), folderId: g.folder || folderIdFor(), quote: g.acc.quote, job: g.acc.job || g.acc.address, name: g.name,
     signed: !g.sig ? null : g.file ? { fileId: g.file } : { name: f.name, base64Content: f.b64 },
-    receipt: pay ? { name: base + ' Deposit receipt ' + pay.no + ' ' + pay.when.replace(/[\/:]/g, '.').replace(/,/g, '') + '.pdf', base64Content: rec } : null,
-    deposit: pay ? { row: pgtDepositRow(g.acc, pay), received: cash(pay.received), balance: cash(pay.balance) } : null,
+    receipt: pay ? { name: base + ' ' + pgtPayName(pay) + ' receipt ' + pay.no + ' ' + pay.when.replace(/[\/:]/g, '.').replace(/,/g, '') + '.pdf', base64Content: rec } : null,
+    deposit: pay ? { row: pgtDepositRow(g.acc, pay), received: cash(pay.received), balance: cash(pay.balance), what: pgtPayName(pay) } : null,
     email: mail ? { to: g.email, signed: !!g.sig && !(g.lastTo === g.email && pay), id: [g.acc.quote, g.when, g.email, pay ? pay.no + ' ' + pay.when + ' ' + pay.received : 'signed', g.sends || 0].join('|') } : null };
   finBusy = true; renderFinish(); finSay(mail ? 'Saving and sending…' : 'Saving…');
   try {
@@ -3550,7 +3766,7 @@ $('finGo').addEventListener('click', async () => {
     keepSigned();
     const a = (o, t) => o && /^https:/.test(o.viewUrl) ? `<a href="${esc(o.viewUrl)}" target="_blank" rel="noopener">${t}</a>` : '';
     $('finLinks').innerHTML = a(r.signed, 'Signed copy') + a(r.receipt, 'Receipt') + a(r.folder, 'Job folder');
-    finSay((mail ? 'Sent to ' + g.email + '. ' : '') + (pay ? 'Deposit of ' + cash(pay.amount) + ' recorded and the receipt is' : 'The signed copy is') + ' in the job folder.');
+    finSay((mail ? 'Sent to ' + g.email + '. ' : '') + (pay ? pgtPayName(pay) + ' of ' + cash(pay.amount) + ' recorded and the receipt is' : 'The signed copy is') + ' in the job folder.');
     if (PAGE.after && S === job) try {
       const x = await PAGE.after(r.folder); if (x) $('finLinks').innerHTML += a(x, 'FlatGlass sheet'); save(); keepSigned();
     } catch (e) { $('finMsg').textContent += ' The FlatGlass sheet is not in it: Save to job folder makes a new one.'; }
@@ -3626,8 +3842,12 @@ async function lookupQuote(auto) {
   looking = n; msg.textContent = 'Looking up ' + n + '…';
   const stale = () => S !== job || digitsOf(S.quoteNumber) !== n;
   try {
-    const r = (await mcp.callTool('AGM', 'job_lookup', { n })).payload || {}; if (stale()) return;
+    const sheet = mcp.callTool('AGM', 'glass_measure', { n }).then(x => x.payload || {}, e => ({ error: String((e && e.message) || e) }));
+    const r = (await mcp.callTool('AGM', 'job_lookup', { n })).payload || {}, read = await sheet;
+    if (!rates) await ratesReady;
+    if (stale()) return;
     histAt = 0;
+    if (rates) measureFound(n, read);
     const got = pgtFillFromSchedule(S, r, n); ticketLookedUp(Object.assign({}, r, { job: pgtJobName(r.job) }), n, got.from);
     save(); jobBoxes(); if (rates) render();
     if (!r.found) { msg.textContent = n + ' isn\'t on the schedule' + (r.noFolder ? ' and has no job folder' : '') + (r.tickets && r.tickets.length ? ' (ticket in Drive: ' + r.tickets[0] + ')' : '') + ': type the job details.' + (got.from ? ' The customer boxes may still be ' + got.from + '\'s: check them.' : ''); return; }
@@ -3639,6 +3859,45 @@ async function lookupQuote(auto) {
   } catch (e) { if (!stale()) msg.textContent = 'Look-up failed: ' + newer(String((e && e.message) || e)); }
   finally { if (looking === n) looking = ''; }
 }
+const piecesNow = () => JSON.stringify(S.pieces);
+const untouched = () => S.measure && S.measure.is === piecesNow() || S.pieces.length === 1 && !['width', 'height', 'stock', 'place', 'price'].some(k => S.pieces[0][k]);
+const jobPick = (k, j = S) => JSON.stringify(k === 'sealant' ? j.sealSet && j.sealant : k !== 'parts' ? j[k] : Object.keys(j.parts).filter(c => j.masticSet || c !== 'SLT-MASTIC').sort().map(c => [c, j.parts[c]]));
+function dropMeasure() {
+  const fresh = newJob(), set = (S.measure && S.measure.set) || {};
+  Object.keys(set).forEach(k => { if (set[k] !== jobPick(k)) return; S[k] = fresh[k]; if (k === 'sealant') S.sealSet = false; if (k === 'parts') S.masticSet = false; });
+  S.measure = null;
+}
+let measureRead = null;
+function measureFound(n, r) {
+  const fill = r.error ? null : glassFillFromMeasure(r.rows, table, extra.parts), sold = S.signed || S.taken; measureRead = fill && { n, fill };
+  if (fill) { if (untouched() && !sold) useMeasure(); else showMeasure(!(S.measure && S.measure.n === n)); return; }
+  if (!r.error && S.measure && S.measure.n !== n && !sold && untouched()) { dropMeasure(); S.pieces = [newPiece()]; S.open = 0; settleParts(); }
+  $('mMsg').textContent = r.error ? (/Unknown action/.test(r.error) ? 'Measure sheets need the new AGM Quote script version (Deploy > Manage deployments > New version).' : 'Measure sheet not read: ' + r.error) : 'No measure sheet read for ' + n + ' yet.';
+}
+function useMeasure() {
+  const { n, fill } = measureRead, fresh = newJob(), set = {}, his = [];
+  dropMeasure();
+  S.pieces = fill.pieces.map(p => Object.assign(newPiece(), p)); S.open = 0; S.pieces.forEach(settleEdge);
+  Object.keys(fill.job).forEach(k => {
+    if (jobPick(k) !== jobPick(k, fresh)) { his.push(k); return; }
+    S[k] = k === 'parts' ? Object.assign({}, fill.job.parts) : fill.job[k];
+    if (k === 'sealant') S.sealSet = true;
+    if (k === 'parts') S.masticSet = ['SLT-MASTIC', 'SLT-MASTIC-PREM'].some(c => c in S.parts);
+    set[k] = jobPick(k);
+  });
+  settleParts();
+  S.measure = { n, set, his, is: piecesNow() };
+  save(); draw(); showMeasure();
+}
+function showMeasure(offer) {
+  const { fill } = measureRead, k = fill.pieces.length, many = k + (k > 1 ? ' pieces' : ' piece'), his = (!offer && S.measure && S.measure.his) || [];
+  const names = { install: 'furnish and install', men: 'men', hours: 'hours', travel: 'travel', access: 'stairs or elevator', sealant: 'sealant', parts: 'parts' };
+  $('mMsg').innerHTML = (offer ? `The measure sheet has ${many}. Your pieces were kept. <button type="button" class="btn sm" id="useMeasure">Replace them</button>` : `Measure sheet: ${many}.`) +
+    (his.length ? ' Kept what you picked for ' + esc(his.map(x => names[x]).join(', ')) + '.' : '') +
+    (fill.check.length ? ' <b>Check:</b> ' + fill.check.map(esc).join('; ') + '.' : '') + (fill.notes.length ? ' <b>Notes:</b> ' + fill.notes.map(esc).join('; ') + '.' : '') +
+    (/^https:\/\/drive\.google\.com\//.test(fill.file) ? ` <a href="${esc(fill.file)}" target="_blank" rel="noopener">Open the sheet</a>` : '');
+}
+document.addEventListener('click', e => { const b = e.target.closest('#useMeasure'); if (b && measureRead && sure(b)) { histAt = 0; useMeasure(); } });
 $('j_quoteNumber').addEventListener('change', () => lookupQuote(true));
 $('qLookup').addEventListener('click', () => lookupQuote(false));
 const PAST_PAGES = { shower: { name: 'Showers', tag: 'Shower', page: 'index.html', one: 'Shower', many: 'showers' }, pgt: { name: 'PGT', tag: 'PGT', page: 'pgt.html', one: 'Option', many: 'options' },
@@ -3795,7 +4054,7 @@ function carryIn(c, fresh) {
   put(S, 'quoteNumber', c.quote); put(S, 'jobName', c.job); put(S, 'address', c.address); ['name', 'phone', 'email'].forEach(k => put(S.customer, k, c[k]));
   S.jobFor = S.jobFor || c.jobFor || digitsOf(S.quoteNumber); save(); boot(); if (started) lookupQuote(true);
 }
-function boot() { draw(); note(''); propNote(''); showSignedJobs(); $('qMsg').textContent = Q_HINT; if (rates && $('propBox').open) renderProposal(); }
+function boot() { draw(); note(''); propNote(''); showSignedJobs(); $('qMsg').textContent = Q_HINT; $('mMsg').textContent = ''; if (rates && $('propBox').open) renderProposal(); }
 function start() { boot(); headerArrive(); }
 if (rates) start(); else { jobBoxes(); $('resCard').innerHTML = '<h2>Price</h2><p class="note">Loading the prices…</p>'; }
 if (backend && backend.missing) note(NOKEY, true);

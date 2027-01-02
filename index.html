@@ -413,13 +413,14 @@ label.pt{margin-top:10px}
     <p class="sub" id="finPickH" hidden>What are they taking?</p>
     <div id="finPicks" hidden></div>
     <div class="tot" id="finSum"></div>
+    <div id="finFound"></div>
     <div id="finNew" hidden><div class="flag yellow">The prices on this job have changed since the deposit was taken.</div><button class="btn" type="button" id="finNewGo">Use the prices as they are now</button></div>
     <div class="card" style="margin-top:14px">
-      <h2>Deposit</h2>
+      <h2 id="finPayH">Deposit</h2>
       <div class="seg" id="finDep"><button type="button" data-dep="yes">Take a deposit</button><button type="button" data-dep="no">Not now</button></div>
       <div id="finPay" hidden>
         <div class="grid" style="margin-top:12px">
-          <label class="f">Deposit, before any credit card fee<input id="finAmount" inputmode="decimal" autocomplete="off"></label>
+          <label class="f"><span id="finAmountT">Deposit, before any credit card fee</span><input id="finAmount" inputmode="decimal" autocomplete="off"></label>
           <label class="f" id="finCheckF">Check number<input id="finCheck" inputmode="numeric" autocomplete="off"></label>
         </div>
         <p class="sub">Paid by</p>
@@ -550,6 +551,15 @@ function showerFees(rates, opts) {
   if (opts.removeDispose) add('fee.remove_dispose', 'Remove & dispose (ADD line)', rates.get('fee.remove_dispose'));
   return lines;
 }
+var SITE_ACCESS = { elevator: ['fee.elevator', 'Elevator'], stairs12: ['fee.stairs_1_2', 'Stairs, 1 or 2 flights'], stairs3: ['fee.stairs_3_plus', 'Stairs, 3 or more flights'] };
+function siteFees(rates, o) {
+  o = o || {};
+  var lines = [], way = SITE_ACCESS[o.access];
+  function add(key, label) { lines.push({ key: key, label: label, amount: Number(rates.get(key)) }); }
+  if (way) add(way[0], way[1]);
+  if (o.gatePass) add('fee.gate_pass', 'Gate pass');
+  return lines;
+}
 function spellDollars(n) {
   n = Math.round(n);
   var ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
@@ -571,7 +581,7 @@ function spellDollars(n) {
 }
 if (typeof module !== 'undefined') {
   module.exports = { makeRates: makeRates, parseInches: parseInches, formatInches: formatInches, roundUpTo: roundUpTo,
-    money: money, dollarsUp: dollarsUp, markupsFor: markupsFor, showerFees: showerFees, spellDollars: spellDollars };
+    money: money, dollarsUp: dollarsUp, markupsFor: markupsFor, showerFees: showerFees, siteFees: siteFees, SITE_ACCESS: SITE_ACCESS, spellDollars: spellDollars };
 }
 
 var SHOWER_ENGINE_VERSION = '0.2.0';
@@ -3313,8 +3323,8 @@ function showerFillFromMeasure(rows) {
   own('Finish', 'finish', from(MEASURE_FINISH), function (x) { return x.raw; });
   whole('Glass', 'glass', from([['clear', /^clear$/], ['rain', /^rain$/], ['pavia', /^(frosted|pavia)$/], ['starphire', /^(starphire|low iron)$/], ['grey', /^gr[ae]y$/]]), function (v) { return v.toLowerCase() + ' glass'; });
   whole('Thickness', 'thick', from([['3/8', /^3\/8"?$/], ['1/2', /^1\/2"?$/]]), function (v) { return v.replace(/"/g, '') + '"'; });
-  whole('Hinges', 'hinge', from([['CLNF1', /^(standard|clnf1)$/], ['CLN02', /^(offset|cln02)$/], ['PASF1', /^(heavy duty|pasf1)$/], ['PAT01', /^(pivot|pat01)$/]]), function (v) { return v.toLowerCase() + ' hinges'; });
-  whole('Clamps', 'clamp', from([['CBU4', /^(standard|cbu4)$/], ['CBU6', /^(offset( leg)?|cbu6)$/]]), function (v) { return v.toLowerCase() + ' clamps'; });
+  own('Hinges', 'hinge', from([['CLNF1', /^(standard|clnf1)$/], ['CLN02', /^(offset|cln02)$/], ['PASF1', /^(heavy duty|pasf1)$/], ['PAT01', /^(pivot|pat01)$/]]), function (x) { return x.raw.toLowerCase() + ' hinges'; }, function (s) { return !!s.slider || !!s.pieces && !s.pieces.some(function (p) { return p.type === 'door'; }); });
+  own('Clamps', 'clamp', from([['CBU4', /^(standard|cbu4)$/], ['CBU6', /^(offset( leg)?|cbu6)$/]]), function (x) { return x.raw.toLowerCase() + ' clamps'; }, function (s) { return s.slider === 'basco'; });
   own('Handle', 'handle', function (v) { return from(MEASURE_HANDLE)(v) || (HANDLES.filter(function (h) { return h.part.toLowerCase() === v; })[0] || {}).part; },
     function (x) { return HANDLES.filter(function (h) { return h.part === x.v; })[0].name; }, function (s) { return s.slider === 'basco'; });
   sorted.forEach(function (r, i) { if (showers[i].slider !== 'basco' && /^ladder pull$/i.test(val(r, 'Handle'))) check.push(names[i] + ': ladder pull size isn\'t marked, 12" picked'); });
@@ -3706,6 +3716,11 @@ function pgtSheetInputs(job, opt, item, rates) {
     var k = x.group === 'labor' ? 'labor' : x.code === PGT_SHEET.unitCode ? 'doors' : x.group === 'materials' ? 'materials' : x.code === 330 ? 'tax' : x.code === 320 ? 'freight' : '';
     if (k && mk[k] !== undefined && mk[k] !== t.markup) put('F' + pgtCodeRow(x.code), [[mk[k]]]);
   });
+  if (t.siteSum) {
+    var n = pgtCodeRow(100);
+    put('B' + n + ':C' + n, [['LABOR: ' + t.site.map(function (x) { return x.label.replace(/,/g, ''); }).join(', ').toUpperCase(), t.siteSum]]);
+    put('F' + n, [[1]]);
+  }
   put(PGT_SHEET.appSellCell, [[t.sellExact]]);
   return out;
 }
@@ -4014,7 +4029,7 @@ var PGT_PROP = {
     '-New patio doors will have a deeper frame depth than existing patio doors, new doors may stick out on the exterior past the stucco about 1” (this is typical).',
     '-May need to have sheetrock, trim or carpet work done on the interior after new patio doors are installed.',
     '-Customers without an account are required to pay 50% down, balance upon completion.',
-    '-Quote may be withdrawn if not accepted within 30 days.'
+    '-Quote may be withdrawn if not accepted within 14 days.'
   ],
   TERMS: 'All materials guaranteed to be as specified. All work to be completed in a workmanlike manner according to standard practices. Any alteration or deviation from above ' +
     'spec’s involving extra costs will be executed only upon written orders, and will be an extra charge over and above the estimate. All agreements contingent upon strikes, ' +
@@ -4142,7 +4157,7 @@ function pgtProposalPages(p, assets, pageCount) {
   T(396, line, blank, 'CR', 7);
   T(446, propB(343 + o, 7), 'Colby G. Grassie', 'CI', 7);
   T(410, propB(358 + o, 7), 'Note: This Proposal may be withdrawn by us', 'CR', 7);
-  T(436, propB(366 + o, 7), 'if not accepted within __30__ days.', 'CR', 7);
+  T(436, propB(366 + o, 7), 'if not accepted within __14__ days.', 'CR', 7);
   if (acc) {
     var sx = L + pdfWidth('Signature ', 'CR', 7), maxW = pdfWidth(blank, 'CR', 7);
     if (accSig) {
@@ -4194,25 +4209,42 @@ function pgtPayment(acc, paid, amount, method) {
   var before = money((paid || []).reduce(function (a, x) { return a + x.amount; }, 0)), left = money(acc.total - before);
   var a = money(Number(String(amount === undefined || amount === null ? '' : amount).replace(/[$,\s]/g, '')));
   var fee = method === 'card' && a > 0 ? money(a * (acc.fee || 0)) : 0;
-  var error = !(a > 0) ? 'Type the deposit amount' : a > left ? 'That is more than the ' + pgtMoneyText(left) + ' left to pay' :
+  var error = !(a > 0) ? 'Type the amount' : a > left ? 'That is more than the ' + pgtMoneyText(left) + ' left to pay' :
     ['check', 'cash', 'debit', 'card'].indexOf(method) < 0 ? 'Pick check, cash, debit card or credit card' : method === 'card' && acc.fee === null ? 'The credit card fee is not loaded: refresh the rates' : '';
   return { ok: !error, error: error, amount: a || 0, fee: fee, received: money((a || 0) + fee), before: before, balance: money(left - (a || 0)) };
 }
 function pgtDepositDue(acc, paid) {
   return Math.max(0, money((acc.ask > 0 ? Math.min(acc.ask, acc.total) : acc.total * (acc.pct || 0)) - (paid || []).reduce(function (a, x) { return a + x.amount; }, 0)));
 }
-function pgtPaidBy(pay) { return pay.method === 'check' ? 'Check' + (pay.check ? ' #' + pay.check : '') : pay.method === 'card' ? 'Credit card' : pay.method === 'debit' ? 'Debit card' : 'Cash'; }
+function pgtPaidBy(pay) { return pay.by ? pay.by : pay.method === 'check' ? 'Check' + (pay.check ? ' #' + pay.check : '') : pay.method === 'card' ? 'Credit card' : pay.method === 'debit' ? 'Debit card' : 'Cash'; }
+function pgtLogPays(rows, quote, mine) {
+  var txt = function (v) { return String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ').trim(); }, num = function (v) { return Number(txt(v).replace(/[$,\s]/g, '')); };
+  var id = function (when, no) { return txt(when) + '|' + txt(no); }, had = (mine || []).map(function (x) { return id(x.when, x.no); });
+  if (!txt(quote)) return [];
+  return (rows || []).filter(function (r) { return txt(r[2]) === txt(quote) && num(r[7]) > 0 && had.indexOf(id(r[0], r[1])) < 0; }).map(function (r) {
+    return { quote: txt(r[2]), when: txt(r[0]), no: txt(r[1]), date: txt(r[0]).split(/[, ]/)[0], what: txt(r[5]), total: num(r[6]) || 0, amount: money(num(r[7])), fee: num(r[8]) || 0, received: num(r[9]) || 0, by: txt(r[10]) };
+  });
+}
+function pgtLogCounts(acc, x) { return x.use === true || x.use === false ? x.use : acc && acc.total > 0 && Math.abs(acc.total - x.total) < 0.005 ? true : null; }
+function pgtReceiptNo(quote, pays) {
+  var n = pays.reduce(function (a, x) {
+    var no = String(x.no || ''), at = no.lastIndexOf('-'), k = Number(no.slice(at + 1));
+    return no.slice(0, at) === String(quote) && k > a ? k : a;
+  }, 0);
+  return quote + '-' + (Math.max(n, 0) + 1);
+}
+function pgtPayName(pay) { return pay.before > 0 || !(pay.balance > 0) ? 'Payment' : 'Deposit'; }
 function pgtDepositRow(acc, pay) {
   return [pay.when, pay.no, acc.quote, acc.customer, acc.job, acc.lines.map(function (x) { return x.label; }).join('; '), acc.total, pay.amount, pay.fee, pay.received, pgtPaidBy(pay), pay.balance];
 }
 function buildPgtReceiptPdf(acc, pay, assets) {
-  var C = PGT_PROP, L = C.L, R = C.R, H = PROP.H, text = [];
-  var doc = pdfDoc({ title: 'AGM Glass Deposit Receipt #' + pay.no, author: 'Active Glass & Mirror' });
+  var C = PGT_PROP, L = C.L, R = C.R, H = PROP.H, text = [], what = pgtPayName(pay);
+  var doc = pdfDoc({ title: 'AGM Glass ' + what + ' Receipt #' + pay.no, author: 'Active Glass & Mirror' });
   var logo = assets && assets.logo ? doc.jpeg(assets.logo) : null, pg = doc.page(), top = 150;
   function T(x, y, s, f, size) { text.push(s); return pg.text(x, y, s, f, size); }
   C.ADDRESS.forEach(function (s, i) { pg.textRight(R, propB(39 + i * 12.2, 10), s, 'CR', 10); });
   if (logo) pg.image(logo, 34, H - 118, 205, 91.4);
-  T(L, propB(top, 20), 'DEPOSIT RECEIPT', 'CB', 20);
+  T(L, propB(top, 20), what.toUpperCase() + ' RECEIPT', 'CB', 20);
   text.push('#' + pay.no); pg.textRight(R, propB(top + 3, 15), '#' + pay.no, 'CB', 15);
   top += 34; pg.line(L, H - top, R, H - top, 0.8); top += 12;
   [['Date:', pay.date], ['Received from:', acc.customer], ['Job:', [acc.job, acc.address].filter(Boolean).join(', ')], ['Quote:', '#' + acc.quote], ['Paid by:', pgtPaidBy(pay)]].forEach(function (r) {
@@ -4235,7 +4267,7 @@ function buildPgtReceiptPdf(acc, pay, assets) {
   if (acc.lines.length > 1) row('Total', pgtMoneyText(acc.total), 'CB', 12);
   top += 8; pg.line(L, H - top, R, H - top, 0.8); top += 14;
   if (pay.before) row('Paid before', pgtMoneyText(pay.before), 'CR', 12);
-  row('Deposit', pgtMoneyText(pay.amount), 'CR', 12);
+  row(what, pgtMoneyText(pay.amount), 'CR', 12);
   if (pay.fee) row('Credit card fee', pgtMoneyText(pay.fee), 'CR', 12);
   row('Received today', pgtMoneyText(pay.received), 'CB', 16);
   top += 4; row('Balance due upon completion', pgtMoneyText(pay.balance), 'CB', 14);
@@ -4245,7 +4277,7 @@ function buildPgtReceiptPdf(acc, pay, assets) {
   return { doc: doc, text: text };
 }
 if (typeof module !== 'undefined') {
-  module.exports = { pgtAccepted: pgtAccepted, pgtPayment: pgtPayment, pgtDepositDue: pgtDepositDue, pgtDepositRow: pgtDepositRow, buildPgtReceiptPdf: buildPgtReceiptPdf };
+  module.exports = { pgtAccepted: pgtAccepted, pgtPayment: pgtPayment, pgtDepositDue: pgtDepositDue, pgtDepositRow: pgtDepositRow, pgtLogPays: pgtLogPays, pgtLogCounts: pgtLogCounts, pgtReceiptNo: pgtReceiptNo, buildPgtReceiptPdf: buildPgtReceiptPdf };
 }
 
 function showerOffer(p, lines) {
@@ -4452,7 +4484,7 @@ function historyPgtState(rows, save, today, size) {
   });
   const quote = text(job.quoteNumber), jobName = text(job.jobName), id = historyFolderId(save);
   return {
-    quoteNumber: quote, date: today, customerType: text(job.customerType), jobName, address: text(job.address), pgtQuote: text(job.pgtQuote),
+    quoteNumber: quote, date: today, customerType: text(job.customerType), jobName, address: text(job.address), pgtQuote: text(job.pgtQuote), access: text((job.site || {}).access), gatePass: !!(job.site || {}).gatePass,
     customer: { name: text(c.name), attn: text(c.attn), phone: text(c.phone), email: text(c.email) },
     leadTime: lead.pgtDays ? { pgtDays: text(lead.pgtDays), asOf: text(lead.asOf) } : { pgtDays: '', asOf: '' },
     openings, options, proposal: P, active: 0, op: 0, step: 'price',
@@ -4527,13 +4559,13 @@ function renderRatesMenu() {
 }
 $('j_finish').innerHTML = '<option value="">Pick a finish</option>' + FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
 let handleMemo = { by: {} };
-function handleAdds(finish) {
+function handleAdds(finish, s) {
   if (!R || !S || !finish || !S.customerType) return null;
-  const key = JSON.stringify([finish, S.thick, S.glass, S.hinge, S.clamp, priceType()]);
+  const hinge = hingeOf(s), clamp = clampOf(s), key = JSON.stringify([finish, S.thick, S.glass, hinge, clamp, priceType()]);
   if (handleMemo.R !== R || handleMemo.PL !== PL || handleMemo.VT !== VT) handleMemo = { by: {}, R, PL, VT };
   if (key in handleMemo.by) return handleMemo.by[key];
   const one = part => {
-    const r = priceJob({ customer: {}, quoteNumber: '', customerType: priceType(), finish, glass: { thickness: S.thick || '3/8', type: S.glass }, hinge: S.hinge, clamp: S.clamp, handle: part,
+    const r = priceJob({ customer: {}, quoteNumber: '', customerType: priceType(), finish, glass: { thickness: S.thick || '3/8', type: S.glass }, hinge, clamp, handle: part,
       showers: [{ label: 'x', opening: { width: 28, height: 80 }, layout: { leftLean: 0, rightLean: 0, pieces: [{ type: 'door', ret: 0, hingeSide: 'left' }] }, enduroshield: false }] }, R, PL, VT).showers[0];
     return { total: r.total, red: r.result.checks.filter(c => c.level === 'red').length };
   };
@@ -4544,7 +4576,7 @@ function handleAdds(finish) {
 const addText = n => n === null ? 'no price in this finish' : n > 0 ? '+' + usd(n) : n < 0 ? '−' + usd(-n) : '';
 function showHandleAdds() {
   const own = S && finishOf(S.showers[S.active]), jobAdd = handleAdds((S && S.finish) || own);
-  for (const [id, add] of [['j_handle', jobAdd], ['s_handle', handleAdds(own)]]) for (const o of ($(id) ? $(id).options : [])) {
+  for (const [id, add] of [['j_handle', jobAdd], ['s_handle', handleAdds(own, S && S.showers[S.active])]]) for (const o of ($(id) ? $(id).options : [])) {
     const h = HANDLES.find(x => x.part === o.value), t = h && add ? addText(add[h.part]) || (h === HANDLES[0] ? '' : 'same price') : '';
     if (h) { const name = h.name + (h.fhc ? ' (FHC order)' : '') + (t ? ': ' + t : ''); if (o.textContent !== name) o.textContent = name; }
   }
@@ -4583,6 +4615,7 @@ let photos = [];
 const isHome = () => /^home/.test(S.customerType || '');
 const priceType = () => S.customerType === 'home-contractor' ? 'contractor' : S.customerType;
 const finishOf = s => (s && s.finish) || S.finish || '';
+const hingeOf = s => (s && s.hinge) || S.hinge, clampOf = s => (s && s.clamp) || S.clamp;
 const finishName = s => (FINISHES.find(f => f[0] === finishOf(s)) || [, finishOf(s)])[1] || '';
 const jobName = () => isHome() ? '' : String(S.job || '').trim();
 const noTask = v => String(v || '').split(/\s+-\s+/).filter(x => !/^\s*(re-?|field\s+|final\s+)?measure(ment)?s?\b/i.test(x)).join(' - ').trim();
@@ -4649,10 +4682,10 @@ function bascoBlocks(t) {
   }).filter(b => b && b.w > 0 && b.h > 0);
 }
 function toEngine(s) {
-  const o = { label: s.label, option: s.option || undefined, finish: s.finish || undefined, handle: s.handle || undefined, opening: { width: dimN(s.width), height: dimN(s.height) },
+  const o = { label: s.label, option: s.option || undefined, finish: s.finish || undefined, handle: s.handle || undefined, hinge: s.hinge || undefined, clamp: s.clamp || undefined, opening: { width: dimN(s.width), height: dimN(s.height) },
     layout: {
       leftLean: signed(s.leftLean, s.leftLeanDir), rightLean: signed(s.rightLean, s.rightLeanDir), measuredTo: s.measuredTo || 'center', loneBothWalls: !!s.loneBothWalls, leftOpen: s.leftLeanDir === 'open' || undefined, rightOpen: s.rightLeanDir === 'open' || undefined, supportBar: !!s.supportBar, header: !!s.header, slider: s.slider || undefined, sliderMount: s.sliderMount || 'clamps',
-      transom: S.hinge === 'PAT01' && !s.slider && !panelOnly(s) && dimN(s.transomW) > 0 && dimN(s.transomH) > 0 ? { width: dimN(s.transomW), height: dimN(s.transomH), left: s.transomL || '', right: s.transomR || '', ceiling: !!s.transomCeil } : undefined,
+      transom: hingeOf(s) === 'PAT01' && !s.slider && !panelOnly(s) && dimN(s.transomW) > 0 && dimN(s.transomH) > 0 ? { width: dimN(s.transomW), height: dimN(s.transomH), left: s.transomL || '', right: s.transomR || '', ceiling: !!s.transomCeil } : undefined,
       pieces: s.pieces.map(p => ({ type: p.type, ret: +p.ret || 0, width: blankish(p.width) ? undefined : dimN(p.width), hingeSide: p.hingeSide,
         notch: p.type === 'notch' ? { height: dimN(p.notchH), depth: dimN(p.notchD) } : undefined,
         notchOut: p.type === 'notch' && (lvl(p.notchTop, p.notchTopLow) || signed(p.notchFace, p.notchFaceDir)) ? { top: lvl(p.notchTop, p.notchTopLow), topLow: p.notchTopLow === 'right' ? 'right' : 'left', face: Math.abs(signed(p.notchFace, p.notchFaceDir)), faceDir: p.notchFaceDir === 'in' ? 'in' : 'out' } : undefined,
@@ -4696,7 +4729,7 @@ function priceAll() {
       if (/R$/.test(bascoLay(s)) && s.bascoCorner === 'x') cnt(s.bascoCornerDeg, 'corner angle'); if (bascoOnWall(s) && s.bascoWall === 'x') cnt(s.bascoWallDeg, 'wall angle');
     } else {
       cnt(s.actGlass, 'Trulite glass price'); cnt(s.actPkg, 'Trulite package price'); s.pieces.forEach((p, j) => cnt(p.clamps, (j + 1) + ' · ' + pieceName(p) + ' clamps', true));
-      if (S.hinge === 'PAT01' && !s.slider && !panelOnly(s)) { chk(s.transomW, 'transom width'); chk(s.transomH, 'transom height'); }
+      if (hingeOf(s) === 'PAT01' && !s.slider && !panelOnly(s)) { chk(s.transomW, 'transom width'); chk(s.transomH, 'transom height'); }
       if (toCeiling(s)) chk(s.ceilOol, 'ceiling out of level');
     }
     chk(s.width, 'opening width'); chk(s.height, 'height'); chk(s.leftLean, 'left wall lean'); chk(s.rightLean, 'right wall lean'); if (isBasco(s) && bascoHasReturn(s)) chk(s.bascoKnee, 'knee wall height');
@@ -4916,8 +4949,9 @@ function renderShower() {
   const autoClamps = res ? res.result.pieces.map(p => p.clamps) : [];
   if (openPiece >= s.pieces.length) openPiece = s.pieces.length - 1;
   const glass = `
-    ${S.showers.length > 1 || s.finish || s.handle ? `<div class="grid" style="margin-top:12px"><label class="f">Finish on this shower only<select id="s_finish" data-s="finish"><option value="">Same as the job</option>${FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
-      ${!isBasco(s) && !po ? `<label class="f">Handle on this shower only<select id="s_handle" data-s="handle"><option value="">Same as the job</option>${handleOpts()}</select></label>` : ''}</div>` : ''}
+    ${S.showers.length > 1 || s.finish || s.handle || s.hinge || s.clamp ? `<div class="grid" style="margin-top:12px"><label class="f">Finish on this shower only<select id="s_finish" data-s="finish"><option value="">Same as the job</option>${FINISHES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
+      ${!isBasco(s) && !po ? `<label class="f">Handle on this shower only<select id="s_handle" data-s="handle"><option value="">Same as the job</option>${handleOpts()}</select></label>` : ''}
+      ${[['hinge', 'Hinges'], ['clamp', 'Clamps']].map(([k, t]) => `<label class="f">${t} on this shower only<select id="s_${k}" data-s="${k}"><option value="">Same as the job</option>${[...$('j_' + k).options].map(o => `<option value="${o.value}">${o.textContent}</option>`).join('')}</select></label>`).join('')}</div>` : ''}
     ${isBasco(s) ? `<div class="grid" style="margin-top:12px"><label class="f" style="grid-column:1/-1">Handles and towel bars, as they print on the proposal<input id="s_bascoHw" data-s="bascoHw" autocomplete="off" placeholder="${esc(res && res.result.basco && !NICE(s.bascoHw) && res.result.basco.hardware || (s.bascoKind === 'hinged' ? '6” c-pull handle' : '(2) 24” towel bars'))}"></label></div>
     <p class="note" id="bascoMat">${esc(bascoMat(s, res))}</p>` : ''}
     ${S.showers.length > 1 ? `<p class="note">${isBasco(s) ? 'The finish and glass at the top go on every shower on the job.' : 'The rest goes on every shower on the job.'}</p>` : ''}
@@ -4967,11 +5001,11 @@ function renderShower() {
     </div>
     <label class="chk"><input type="checkbox" id="s_endu" data-s="endu"> Enduroshield ADD</label>
     <label class="chk"><input type="checkbox" id="s_elevator" data-s="elevator"> Elevator</label>
-    <label class="chk"><input type="checkbox" id="s_travel" data-s="travel"> Travel (far Conway, Aynor, Loris, NC)</label>
+    <label class="chk"><input type="checkbox" id="s_travel" data-s="travel"> Travel (far Conway, Aynor, Loris, Georgetown, NC)</label>
     <label class="chk"><input type="checkbox" id="s_removeDispose" data-s="removeDispose"> Remove &amp; dispose existing shower</label>
     ${isBasco(s) ? '' : `<label class="chk"><input type="checkbox" id="s_header" data-s="header"> Header across the top (adds PHK95, $90 labor; glass shorter under it)</label>
     <label class="chk"><input type="checkbox" id="s_supportBar" data-s="supportBar"> Support bar needed (only when noted on the paperwork)</label>
-    ${S.hinge === 'PAT01' && !s.slider && !po ? `<details ${s.transomW ? 'open' : ''}><summary>Transom over the pivot door (no header)</summary>
+    ${hingeOf(s) === 'PAT01' && !s.slider && !po ? `<details ${s.transomW ? 'open' : ''}><summary>Transom over the pivot door (no header)</summary>
       <div class="grid">${field('transomW', 'Transom width', 'data-dim placeholder="none"')}${field('transomH', 'Transom height', 'data-dim')}
       <label class="f">Left side<select id="s_transomL" data-s="transomL"><option value="">Auto (from the pieces)</option><option value="glass">Glass (CBU180)</option><option value="wall">Wall (clamps)</option></select></label><label class="f">Right side<select id="s_transomR" data-s="transomR"><option value="">Auto (from the pieces)</option><option value="glass">Glass (CBU180)</option><option value="wall">Wall (clamps)</option></select></label></div>
       <label class="chk"><input type="checkbox" id="s_transomCeil" data-s="transomCeil"> Top clamped to the ceiling</label>
@@ -5005,7 +5039,7 @@ function markSegs() {
   for (const g of document.querySelectorAll('[data-seg]')) for (const b of g.children) b.setAttribute('aria-pressed', S[g.dataset.seg] === b.dataset.v);
 }
 function matPicks(s) {
-  const b = isBasco(s), sl = !b && SLIDERS[s.slider], po = panelOnly(s), show = (id, on) => { $(id).closest('label').hidden = !on; };
+  const b = isBasco(s), sl = !b && SLIDERS[s.slider], po = panelOnly(s), show = (id, on) => { for (const el of [$(id), $(id.replace('j_', 's_'))]) if (el) el.closest('label').hidden = !on; };
   show('j_thick', !b); show('j_hinge', !b && !sl && !po); show('j_handle', !b && !po); show('j_clamp', !b && (!sl || sl.panelClamps > 0 && s.sliderMount !== 'channel'));
   for (const [id, on] of [['j_finish', b && S.showers.length < 2], ['s_finish', b]]) for (const o of $(id) ? $(id).options : []) {
     const f = FINISHES.find(x => x[0] === o.value); if (!f) continue;
@@ -5384,7 +5418,7 @@ function useMeasure() {
     const now = S[k] || JOB_BLANK[k];
     if (now === JOB_BLANK[k]) S[k] = set[k] = v; else if (now !== v) kept.push({ customerType: 'customer type', thick: 'glass thickness', hinge: 'hinges', clamp: 'clamps' }[k] || k);
   }
-  for (const k of ['finish', 'handle']) if (fill.differs[k] && S[k] !== fill.job[k]) for (const s of fill.showers) if (!s[k] && (k === 'finish' || s.slider !== 'basco')) s[k] = fill.job[k];
+  for (const k of ['finish', 'handle', 'hinge', 'clamp']) if (fill.differs[k] && S[k] !== fill.job[k]) for (const s of fill.showers) if (!s[k] && (k === 'finish' || s.slider !== 'basco')) s[k] = fill.job[k];
   setShowers(fill.showers);
   S.measure = { n, set, kept, says: fill.says, check: fill.check, notes: fill.notes, file: fill.file, count: fill.showers.length };
   measureRead = null;
@@ -5551,6 +5585,7 @@ document.addEventListener('input', e => {
     if (t.dataset.s === 'height' && isBasco(s)) s.bascoHCustom = true;
     if (t.dataset.s === 'bascoModel') { const a = $('bascoAbout'); if (a) a.textContent = bascoAbout(s); }
     if (t.dataset.s === 'label' || t.dataset.s === 'option') renderTabs();
+    if (t.dataset.s === 'hinge') { save(); renderShower(); }
     if (t.dataset.s === 'slider' && isBasco(s)) bascoCarry(s);
     if (t.dataset.s === 'slider') { if (s.slider === 'saloon') { s.slider = ''; makeSaloon(s); } else if (s.slider === 'panel') { s.slider = ''; makePanelOnly(s); } else addDoorBack(s); save(); renderShower(); }
     if (t.dataset.s === 'bascoKind' || t.dataset.s === 'bascoWall' || t.dataset.s === 'bascoCorner' || t.dataset.s === 'bascoHingeOn' || t.dataset.s === 'bascoPanels' || t.dataset.s === 'bascoNotched') { save(); renderShower(); }
@@ -5785,9 +5820,10 @@ async function saveInto(folder, b) {
 function estimateHtml(stamp) {
   const res = last, e = esc, td = (x, r) => `<td${r ? ' style="text-align:right"' : ''}>${x}</td>`;
   const row = (...c) => `<tr>${c.map((x, i) => td(x, i > 0 && /^[\d$×x.,\s-]+$/.test(String(x).replace(/<[^>]+>/g, '')))).join('')}</tr>`;
+  const each = of => { const v = S.showers.map(of); return [...new Set(v)].length > 1 ? v.map((x, i) => x + ' (' + res.showers[i].label + ')').join(', ') : v[0]; };
   const fin = [...new Set(S.showers.map(finishName))].length > 1 ? S.showers.map((s, i) => finishName(s) + ' (' + res.showers[i].label + ')').join(', ') : finishName(S.showers[0]);
   let h = `<h1>AGM Glass field estimate</h1><p><b>${e(S.name || '')}</b>${jobTitle() ? ' — ' + e(jobTitle()) : ''}<br>Quote # ${e(S.quoteNumber || '(not assigned)')} · ${e(S.customerType === 'home-contractor' ? 'homeowner at contractor price' : S.customerType || 'customer type not set')} · ${e(stamp)}${S.email ? '<br>' + e(S.email) : ''}</p>
-  <p><b>Finish:</b> ${e(fin || '')} · <b>Glass:</b> ${e(S.thick || '3/8')}" ${e(S.glass)} ${allPanelOnly() ? '' : `· <b>Hinges:</b> ${e(S.hinge)} `}· <b>Clamps:</b> ${e(S.clamp)}<br>Engine ${e(SHOWER_ENGINE_VERSION)} · ${e(rateSource.kind === 'built-in' ? 'built-in rates ' + rateSource.asOf : 'Google Sheets rates ' + rateSource.asOf)}${rateSource.diffs.length ? ' (' + rateSource.diffs.length + ' changes since ' + e(baseLabel()) + ')' : ''}</p>`;
+  <p><b>Finish:</b> ${e(fin || '')} · <b>Glass:</b> ${e(S.thick || '3/8')}" ${e(S.glass)} ${allPanelOnly() ? '' : `· <b>Hinges:</b> ${e(each(hingeOf))} `}· <b>Clamps:</b> ${e(each(clampOf))}<br>Engine ${e(SHOWER_ENGINE_VERSION)} · ${e(rateSource.kind === 'built-in' ? 'built-in rates ' + rateSource.asOf : 'Google Sheets rates ' + rateSource.asOf)}${rateSource.diffs.length ? ' (' + rateSource.diffs.length + ' changes since ' + e(baseLabel()) + ')' : ''}</p>`;
   res.showers.forEach((sh, i) => {
     const r = sh.result, s = S.showers[i], m = r.markups;
     const lean = (v, d) => d === 'open' ? 'open (no wall)' : v && d !== 'plumb' ? `${e(v)}" ${d === 'in' ? 'in' : 'out'}` : 'plumb';
@@ -6036,7 +6072,7 @@ function sigOk() {
   if (!name) { pmsg('Type the customer\'s name under the signature.', false); $('sigName').focus(); return; }
   S.signed = { hash: propHash(p), dated: p.date, sig: img, name, date: now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }),
     when: now.toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) };
-  if (was) ['pays', 'email', 'picks'].forEach(k => { if (was[k] !== undefined) S.signed[k] = was[k]; });
+  if (was) ['pays', 'found', 'email', 'picks'].forEach(k => { if (was[k] !== undefined) S.signed[k] = was[k]; });
   delete S.taken; custSigned = null; try { localStorage.removeItem(SIGNED_KEY); } catch (e) {   }
   $('sigBox').hidden = true; renderProposal(false); keepSigned(was && was.when + '|' + S.quoteNumber); showSignedJobs(); openFinish();
 }
@@ -6275,13 +6311,46 @@ const finSay = (t, bad) => { const m = $('finMsg'); m.textContent = t; m.style.c
 const goodEmail = t => /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(t);
 function finPay() {
   const g = deal(), d = g.pay; if (!d) return null;
-  const pay = Object.assign({}, d, pgtPayment(g.acc, g.pays, d.amountText, d.method)), stop = finStop(g);
+  const pay = Object.assign({}, d, pgtPayment(g.acc, finPaid(g), d.amountText, d.method)), stop = finStop(g) || finAsk(g);
   return stop ? Object.assign(pay, { ok: false, error: stop }) : pay;
 }
 function finStop(g) {
   if (!finPicks(g)) return '';
   const loose = pgtLooseAdd(g.offer.prices, g.picks);
   return !g.picks.length ? 'Tap what they are taking first.' : loose ? 'Tap the price that "' + loose + '" goes with, too.' : '';
+}
+const finPaid = g => g.pays.concat((g.found || []).filter(x => pgtLogCounts(g.acc, x))).sort((a, b) => (/\d+$/.exec(a.no) || [0])[0] - (/\d+$/.exec(b.no) || [0])[0]);
+const finLeft = g => pgtPayment(g.acc, finPaid(g), 0, '').balance;
+function finAsk(g) { const x = g.acc.total > 0 && (g.found || []).find(x => pgtLogCounts(g.acc, x) === null); return x ? 'Say above what the ' + cash(x.amount) + ' paid ' + x.date + ' was for.' : ''; }
+const finNo = g => pgtReceiptNo(g.acc.quote || PAGE.no, g.pays.concat(g.found || []));
+function finShift(g, change) {
+  const typed = g.pay && Number(g.pay.amountText) !== finDue(g);
+  change();
+  if (g.pay && !g.pay.tried) {
+    g.pay.no = finNo(g);
+    if (!typed) g.pay.amountText = finDue(g).toFixed(2);
+    if (finLeft(g) <= 0 && !g.pay.method) g.pay = null;
+  }
+  if (!g.sig && !g.pay && !g.pays.length && finLeft(g) > 0) finStart();
+  $('finAmount').value = g.pay ? g.pay.amountText : '';
+}
+let finLog = '';
+async function finLook() {
+  const g = deal(), quote = String((g.acc && g.acc.quote) || S.quoteNumber || '').trim();
+  if (!quote || !mcp) return finLog = '';
+  let rows;
+  try { rows = await logRead('Deposits!A2:L'); }
+  catch (e) {
+    if (!/No tab named|Unable to parse range/.test((e && e.message) || '')) return finLog = pastOld(e) ? 'old' : 'lost';
+    rows = [];
+  }
+  finLog = '';
+  if (deal() !== g || (g.pay && g.pay.tried)) return '';
+  const was = g.found || [], now = pgtLogPays(rows, quote, g.pays.concat(g.pay || []));
+  now.forEach(x => { const o = was.find(y => y.when === x.when && y.no === x.no); if (o && o.use !== undefined) x.use = o.use; });
+  if (JSON.stringify(now) === JSON.stringify(was)) return '';
+  finShift(g, () => { g.found = now; });
+  return 'new';
 }
 const finPicks = g => !!(g.offer && g.offer.choice && (!g.sig || PAGE.pickHere));
 const pricesOf = o => o.prices.map(x => [x.key, x.label, x.price]);
@@ -6310,9 +6379,11 @@ function openFinish() {
   $('fin').hidden = false; document.body.style.overflow = 'hidden'; $('fin').scrollTop = 0;
   $('finTo').value = g.email; $('finMail').checked = g.mail !== false; finSay(''); $('finLinks').innerHTML = '';
   $('finAmount').value = g.pay ? g.pay.amountText : ''; $('finCheck').value = g.pay ? g.pay.check || '' : '';
-  if (!g.sig && !g.pay && !g.pays.length && g.acc.total > 0) finStart();
+  if (!g.sig && !g.pay && !g.pays.length && finLeft(g) > 0) finStart();
   if (g.pay && !g.pay.tried) Object.assign(g.pay, finStamp());
-  renderFinish();
+  if (g.found) g.found = g.found.filter(x => x.quote === String(g.acc.quote || '').trim());
+  finLog = ''; renderFinish();
+  finLook().then(() => { if (!$('fin').hidden && deal() === g && !finBusy) { save(); renderFinish(); } });
 }
 function finNewer(g) {
   if (g.sig || !g.offer || !g.pays.length) return null;
@@ -6330,8 +6401,15 @@ function renderFinish() {
   if (pick) $('finPicks').innerHTML = g.offer.prices.map(x => `<button type="button" class="pick" data-take="${esc(x.key)}" aria-pressed="${g.picks.includes(x.key)}"${pay && pay.tried ? ' disabled' : ''}><span>${esc(x.label.replace(/:$/, ''))}</span><b>${cash(x.price)}</b></button>`).join('');
   $('finNew').hidden = !newer;
   $('finSum').innerHTML = acc.lines.map(x => `<div><span>${esc(x.label)}</span><b>${cash(x.price)}</b></div>`).join('') + (acc.lines.length > 1 ? `<div class="sum"><span>Total</span><b>${cash(acc.total)}</b></div>` : '') +
-    g.pays.map(x => `<div><span>Paid ${esc(x.date)}, ${esc(pgtPaidBy(x))}, receipt ${esc(x.no)}</span><b>${cash(x.amount)}</b></div>`).join('');
-  const left = pgtPayment(acc, g.pays, 0, '').balance;
+    finPaid(g).map(x => `<div><span>Paid ${esc(x.date)}, ${esc(pgtPaidBy(x))}, receipt ${esc(x.no)}</span><b>${cash(x.amount)}</b></div>`).join('') +
+    (finPaid(g).length ? `<div class="sum"><span>Left to pay</span><b>${cash(Math.max(0, finLeft(g)))}</b></div>` : '');
+  const left = finLeft(g), later = finPaid(g).length > 0;
+  $('finPayH').textContent = later ? 'Payment' : 'Deposit'; $('finDep').querySelector('[data-dep=yes]').textContent = later ? 'Take a payment' : 'Take a deposit';
+  $('finAmountT').textContent = (later ? 'Payment' : 'Deposit') + ', before any credit card fee';
+  $('finFound').innerHTML = (acc.total > 0 ? g.found || [] : []).map((x, i) => { const on = pgtLogCounts(acc, x);
+    return `<div class="flag yellow">${cash(x.amount)} was already paid on quote ${esc(acc.quote)} on ${esc(x.date)} (${esc(x.by)}, receipt ${esc(x.no)}), for ${esc(x.what || 'this quote')}, ${cash(x.total)} in all. Is it part of this price?</div>` +
+      `<div class="seg"><button type="button" data-found="${i}" data-use="1" aria-pressed="${on === true}"${pay && pay.tried ? ' disabled' : ''}>Yes, count it</button><button type="button" data-found="${i}" data-use="" aria-pressed="${on === false}"${pay && pay.tried ? ' disabled' : ''}>No, something else</button></div>`; }).join('') +
+    (finLog ? `<div class="flag yellow">${finLog === 'old' ? 'Payments taken on another device don\'t show yet: that needs the new AGM Quote script version.' : 'The log of earlier payments could not be read, so one taken on another device would not show here.'}</div>` : '');
   $('finDep').querySelectorAll('[data-dep]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.dep === 'yes') === !!pay)));
   $('finDep').querySelector('[data-dep=yes]').disabled = left <= 0; $('finPay').hidden = !pay;
   const tried = !!(pay && pay.tried); ['finAmount', 'finCheck'].forEach(k => { $(k).disabled = tried; });
@@ -6354,17 +6432,15 @@ const finStamp = () => { const now = new Date(); return { date: now.toLocaleDate
   when: now.toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) }; };
 function finStart() {
   const g = deal();
-  g.pay = Object.assign({ no: (g.acc.quote || PAGE.no) + '-' + (g.pays.length + 1), amountText: finDue(g).toFixed(2), method: '', check: '' }, finStamp());
+  g.pay = Object.assign({ no: finNo(g), amountText: finDue(g).toFixed(2), method: '', check: '' }, finStamp());
   $('finAmount').value = g.pay.amountText; $('finCheck').value = '';
 }
 function finTake(picks, offer) {
-  const g = deal(), typed = g.pay && Number(g.pay.amountText) !== finDue(g);
-  finAccept(g, picks, offer);
-  if (g.pay && !typed) $('finAmount').value = g.pay.amountText = finDue(g).toFixed(2);
-  else if (!g.sig && !g.pay && !g.pays.length && g.acc.total > 0) finStart();
+  finShift(deal(), () => finAccept(deal(), picks, offer));
   save(); finSay(''); renderFinish();
 }
-const finDue = g => pgtDepositDue(g.acc, g.pays) || Math.max(0, pgtPayment(g.acc, g.pays, 0, '').balance);
+const finDue = g => pgtDepositDue(g.acc, finPaid(g)) || Math.max(0, finLeft(g));
+$('finFound').addEventListener('click', e => { const b = e.target.closest('[data-found]'), g = deal(); if (!b || finBusy || (g.pay && g.pay.tried)) return; finShift(g, () => { g.found[+b.dataset.found].use = !!b.dataset.use; }); save(); finSay(''); renderFinish(); });
 $('finPicks').addEventListener('click', e => { const b = e.target.closest('[data-take]'), g = deal(); if (b && !finBusy) finTake(pgtPick(g.offer.prices, g.picks, b.dataset.take)); });
 $('finNewGo').addEventListener('click', () => { const g = deal(), o = finNewer(g); if (o && !finBusy && !(g.pay && g.pay.tried)) finTake(g.picks, o); });
 $('finDep').addEventListener('click', e => {
@@ -6389,11 +6465,18 @@ $('finGo').addEventListener('click', async () => {
   if (!mcp) { finSay('Sending needs the AGM Quote app (the link from your email).', true); return; }
   const f = g.file || !g.sig ? null : propPdf();
   if (g.sig && !g.file && !(f && f.signed)) { finSay('The proposal changed after it was signed, so the signed copy can\'t be made. Have them sign again.', true); return; }
+  if (pay && !pay.tried) {
+    finBusy = true; renderFinish(); finSay('Checking for earlier payments…');
+    const found = await finLook(); finBusy = false;
+    if (deal() !== g) return;
+    if (found === 'new') { save(); renderFinish(); finSay('There is another payment on this quote. Check the amount, then tap again.', true); return; }
+    if (found === 'lost') { renderFinish(); finSay('Google did not answer, so nothing was saved or sent. Everything typed is kept on this tablet. Tap the button again with signal.', true); return; }
+  }
   const rec = pay && buildPgtReceiptPdf(g.acc, pay, { logo: AGM_LOGO }).doc.base64(), base = [S.quoteNumber, PAGE.who(S)].filter(Boolean).join(' ').replace(/[\/\\:]/g, '-');
   const input = { folderName: PAGE.folderName(), folderId: g.folder || folderIdFor(), quote: g.acc.quote, job: g.acc.job || g.acc.address, name: g.name,
     signed: !g.sig ? null : g.file ? { fileId: g.file } : { name: f.name, base64Content: f.b64 },
-    receipt: pay ? { name: base + ' Deposit receipt ' + pay.no + ' ' + pay.when.replace(/[\/:]/g, '.').replace(/,/g, '') + '.pdf', base64Content: rec } : null,
-    deposit: pay ? { row: pgtDepositRow(g.acc, pay), received: cash(pay.received), balance: cash(pay.balance) } : null,
+    receipt: pay ? { name: base + ' ' + pgtPayName(pay) + ' receipt ' + pay.no + ' ' + pay.when.replace(/[\/:]/g, '.').replace(/,/g, '') + '.pdf', base64Content: rec } : null,
+    deposit: pay ? { row: pgtDepositRow(g.acc, pay), received: cash(pay.received), balance: cash(pay.balance), what: pgtPayName(pay) } : null,
     email: mail ? { to: g.email, signed: !!g.sig && !(g.lastTo === g.email && pay), id: [g.acc.quote, g.when, g.email, pay ? pay.no + ' ' + pay.when + ' ' + pay.received : 'signed', g.sends || 0].join('|') } : null };
   finBusy = true; renderFinish(); finSay(mail ? 'Saving and sending…' : 'Saving…');
   try {
@@ -6409,7 +6492,7 @@ $('finGo').addEventListener('click', async () => {
     keepSigned();
     const a = (o, t) => o && /^https:/.test(o.viewUrl) ? `<a href="${esc(o.viewUrl)}" target="_blank" rel="noopener">${t}</a>` : '';
     $('finLinks').innerHTML = a(r.signed, 'Signed copy') + a(r.receipt, 'Receipt') + a(r.folder, 'Job folder');
-    finSay((mail ? 'Sent to ' + g.email + '. ' : '') + (pay ? 'Deposit of ' + cash(pay.amount) + ' recorded and the receipt is' : 'The signed copy is') + ' in the job folder.');
+    finSay((mail ? 'Sent to ' + g.email + '. ' : '') + (pay ? pgtPayName(pay) + ' of ' + cash(pay.amount) + ' recorded and the receipt is' : 'The signed copy is') + ' in the job folder.');
     if (PAGE.after && S === job) try {
       const x = await PAGE.after(r.folder); if (x) $('finLinks').innerHTML += a(x, 'FlatGlass sheet'); save(); keepSigned();
     } catch (e) { $('finMsg').textContent += ' The FlatGlass sheet is not in it: Save to job folder makes a new one.'; }
